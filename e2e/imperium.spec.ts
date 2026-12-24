@@ -81,6 +81,9 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
 
     await page.getByTestId('btn-nav-diplomacy').click();
     await expect(page.getByTestId('modal-diplomacy')).toBeVisible();
+    for (const rId of ['carthage', 'gaul', 'macedon', 'egypt', 'seleucid']) {
+      await expect(page.getByTestId(`diplomacy-card-${rId}`)).toBeVisible();
+    }
     await page.getByTestId('btn-diplo-gaul-sendGift').click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SHOTS_DIR, '05_diplomacia.png') });
@@ -115,9 +118,9 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     await page.screenshot({ path: path.join(SHOTS_DIR, '11_salvar_carregar.png') });
     await page.getByTestId('btn-close-modal-save-load').click();
 
-    // 8. Batalha Tática em Tempo Real (Legião I ataca Gália Cisalpina com confirmação de guerra)
+    // 8. Batalha Tática em Tempo Real (Legião I ataca Gália com confirmação de guerra)
     await expect(page.getByTestId('army-panel')).toBeVisible();
-    await page.getByTestId('btn-move-to-cisalpina').click();
+    await page.getByTestId('btn-move-to-galia').click();
     await expect(page.getByTestId('modal-war-confirm')).toBeVisible();
     await page.getByTestId('btn-confirm-war').click();
     await expect(page.getByTestId('battle-top-bar')).toBeVisible();

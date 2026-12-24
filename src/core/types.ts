@@ -1,9 +1,20 @@
-export type FactionId = 'rome' | 'carthage' | 'gaul';
+export type FactionId = 'rome' | 'carthage' | 'gaul' | 'macedon' | 'egypt' | 'seleucid';
 export type DifficultyId = 'recruta' | 'legado' | 'consul';
 export type SeasonId = 'primavera' | 'verao' | 'outono' | 'inverno';
 export type TaxLevel = 'baixa' | 'normal' | 'alta' | 'extorsiva';
 export type TerrainType = 'planicie' | 'colina' | 'floresta';
-export type CultureType = 'romana' | 'gaulesa' | 'germanica' | 'cartaginesa' | 'iberica';
+export type CultureType =
+  | 'romana'
+  | 'gaulesa'
+  | 'germanica'
+  | 'cartaginesa'
+  | 'iberica'
+  | 'britanica'
+  | 'dacia'
+  | 'grega'
+  | 'macedonia'
+  | 'egipcia'
+  | 'oriental';
 export type AIProfile = 'expansionist' | 'defensive' | 'commercial' | 'diplomatic' | 'opportunistic';
 export type ArmyPosture = 'ofensiva' | 'equilibrada' | 'defensiva';
 export type DiplomaticStatus = 'guerra' | 'paz' | 'alianca';
@@ -46,21 +57,44 @@ export interface Vec2 {
   y: number;
 }
 
+export interface RiverDef {
+  name: string;
+  points: Vec2[];
+  fertile?: boolean;
+}
+
+export interface BackdropLandDef {
+  points: Vec2[];
+  tone: 'north' | 'desert';
+}
+
+export interface MapLabelDef {
+  text: string;
+  x: number;
+  y: number;
+  kind: 'sea' | 'region';
+  size?: number;
+}
+
 export interface TerritoryDefinition {
   id: string;
   name: string;
+  capitalCityName?: string;
   regionLabel: string;
   initialOwner: FactionId;
   isRome: boolean;
   isCapital: boolean;
   isCoastal: boolean;
   terrain: TerrainType;
+  biome?: 'mediterranean' | 'forest' | 'arid';
+  treeStyle?: 'cypress' | 'pine' | 'olive' | 'palm';
   neighbors: string[];
   seaNeighbors: string[];
   center: Vec2;
   cityPos: Vec2;
   portPos?: Vec2;
   polygon: Vec2[];
+  extraPolygons?: Vec2[][];
   mountains: Array<{ x: number; y: number; scale: number }>;
   forests: Array<{ x: number; y: number }>;
   initialStats: {

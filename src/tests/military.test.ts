@@ -20,23 +20,24 @@ describe('Sistema Militar', () => {
 
   it('move exército para território amigo adjacente e consome ponto de movimento', () => {
     const state = createInitialCampaignState('legado');
-    const res = moveArmyToTerritory(state, 'army_rome_1', 'campania');
+    state.territories.galia.ownerId = 'rome';
+    const res = moveArmyToTerritory(state, 'army_rome_1', 'galia');
     expect(res.ok).toBe(true);
     expect(res.battleTriggered).toBe(false);
-    expect(res.state.armies.army_rome_1.territoryId).toBe('campania');
+    expect(res.state.armies.army_rome_1.territoryId).toBe('galia');
     expect(res.state.armies.army_rome_1.movementPoints).toBe(1);
   });
 
-  it('bloqueia movimento sem pontos restantes e dispara batalha ao atacar Sicília', () => {
+  it('bloqueia movimento sem pontos restantes e dispara batalha ao atacar Norte da África (Cartago)', () => {
     const state = createInitialCampaignState('legado');
     const zeroMove = structuredClone(state);
     zeroMove.armies.army_rome_2.movementPoints = 0;
-    expect(moveArmyToTerritory(zeroMove, 'army_rome_2', 'sicilia').ok).toBe(false);
+    expect(moveArmyToTerritory(zeroMove, 'army_rome_2', 'cartago').ok).toBe(false);
 
-    const attack = moveArmyToTerritory(state, 'army_rome_2', 'sicilia');
+    const attack = moveArmyToTerritory(state, 'army_rome_2', 'cartago');
     expect(attack.ok).toBe(true);
     expect(attack.battleTriggered).toBe(true);
-    expect(attack.state.pendingBattle?.territoryId).toBe('sicilia');
+    expect(attack.state.pendingBattle?.territoryId).toBe('cartago');
   });
 
   it('divide e reúne legiões no mesmo território e nomeia generais', () => {

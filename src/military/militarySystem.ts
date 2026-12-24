@@ -1,4 +1,4 @@
-import { BUILDING_BY_ID, TERRITORY_BY_ID, UNIT_BY_ID } from '@/core/dataRegistry';
+import { BUILDING_BY_ID, FACTION_BY_ID, TERRITORY_BY_ID, UNIT_BY_ID } from '@/core/dataRegistry';
 import { makeUnit } from '@/core/createInitialState';
 import { nextRandom } from '@/core/rng';
 import type {
@@ -129,10 +129,13 @@ export function addUnitToTerritoryArmy(
 
   const newArmyId = `army_${factionId}_${territoryId}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
   const maxMove = getTerritoryMaxMovement(state, territoryId);
-  const defaultPortraits: Record<FactionId, string> = {
-    rome: './assets/images/portrait_commander_rome.jpg',
-    carthage: './assets/images/portrait_ruler_carthage.jpg',
-    gaul: './assets/images/portrait_ruler_gaul.jpg',
+  const generalNames: Record<FactionId, string> = {
+    rome: 'Quinto Fábio Máximo',
+    carthage: 'Giscão',
+    gaul: 'Comio',
+    macedon: 'Demétrio de Faros',
+    egypt: 'Sosíbio',
+    seleucid: 'Molão',
   };
 
   return {
@@ -145,10 +148,10 @@ export function addUnitToTerritoryArmy(
         factionId,
         territoryId,
         general: {
-          name: factionId === 'rome' ? 'Quinto Fábio Máximo' : factionId === 'carthage' ? 'Giscão' : 'Comio',
+          name: generalNames[factionId] ?? 'Legado Provincial',
           commandSkill: 2,
           loyalty: 82,
-          portrait: defaultPortraits[factionId],
+          portrait: FACTION_BY_ID[factionId].ruler.portrait,
         },
         posture: 'equilibrada',
         movementPoints: maxMove,
@@ -396,11 +399,104 @@ export function moveArmyToTerritory(
   );
   const defenderArmy = defenderArmies[0] ?? null;
 
-  // Gastar ponto de movimento e preparar batalha tática
+  // Gastar ponto de movimento
   const updatedArmy: ArmyState = {
     ...army,
     movementPoints: army.movementPoints - 1,
   };
+
+  const involvesPlayer = army.factionId === 'rome' || defenderFactionId === 'rome';
+  const targetName = TERRITORY_BY_ID[targetTerritoryId]?.name ?? targetTerritoryId;
+
+  // Combates IA vs IA são resolvidos automaticamente sem abrir o campo tático do jogador
+  if (!involvesPlayer) {
+    const atkPower = Math.max(1, getArmyPower(updatedArmy));
+    const defArmiesPower = defenderArmies.reduce((sum, a) => sum + getArmyPower(a), 0);
+    const defPower = Math.max(1, defArmiesPower + target.garrisonPower * 2.2);
+    const atkWins = atkPower >= defPower * 0.96;
+
+    const atkLossRatio = Math.min(0.68, (defPower / atkPower) * 0.34);
+    const defLossRatio = atkWins ? Math.min(0.75, (atkPower / defPower) * 0.42) : Math.min(0.45, (atkPower / defPower) * 0.25);
+
+    const nextArmies = { ...working.armies };
+    const nextTerritories = { ...working.territories };
+
+    const survivingAtkUnits = updatedArmy.units
+      .map((u) => ({ ...u, soldiers: Math.max(1, Math.round(u.soldiers * (1 - atkLossRatio))) }))
+      .filter((u) => u.soldiers > 0);
+
+    if (atkWins && survivingAtkUnits.length > 0) {
+      nextArmies[armyId] = {
+        ...updatedArmy,
+        territoryId: targetTerritoryId,
+        units: survivingAtkUnits,
+      };
+      // Recuar ou remover exércitos defensores
+      const targetDef = TERRITORY_BY_ID[targetTerritoryId];
+      const retreatOptions = (targetDef?.neighbors ?? []).filter(
+        (nId) => nextTerritories[nId]?.ownerId === defenderFactionId,
+      );
+      for (const dArmy of defenderArmies) {
+        const survivingDef = dArmy.units
+          .map((u) => ({ ...u, soldiers: Math.round(u.soldiers * (1 - defLossRatio)) }))
+          .filter((u) => u.soldiers >= 12);
+        if (retreatOptions.length > 0 && survivingDef.length > 0) {
+          nextArmies[dArmy.id] = {
+            ...dArmy,
+            territoryId: retreatOptions[0],
+            units: survivingDef,
+          };
+        } else {
+          delete nextArmies[dArmy.id];
+        }
+      }
+      nextTerritories[targetTerritoryId] = {
+        ...target,
+        ownerId: army.factionId,
+        loyalty: Math.max(38, Math.round(target.loyalty * 0.65)),
+        garrisonPower: Math.max(55, Math.round(target.garrisonPower * 0.5)),
+        turnsSinceConquest: 0,
+      };
+      return {
+        ok: true,
+        battleTriggered: false,
+        message: `${FACTION_BY_ID[army.factionId].shortName} derrotou ${FACTION_BY_ID[defenderFactionId].shortName} e conquistou ${targetName}!`,
+        state: {
+          ...working,
+          armies: nextArmies,
+          territories: nextTerritories,
+          armyMoveLog: [
+            ...working.armyMoveLog.slice(-12),
+            { armyId, from: fromId, to: targetTerritoryId, timestamp: Date.now() },
+          ],
+        },
+      };
+    }
+
+    // Defensores repeliram o ataque IA
+    const remainingAtkUnits = updatedArmy.units
+      .map((u) => ({ ...u, soldiers: Math.round(u.soldiers * (1 - Math.min(0.8, atkLossRatio * 1.3))) }))
+      .filter((u) => u.soldiers >= 12);
+    if (remainingAtkUnits.length > 0) {
+      nextArmies[armyId] = { ...updatedArmy, units: remainingAtkUnits };
+    } else {
+      delete nextArmies[armyId];
+    }
+    for (const dArmy of defenderArmies) {
+      const survivingDef = dArmy.units
+        .map((u) => ({ ...u, soldiers: Math.max(10, Math.round(u.soldiers * (1 - defLossRatio))) }));
+      nextArmies[dArmy.id] = { ...dArmy, units: survivingDef };
+    }
+    return {
+      ok: true,
+      battleTriggered: false,
+      message: `${FACTION_BY_ID[defenderFactionId].shortName} repeliu o avanço de ${FACTION_BY_ID[army.factionId].shortName} em ${targetName}.`,
+      state: {
+        ...working,
+        armies: nextArmies,
+      },
+    };
+  }
 
   const battleSeed = working.seed + working.turn * 97 + army.units.length * 13;
   const weather = chooseWeather(battleSeed, working.season);
@@ -433,6 +529,6 @@ export function moveArmyToTerritory(
     state: nextState,
     ok: true,
     battleTriggered: true,
-    message: `Batalha iminente em ${TERRITORY_BY_ID[targetTerritoryId]?.name ?? targetTerritoryId}!`,
+    message: `Batalha iminente em ${targetName}!`,
   };
 }

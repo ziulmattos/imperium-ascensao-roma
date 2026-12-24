@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import {
+  BACKDROP_LAND,
   DECORATIVE_ISLANDS,
+  MAP_LABELS,
   RIVERS_DATA,
   TERRITORY_BY_ID,
   TERRITORY_DEFS,
@@ -8,90 +10,22 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '@/core/dataRegistry';
-import type { Vec2 } from '@/core/types';
+import type { TerritoryDefinition, Vec2 } from '@/core/types';
 
 export const MAP_DIORAMA_KEY = 'map_diorama_base';
 
-const BIOME_BY_TERRITORY: Record<string, string> = {
-  roma: 'tex_land_mediterranean',
-  campania: 'tex_land_mediterranean',
-  sicilia: 'tex_land_mediterranean',
-  cisalpina: 'tex_land_forest_north',
-  galia: 'tex_land_forest_north',
-  germania: 'tex_land_forest_north',
-  cartago: 'tex_land_arid_africa',
-  hispania: 'tex_land_arid_africa',
+const BIOME_TEXTURE_BY_KEY: Record<string, string> = {
+  mediterranean: 'tex_land_mediterranean',
+  forest: 'tex_land_forest_north',
+  arid: 'tex_land_arid_africa',
 };
 
-function hash2D(x: number, y: number, salt: number): number {
-  let n = Math.imul(Math.round(x) * 374761393 + Math.round(y) * 668265263 + salt * 1442695041, 1274126177);
-  n = (n ^ (n >>> 13)) * 1274126177;
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
-}
-
 /**
- * Subdivide arestas usando chave canônica ordenada para que fronteiras compartilhadas
- * entre dois territórios tenham exatamente os mesmos pontos (zero frestas).
+ * Retorna todos os polígonos geográficos exatos de um território (península/continente + ilhas).
+ * Sem jitter procedural: preserva as costas reais da Natural Earth 50m.
  */
-function subdivideEdge(a: Vec2, b: Vec2, seedOffset = 0, jitterScale = 14): Vec2[] {
-  const dist = Math.hypot(b.x - a.x, b.y - a.y);
-  const steps = Math.max(3, Math.min(8, Math.round(dist / 42)));
-
-  const forward = a.x < b.x || (a.x === b.x && a.y <= b.y);
-  const p0 = forward ? a : b;
-  const p1 = forward ? b : a;
-  const dx = p1.x - p0.x;
-  const dy = p1.y - p0.y;
-  const len = Math.max(1, Math.hypot(dx, dy));
-  const nx = -dy / len;
-  const ny = dx / len;
-
-  const interior: Vec2[] = [];
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    const bx = p0.x + dx * t;
-    const by = p0.y + dy * t;
-    const env = Math.sin(t * Math.PI);
-    const wave =
-      (hash2D(p0.x + i * 17, p0.y + p1.x, 11 + seedOffset) - 0.5) * 1.8 * jitterScale +
-      Math.sin(t * Math.PI * 2 + seedOffset) * jitterScale * 0.28;
-    interior.push({
-      x: bx + nx * wave * env,
-      y: by + ny * wave * env,
-    });
-  }
-
-  if (!forward) interior.reverse();
-  return [a, ...interior];
-}
-
-function buildOrganicLoop(raw: Vec2[], seedOffset = 0, jitterScale = 13): Vec2[] {
-  const out: Vec2[] = [];
-  for (let i = 0; i < raw.length; i++) {
-    const a = raw[i];
-    const b = raw[(i + 1) % raw.length];
-    const seg = subdivideEdge(a, b, seedOffset, jitterScale);
-    for (const p of seg) out.push(p);
-  }
-  return out;
-}
-
-let cachedPolygons: Record<string, Vec2[]> | null = null;
-let cachedIslands: Vec2[][] | null = null;
-
-export function getOrganicTerritoryPolygons(): Record<string, Vec2[]> {
-  if (cachedPolygons) return cachedPolygons;
-  cachedPolygons = {};
-  for (const def of TERRITORY_DEFS) {
-    cachedPolygons[def.id] = buildOrganicLoop(def.polygon, 0, 14);
-  }
-  return cachedPolygons;
-}
-
-export function getOrganicIslands(): Vec2[][] {
-  if (cachedIslands) return cachedIslands;
-  cachedIslands = DECORATIVE_ISLANDS.map((poly, idx) => buildOrganicLoop(poly, 50 + idx * 7, 7));
-  return cachedIslands;
+export function getTerritoryPolygons(def: TerritoryDefinition): Vec2[][] {
+  return [def.polygon, ...(def.extraPolygons ?? [])];
 }
 
 function tracePoly(ctx: CanvasRenderingContext2D, poly: Vec2[], dx = 0, dy = 0): void {
@@ -108,37 +42,35 @@ function drawCompassRose(ctx: CanvasRenderingContext2D, cx: number, cy: number):
   ctx.save();
   ctx.translate(cx, cy);
 
-  ctx.strokeStyle = 'rgba(226, 192, 94, 0.45)';
+  ctx.strokeStyle = 'rgba(226, 192, 94, 0.5)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(0, 0, 68, 0, Math.PI * 2);
+  ctx.arc(0, 0, 74, 0, Math.PI * 2);
   ctx.stroke();
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(0, 0, 56, 0, Math.PI * 2);
+  ctx.arc(0, 0, 62, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Marcas de grau
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI) / 16;
-    const r0 = i % 4 === 0 ? 50 : 56;
+    const r0 = i % 4 === 0 ? 55 : 62;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
-    ctx.lineTo(Math.cos(a) * 68, Math.sin(a) * 68);
+    ctx.lineTo(Math.cos(a) * 74, Math.sin(a) * 74);
     ctx.stroke();
   }
 
-  // Pontas bicolores
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4;
-    const len = i % 2 === 0 ? 84 : 52;
-    const side = i % 2 === 0 ? 12 : 8;
+    const len = i % 2 === 0 ? 90 : 56;
+    const side = i % 2 === 0 ? 13 : 8;
     const ax = Math.cos(a);
     const ay = Math.sin(a);
     const px = -ay;
     const py = ax;
 
-    ctx.fillStyle = 'rgba(231, 201, 110, 0.72)';
+    ctx.fillStyle = 'rgba(231, 201, 110, 0.78)';
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(ax * len, ay * len);
@@ -146,7 +78,7 @@ function drawCompassRose(ctx: CanvasRenderingContext2D, cx: number, cy: number):
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(92, 62, 26, 0.68)';
+    ctx.fillStyle = 'rgba(92, 62, 26, 0.72)';
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(ax * len, ay * len);
@@ -156,23 +88,23 @@ function drawCompassRose(ctx: CanvasRenderingContext2D, cx: number, cy: number):
   }
 
   ctx.fillStyle = '#E7C96E';
-  ctx.font = 'bold 20px Cinzel, Georgia, serif';
+  ctx.font = 'bold 21px Cinzel, Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('N', 0, -100);
-  ctx.font = 'bold 13px Cinzel, Georgia, serif';
-  ctx.fillStyle = 'rgba(231, 201, 110, 0.72)';
-  ctx.fillText('S', 0, 96);
-  ctx.fillText('L', 96, 0);
-  ctx.fillText('O', -96, 0);
+  ctx.fillText('N', 0, -108);
+  ctx.font = 'bold 14px Cinzel, Georgia, serif';
+  ctx.fillStyle = 'rgba(231, 201, 110, 0.76)';
+  ctx.fillText('S', 0, 104);
+  ctx.fillText('L', 104, 0);
+  ctx.fillText('O', -104, 0);
   ctx.restore();
 }
 
 function drawMountainRange(ctx: CanvasRenderingContext2D, mx: number, my: number, scale: number): void {
   const peaks = [
-    { dx: -18 * scale, dy: 6 * scale, h: 30 * scale, w: 26 * scale },
-    { dx: 18 * scale, dy: 8 * scale, h: 27 * scale, w: 24 * scale },
-    { dx: 0, dy: 0, h: 42 * scale, w: 34 * scale },
+    { dx: -17 * scale, dy: 5 * scale, h: 28 * scale, w: 24 * scale },
+    { dx: 17 * scale, dy: 7 * scale, h: 25 * scale, w: 22 * scale },
+    { dx: 0, dy: 0, h: 39 * scale, w: 31 * scale },
   ];
 
   for (const p of peaks) {
@@ -181,11 +113,11 @@ function drawMountainRange(ctx: CanvasRenderingContext2D, mx: number, my: number
     const baseY = y + p.h * 0.42;
     const topY = y - p.h * 0.65;
 
-    // Sombra longa projetada para sudeste
+    // Sombra projetada para sudeste
     ctx.fillStyle = 'rgba(24, 18, 12, 0.34)';
     ctx.beginPath();
     ctx.moveTo(x, topY);
-    ctx.lineTo(x + p.w * 1.45, baseY + 6 * scale);
+    ctx.lineTo(x + p.w * 1.4, baseY + 5 * scale);
     ctx.lineTo(x + p.w * 0.1, baseY + 2 * scale);
     ctx.closePath();
     ctx.fill();
@@ -202,7 +134,7 @@ function drawMountainRange(ctx: CanvasRenderingContext2D, mx: number, my: number
     ctx.closePath();
     ctx.fill();
 
-    // Face iluminada pelo sol do noroeste
+    // Face iluminada (noroeste)
     const sun = ctx.createLinearGradient(x - p.w, baseY, x, topY);
     sun.addColorStop(0, '#968067');
     sun.addColorStop(0.65, '#C4AF92');
@@ -216,7 +148,7 @@ function drawMountainRange(ctx: CanvasRenderingContext2D, mx: number, my: number
     ctx.fill();
 
     // Neve nos cumes altos
-    if (p.h > 30 * scale) {
+    if (p.h > 29 * scale) {
       ctx.fillStyle = 'rgba(247, 243, 232, 0.85)';
       ctx.beginPath();
       ctx.moveTo(x, topY);
@@ -236,6 +168,80 @@ function getTextureSource(scene: Phaser.Scene, key: string): CanvasImageSource |
   return img ?? null;
 }
 
+function tracePolyline(ctx: CanvasRenderingContext2D, pts: Vec2[]): void {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const xc = (pts[i].x + pts[i + 1].x) / 2;
+    const yc = (pts[i].y + pts[i + 1].y) / 2;
+    ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+  }
+  ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+}
+
+const mirroredTileCache = new WeakMap<CanvasImageSource, HTMLCanvasElement>();
+
+function getMirroredTile(src: CanvasImageSource): HTMLCanvasElement | null {
+  const cached = mirroredTileCache.get(src);
+  if (cached) return cached;
+  const rawW = (src as HTMLImageElement).naturalWidth || (src as HTMLCanvasElement).width || 0;
+  const rawH = (src as HTMLImageElement).naturalHeight || (src as HTMLCanvasElement).height || 0;
+  if (rawW <= 0 || rawH <= 0) return null;
+
+  const tw = Math.min(rawW, 1024);
+  const th = Math.min(rawH, 1024);
+  const canvas = document.createElement('canvas');
+  canvas.width = tw * 2;
+  canvas.height = th * 2;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+
+  // Quadrante superior-esquerdo (normal)
+  c.drawImage(src, 0, 0, tw, th);
+  // Superior-direito (espelhado horizontal)
+  c.save();
+  c.translate(tw * 2, 0);
+  c.scale(-1, 1);
+  c.drawImage(src, 0, 0, tw, th);
+  c.restore();
+  // Inferior-esquerdo (espelhado vertical)
+  c.save();
+  c.translate(0, th * 2);
+  c.scale(1, -1);
+  c.drawImage(src, 0, 0, tw, th);
+  c.restore();
+  // Inferior-direito (espelhado ambos os eixos)
+  c.save();
+  c.translate(tw * 2, th * 2);
+  c.scale(-1, -1);
+  c.drawImage(src, 0, 0, tw, th);
+  c.restore();
+
+  mirroredTileCache.set(src, canvas);
+  return canvas;
+}
+
+function fillTiledTexture(
+  ctx: CanvasRenderingContext2D,
+  src: CanvasImageSource | null,
+  fallbackColor: string,
+): void {
+  if (src) {
+    const mirrored = getMirroredTile(src);
+    const pattern = ctx.createPattern(mirrored ?? src, 'repeat');
+    if (pattern) {
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      return;
+    }
+    ctx.drawImage(src, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    return;
+  }
+  ctx.fillStyle = fallbackColor;
+  ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+}
+
 export function ensureMapDioramaTexture(scene: Phaser.Scene): void {
   if (scene.textures.exists(MAP_DIORAMA_KEY)) return;
 
@@ -243,220 +249,250 @@ export function ensureMapDioramaTexture(scene: Phaser.Scene): void {
   if (!tex) return;
   const ctx = tex.getContext();
 
-  const polygons = getOrganicTerritoryPolygons();
-  const islands = getOrganicIslands();
-
-  // 1. Mar Mediterrâneo pintado à mão
+  // 1. Oceano / Mar Mediterrâneo pintado à mão (ladrilhado espelhado sem emendas)
   const oceanImg = getTextureSource(scene, 'tex_ocean_mediterranean');
-  if (oceanImg) {
-    ctx.drawImage(oceanImg, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  } else {
-    const seaGrad = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
-    seaGrad.addColorStop(0, '#163D5A');
-    seaGrad.addColorStop(1, '#0E283D');
-    ctx.fillStyle = seaGrad;
-    ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  }
+  fillTiledTexture(ctx, oceanImg, '#133752');
 
-  // Vinheta batimétrica sutil e brilho solar no mar central
-  const seaGlow = ctx.createRadialGradient(1120, 860, 80, 1120, 860, 960);
-  seaGlow.addColorStop(0, 'rgba(62, 138, 174, 0.24)');
+  // Vinheta batimétrica e brilho solar no mar central
+  const seaGlow = ctx.createRadialGradient(1540, 1180, 100, 1540, 1180, 1380);
+  seaGlow.addColorStop(0, 'rgba(66, 146, 184, 0.25)');
   seaGlow.addColorStop(0.65, 'rgba(20, 62, 92, 0.08)');
-  seaGlow.addColorStop(1, 'rgba(7, 20, 32, 0.48)');
+  seaGlow.addColorStop(1, 'rgba(7, 20, 32, 0.50)');
   ctx.fillStyle = seaGlow;
   ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
   // Linhas náuticas douradas discretas (portulano)
-  ctx.strokeStyle = 'rgba(216, 180, 75, 0.11)';
+  ctx.strokeStyle = 'rgba(216, 180, 75, 0.09)';
   ctx.lineWidth = 1;
-  for (let x = 220; x < WORLD_WIDTH; x += 280) {
+  for (let x = 220; x < WORLD_WIDTH; x += 320) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, WORLD_HEIGHT);
     ctx.stroke();
   }
-  for (let y = 180; y < WORLD_HEIGHT; y += 240) {
+  for (let y = 180; y < WORLD_HEIGHT; y += 260) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(WORLD_WIDTH, y);
     ctx.stroke();
   }
 
-  drawCompassRose(ctx, 320, 1140);
-
-  // 2. Águas rasas turquesa e espuma costeira ao redor dos continentes e ilhas
-  const allLand: Vec2[][] = [
-    ...TERRITORY_DEFS.map((d) => polygons[d.id]),
-    ...islands,
+  // Coletar toda a massa de terra (continentes envoltórios + 14 regiões + ilhas)
+  const allLandPolys: Vec2[][] = [
+    ...BACKDROP_LAND.map((b) => b.points),
+    ...TERRITORY_DEFS.flatMap((d) => getTerritoryPolygons(d)),
+    ...DECORATIVE_ISLANDS,
   ];
-  for (const poly of allLand) {
-    ctx.save();
-    tracePoly(ctx, poly);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(56, 148, 168, 0.34)';
-    ctx.lineWidth = 34;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(96, 188, 198, 0.28)';
-    ctx.lineWidth = 18;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(232, 240, 232, 0.32)';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.restore();
-  }
 
-  // 3. Sombra 2.5D profunda e falésia/bevel de maquete
-  for (const poly of allLand) {
-    ctx.save();
-    tracePoly(ctx, poly, 12, 16);
-    ctx.fillStyle = 'rgba(5, 16, 26, 0.56)';
+  // 2. Águas rasas turquesa e espuma costeira SOMENTE no litoral externo (antes de preencher a terra!)
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const poly of allLandPolys) {
+    tracePoly(ctx, poly);
+    ctx.strokeStyle = 'rgba(54, 146, 168, 0.30)';
+    ctx.lineWidth = 28;
+    ctx.stroke();
+  }
+  for (const poly of allLandPolys) {
+    tracePoly(ctx, poly);
+    ctx.strokeStyle = 'rgba(98, 192, 202, 0.25)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+  }
+  for (const poly of allLandPolys) {
+    tracePoly(ctx, poly);
+    ctx.strokeStyle = 'rgba(232, 242, 236, 0.30)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 3. Sombra projetada 2.5D profunda e falésia costeira sob toda a massa terrestre
+  for (const poly of allLandPolys) {
+    tracePoly(ctx, poly, 9, 12);
+    ctx.fillStyle = 'rgba(5, 16, 26, 0.50)';
     ctx.fill();
-    tracePoly(ctx, poly, 5, 9);
+  }
+  for (const poly of allLandPolys) {
+    tracePoly(ctx, poly, 3, 5);
     ctx.fillStyle = '#4B3C2B';
     ctx.fill();
-    tracePoly(ctx, poly, 2, 4);
-    ctx.fillStyle = '#735E45';
-    ctx.fill();
-    ctx.restore();
   }
 
-  // 4. Recorte das texturas pintadas reais por bioma
-  for (const def of TERRITORY_DEFS) {
-    const poly = polygons[def.id];
-    const texKey = BIOME_BY_TERRITORY[def.id] ?? 'tex_land_mediterranean';
-    const src = getTextureSource(scene, texKey);
+  // 4. Continentes envoltórios (Terra Incognita: Caledônia, Hibérnia, Escandinávia, Sarmácia, Arábia, Saara)
+  const aridSrc = getTextureSource(scene, 'tex_land_arid_africa');
+  const northSrc = getTextureSource(scene, 'tex_land_forest_north');
+  for (const land of BACKDROP_LAND) {
     ctx.save();
-    tracePoly(ctx, poly);
+    tracePoly(ctx, land.points);
     ctx.clip();
-    if (src) {
-      ctx.drawImage(src, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    } else {
-      ctx.fillStyle = '#9F9066';
-      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    }
-    // Leve hillshading quente do noroeste -> sudeste
-    const hs = ctx.createLinearGradient(def.center.x - 240, def.center.y - 200, def.center.x + 260, def.center.y + 220);
-    hs.addColorStop(0, 'rgba(255, 242, 200, 0.14)');
-    hs.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
-    hs.addColorStop(1, 'rgba(30, 20, 12, 0.22)');
-    ctx.fillStyle = hs;
+    fillTiledTexture(
+      ctx,
+      land.tone === 'desert' ? aridSrc : northSrc,
+      land.tone === 'desert' ? '#B99C72' : '#6A7158',
+    );
+    // Véu cartográfico sépia para diferenciar regiões externas das 14 jogáveis
+    ctx.fillStyle =
+      land.tone === 'desert'
+        ? 'rgba(138, 110, 74, 0.42)'
+        : 'rgba(66, 62, 50, 0.50)';
     ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    ctx.restore();
-  }
 
-  // Ilhas decorativas com textura mediterrânea
-  const medSrc = getTextureSource(scene, 'tex_land_mediterranean');
-  for (const poly of islands) {
-    ctx.save();
-    tracePoly(ctx, poly);
-    ctx.clip();
-    if (medSrc) {
-      ctx.drawImage(medSrc, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    } else {
-      ctx.fillStyle = '#9B8E68';
-      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    // Hachura cartográfica diagonal sutil
+    ctx.strokeStyle = 'rgba(34, 24, 14, 0.08)';
+    ctx.lineWidth = 1;
+    for (let hx = -WORLD_HEIGHT; hx < WORLD_WIDTH; hx += 28) {
+      ctx.beginPath();
+      ctx.moveTo(hx, 0);
+      ctx.lineTo(hx + WORLD_HEIGHT, WORLD_HEIGHT);
+      ctx.stroke();
     }
     ctx.restore();
-    ctx.strokeStyle = 'rgba(72, 54, 34, 0.8)';
-    ctx.lineWidth = 2;
-    tracePoly(ctx, poly);
+
+    ctx.strokeStyle = 'rgba(62, 48, 32, 0.58)';
+    ctx.lineWidth = 1.4;
+    tracePoly(ctx, land.points);
     ctx.stroke();
   }
 
-  // 5. Rios orgânicos em curvas suaves (estendidos até a costa mais próxima)
+  // 5. As 14 regiões históricas jogáveis com texturas HD de bioma sem esticar
+  for (const def of TERRITORY_DEFS) {
+    const polys = getTerritoryPolygons(def);
+    const texKey = BIOME_TEXTURE_BY_KEY[def.biome ?? 'mediterranean'] ?? 'tex_land_mediterranean';
+    const src = getTextureSource(scene, texKey);
+    for (const poly of polys) {
+      ctx.save();
+      tracePoly(ctx, poly);
+      ctx.clip();
+      fillTiledTexture(ctx, src, '#9F9066');
+      // Hillshading suave quente do noroeste para o sudeste
+      const hs = ctx.createLinearGradient(
+        def.center.x - 280,
+        def.center.y - 240,
+        def.center.x + 280,
+        def.center.y + 260,
+      );
+      hs.addColorStop(0, 'rgba(255, 242, 200, 0.14)');
+      hs.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+      hs.addColorStop(1, 'rgba(30, 20, 12, 0.22)');
+      ctx.fillStyle = hs;
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      ctx.restore();
+    }
+  }
+
+  // 6. Vales férteis aluviais (Nilo, Delta, Tigre e Eufrates) sobre o deserto
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   for (const river of RIVERS_DATA) {
-    if (river.length < 2) continue;
+    if (!river.fertile || river.points.length < 2) continue;
+    tracePolyline(ctx, river.points);
+    ctx.strokeStyle = 'rgba(72, 114, 52, 0.36)';
+    ctx.lineWidth = 34;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(92, 138, 60, 0.30)';
+    ctx.lineWidth = 18;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 7. Rios históricos reais da Natural Earth 50m + Rio Tibre
+  for (const river of RIVERS_DATA) {
+    if (river.points.length < 2) continue;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-
-    const traceRiver = () => {
-      ctx.beginPath();
-      ctx.moveTo(river[0].x, river[0].y);
-      for (let i = 1; i < river.length - 1; i++) {
-        const xc = (river[i].x + river[i + 1].x) / 2;
-        const yc = (river[i].y + river[i + 1].y) / 2;
-        ctx.quadraticCurveTo(river[i].x, river[i].y, xc, yc);
-      }
-      ctx.lineTo(river[river.length - 1].x, river[river.length - 1].y);
-    };
-
-    // Margem úmida verde
-    traceRiver();
-    ctx.strokeStyle = 'rgba(54, 78, 42, 0.42)';
-    ctx.lineWidth = 15;
+    tracePolyline(ctx, river.points);
+    ctx.strokeStyle = 'rgba(48, 72, 38, 0.34)';
+    ctx.lineWidth = 10;
     ctx.stroke();
-    // Leito escuro
-    traceRiver();
-    ctx.strokeStyle = 'rgba(22, 66, 94, 0.82)';
-    ctx.lineWidth = 9;
+    tracePolyline(ctx, river.points);
+    ctx.strokeStyle = 'rgba(22, 66, 94, 0.80)';
+    ctx.lineWidth = 5.5;
     ctx.stroke();
-    // Brilho celeste da corrente
-    traceRiver();
+    tracePolyline(ctx, river.points);
     ctx.strokeStyle = 'rgba(116, 186, 224, 0.85)';
-    ctx.lineWidth = 3.6;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
   }
 
-  // 6. Estradas romanas pavimentadas em curva com pedras individuais
+  // 8. Estradas romanas pavimentadas e rotas marítimas seguindo waypoints exatos
   for (const route of TRADE_ROUTES) {
     const a = TERRITORY_BY_ID[route.from];
     const b = TERRITORY_BY_ID[route.to];
     if (!a || !b) continue;
-    const p1 = route.type === 'sea' && a.portPos ? a.portPos : a.cityPos;
-    const p2 = route.type === 'sea' && b.portPos ? b.portPos : b.cityPos;
-    const mx = (p1.x + p2.x) / 2;
-    const my = (p1.y + p2.y) / 2;
-    const dx = p2.x - p1.x;
-    const dy = p2.y - p1.y;
-    const bend = route.type === 'sea' ? 0.14 : 0.08;
-    const cpx = mx - dy * bend;
-    const cpy = my + dx * bend;
+    const pts =
+      route.points && route.points.length >= 2
+        ? route.points
+        : [
+            route.type === 'sea' && a.portPos ? a.portPos : a.cityPos,
+            route.type === 'sea' && b.portPos ? b.portPos : b.cityPos,
+          ];
 
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    tracePolyline(ctx, pts);
     if (route.type === 'land') {
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.quadraticCurveTo(cpx, cpy, p2.x, p2.y);
-      ctx.strokeStyle = 'rgba(54, 38, 22, 0.58)';
-      ctx.lineWidth = 7.5;
+      ctx.strokeStyle = 'rgba(46, 32, 18, 0.56)';
+      ctx.lineWidth = 6.8;
       ctx.stroke();
-
       ctx.strokeStyle = '#D5BF91';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
       ctx.stroke();
-
-      // Lajes de pedra espaçadas
       ctx.setLineDash([4, 6]);
       ctx.strokeStyle = 'rgba(248, 238, 212, 0.72)';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.0;
       ctx.stroke();
-      ctx.restore();
     } else {
-      ctx.save();
-      ctx.setLineDash([7, 9]);
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.quadraticCurveTo(cpx, cpy, p2.x, p2.y);
-      ctx.strokeStyle = 'rgba(231, 201, 110, 0.36)';
-      ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 9]);
+      ctx.strokeStyle = 'rgba(231, 201, 110, 0.40)';
+      ctx.lineWidth = 2.1;
       ctx.stroke();
-      ctx.restore();
     }
+    ctx.restore();
   }
 
-  // 7. Cordilheiras 2.5D multi-picos esculpidas
+  // 9. Cordilheiras 2.5D multi-picos (Alpes, Apeninos, Pireneus, Atlas, Cárpatos, Balcãs, Tauro, Zagros)
   const sortedMountains = TERRITORY_DEFS.flatMap((d) => d.mountains).sort((a, b) => a.y - b.y);
   for (const m of sortedMountains) {
-    drawMountainRange(ctx, m.x, m.y, m.scale * 0.92);
+    drawMountainRange(ctx, m.x, m.y, m.scale * 0.9);
   }
 
-  // Moldura cartográfica discreta na borda do mundo
-  ctx.strokeStyle = 'rgba(216, 180, 75, 0.25)';
+  // 10. Inscrições cartográficas clássicas nos mares e terras externas
+  for (const lbl of MAP_LABELS) {
+    ctx.save();
+    const fsize = lbl.size ?? (lbl.kind === 'sea' ? 18 : 16);
+    ctx.font = `${lbl.kind === 'sea' ? 'italic ' : 'bold '}${fsize}px Cinzel, Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (lbl.kind === 'sea') {
+      ctx.fillStyle = 'rgba(10, 24, 38, 0.48)';
+      ctx.fillText(lbl.text, lbl.x + 1.5, lbl.y + 1.5);
+      ctx.fillStyle = 'rgba(231, 206, 134, 0.56)';
+      ctx.fillText(lbl.text, lbl.x, lbl.y);
+    } else {
+      ctx.fillStyle = 'rgba(246, 232, 198, 0.25)';
+      ctx.fillText(lbl.text, lbl.x + 1, lbl.y + 1);
+      ctx.fillStyle = 'rgba(44, 32, 20, 0.62)';
+      ctx.fillText(lbl.text, lbl.x, lbl.y);
+    }
+    ctx.restore();
+  }
+
+  // Rosa dos ventos no Oceano Atlântico (canto inferior esquerdo)
+  drawCompassRose(ctx, 185, 1740);
+
+  // Moldura cartográfica dupla dourada nas bordas do mundo
+  ctx.strokeStyle = 'rgba(216, 180, 75, 0.34)';
   ctx.lineWidth = 4;
   ctx.strokeRect(10, 10, WORLD_WIDTH - 20, WORLD_HEIGHT - 20);
+  ctx.strokeStyle = 'rgba(216, 180, 75, 0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(20, 20, WORLD_WIDTH - 40, WORLD_HEIGHT - 40);
 
   tex.refresh();
 }

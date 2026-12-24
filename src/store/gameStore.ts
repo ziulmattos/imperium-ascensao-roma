@@ -1,3 +1,4 @@
+import { FACTION_DEFS, TERRITORY_DEFS } from '@/core/dataRegistry';
 import { create } from 'zustand';
 import { createInitialCampaignState } from '@/core/createInitialState';
 import {
@@ -241,6 +242,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const rec = await loadGame(slotId);
       if (!rec) {
         get().pushToast('Salvamento não encontrado.', 'warning');
+        return;
+      }
+      const hasAllTerritories = TERRITORY_DEFS.every((t) => Boolean(rec.state.territories?.[t.id]));
+      const hasAllFactions = FACTION_DEFS.every((f) => Boolean(rec.state.factions?.[f.id]));
+      if (!hasAllTerritories || !hasAllFactions) {
+        get().pushToast(
+          'Este salvamento pertence a uma versão anterior (8 regiões). Inicie uma nova campanha no mapa completo de 14 regiões.',
+          'warning',
+        );
         return;
       }
       soundSystem.play('turn');

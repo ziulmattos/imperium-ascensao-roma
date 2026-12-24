@@ -28,10 +28,10 @@ describe('Sistema Econômico', () => {
     const state = createInitialCampaignState('legado');
     expect(canBuildInTerritory(state, 'roma', 'quarteis').ok).toBe(false);
 
-    // Gália Cisalpina não é costeira
-    const cisalpinaState = structuredClone(state);
-    cisalpinaState.territories.cisalpina.ownerId = 'rome';
-    expect(canBuildInTerritory(cisalpinaState, 'cisalpina', 'portos').ok).toBe(false);
+    // Dácia não é costeira
+    const daciaState = structuredClone(state);
+    daciaState.territories.dacia.ownerId = 'rome';
+    expect(canBuildInTerritory(daciaState, 'dacia', 'portos').ok).toBe(false);
 
     // Tesouro insuficiente
     const poor = structuredClone(state);
@@ -54,7 +54,7 @@ describe('Sistema Econômico', () => {
     const eco = calculateFactionEconomy(state, 'rome');
     expect(eco.taxIncome).toBeGreaterThan(0);
     expect(eco.militaryExpense).toBeGreaterThan(0);
-    expect(eco.adminExpense).toBe(64); // 2 territórios * 32
+    expect(eco.adminExpense).toBe(32); // 1 território inicial * 32
     expect(eco.netBalance).toBe(
       eco.taxIncome +
         eco.tradeIncome +
@@ -69,9 +69,9 @@ describe('Sistema Econômico', () => {
 
   it('eleva risco de revolta e reduz felicidade com imposto extorsivo', () => {
     const state = createInitialCampaignState('legado');
-    const ext = setTerritoryTaxLevel(state, 'campania', 'extorsiva');
-    const next = recomputeTerritoryMetrics(ext.territories.campania);
-    expect(next.happiness).toBeLessThan(state.territories.campania.happiness);
-    expect(next.revoltRisk).toBeGreaterThan(state.territories.campania.revoltRisk);
+    const ext = setTerritoryTaxLevel(state, 'roma', 'extorsiva');
+    const next = recomputeTerritoryMetrics(ext.territories.roma);
+    expect(next.happiness).toBeLessThan(state.territories.roma.happiness);
+    expect(next.revoltRisk).toBeGreaterThan(state.territories.roma.revoltRisk);
   });
 });

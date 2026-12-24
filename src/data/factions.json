@@ -15,7 +15,7 @@
         "portrait": "./assets/images/portrait_commander_rome.jpg",
         "personality": "ambicioso",
         "traits": ["Disciplina Latina", "Engenharia de Estradas", "Oratória do Fórum"],
-        "bio": "Jovem comandante da gens Valéria, incumbido pelo Senado de proteger o Lácio e estender a águia romana pelo Mediterrâneo."
+        "bio": "Jovem comandante da gens Valéria, incumbido pelo Senado de proteger a Itália e estender a águia romana pelo Mediterrâneo."
       }
     },
     {
@@ -33,7 +33,7 @@
         "portrait": "./assets/images/portrait_ruler_carthage.jpg",
         "personality": "calculista",
         "traits": ["Mestres do Mar", "Cofres Mercantis", "Elefantes de Guerra"],
-        "bio": "Estrategista cartaginês incansável que busca controlar as rotas marítimas da Sicília e da Hispânia contra o avanço romano."
+        "bio": "Estrategista cartaginês incansável que busca controlar as rotas marítimas do Mediterrâneo ocidental e da Hispânia contra Roma."
       }
     },
     {
@@ -51,7 +51,61 @@
         "portrait": "./assets/images/portrait_ruler_gaul.jpg",
         "personality": "impulsivo",
         "traits": ["Ímpeto Guerreiro", "Domínio das Florestas", "Bravura Tribal"],
-        "bio": "Líder carismático que uniu as tribos ao norte dos Alpes sob uma promessa de saques e proteção contra o jugo de Roma."
+        "bio": "Líder carismático que uniu as tribos do norte da Europa e da Britânia sob uma promessa de saques e resistência contra o avanço romano."
+      }
+    },
+    {
+      "id": "macedon",
+      "name": "Reino da Macedônia",
+      "shortName": "Macedônia",
+      "isPlayer": false,
+      "color": "#5A3E7A",
+      "secondaryColor": "#E0C36A",
+      "bannerColor": "#452E5E",
+      "aiProfile": "defensive",
+      "ruler": {
+        "name": "Antígono II Gônatas",
+        "title": "Basileu da Macedônia",
+        "portrait": "./assets/images/portrait_ruler_macedon.jpg",
+        "personality": "prudente",
+        "traits": ["Falange Antigónida", "Hegemonia nos Balcãs", "Alianças Gregas"],
+        "bio": "Monarca helenístico que guarda os passos dos Balcãs e preserva o legado de Alexandre sobre a Hélade."
+      }
+    },
+    {
+      "id": "egypt",
+      "name": "Egito Ptolomaico",
+      "shortName": "Egito",
+      "isPlayer": false,
+      "color": "#B8862D",
+      "secondaryColor": "#26658A",
+      "bannerColor": "#8F6720",
+      "aiProfile": "diplomatic",
+      "ruler": {
+        "name": "Ptolomeu II Filadelfo",
+        "title": "Faraó e Basileu",
+        "portrait": "./assets/images/portrait_ruler_egypt.jpg",
+        "personality": "pragmático",
+        "traits": ["Celeiro do Nilo", "Comércio de Alexandria", "Diplomacia Dourada"],
+        "bio": "Soberano de Alexandria que comanda as riquezas do Nilo, as rotas do Levante e o maior farol do mundo antigo."
+      }
+    },
+    {
+      "id": "seleucid",
+      "name": "Império Selêucida",
+      "shortName": "Selêucidas",
+      "isPlayer": false,
+      "color": "#8F5124",
+      "secondaryColor": "#E5C168",
+      "bannerColor": "#6B3B1A",
+      "aiProfile": "opportunistic",
+      "ruler": {
+        "name": "Antíoco I Sóter",
+        "title": "Rei da Ásia",
+        "portrait": "./assets/images/portrait_ruler_seleucid.jpg",
+        "personality": "ambicioso",
+        "traits": ["Senhores da Anatólia", "Elefantes Orientais", "Rotas da Mesopotâmia"],
+        "bio": "Herdeiro das vastas terras asiáticas entre o Egeu e o Eufrates, em guerra aberta contra o Egito Ptolomaico pelo controle da Síria."
       }
     }
   ]

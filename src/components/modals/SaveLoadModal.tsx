@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BALANCE } from '@/core/dataRegistry';
 import { ModalFrame } from './ModalFrame';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
@@ -71,7 +72,7 @@ export function SaveLoadModal() {
                   )}
                 </div>
                 <div className="text-xs text-bronze-800 mt-0.5">
-                  Turno {slot.turn} • {ptBR.seasons[slot.season]} {slot.yearBC} a.C. • {slot.territoriesOwned}/8 províncias • {slot.treasury} den.
+                  Turno {slot.turn} • {ptBR.seasons[slot.season]} {slot.yearBC} a.C. • {slot.territoriesOwned}/{BALANCE.victory.totalTerritories} províncias • {slot.treasury} den.
                 </div>
               </div>
               <div className="flex gap-2">

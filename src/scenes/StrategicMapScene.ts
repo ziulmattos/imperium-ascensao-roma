@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import {
   FACTION_BY_ID,
+  SEA_WAVE_POINTS,
   TERRITORY_BY_ID,
   TERRITORY_DEFS,
   TRADE_ROUTES,
@@ -13,10 +14,10 @@ import { getArmyTotalSoldiers } from '@/military/militarySystem';
 import { useGameStore } from '@/store/gameStore';
 import {
   ensureMapDioramaTexture,
-  getOrganicTerritoryPolygons,
+  getTerritoryPolygons,
   MAP_DIORAMA_KEY,
 } from './art/mapDioramaBuilder';
-import type { CampaignState, Vec2 } from '@/core/types';
+import type { CampaignState, FactionId, Vec2 } from '@/core/types';
 
 function hexToNum(hex: string): number {
   return parseInt(hex.replace('#', ''), 16);
@@ -30,9 +31,7 @@ interface CloudPair {
 
 interface ShipAnim {
   sprite: Phaser.GameObjects.Image;
-  p1: Vec2;
-  cp: Vec2;
-  p2: Vec2;
+  points: Vec2[];
   speed: number;
   phase: number;
 }
@@ -50,13 +49,50 @@ interface ArmyToken {
   armyId: string;
 }
 
-function evalQuadBezier(p0: Vec2, cp: Vec2, p1: Vec2, t: number): Vec2 {
-  const u = 1 - t;
-  return {
-    x: u * u * p0.x + 2 * u * t * cp.x + t * t * p1.x,
-    y: u * u * p0.y + 2 * u * t * cp.y + t * t * p1.y,
-  };
+function evalPolyline(pts: Vec2[], tRaw: number): Vec2 {
+  if (pts.length === 0) return { x: 0, y: 0 };
+  if (pts.length === 1) return pts[0];
+  const t = Math.max(0, Math.min(1, tRaw));
+  const segLens: number[] = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+    segLens.push(l);
+    total += l;
+  }
+  if (total <= 0.001) return pts[0];
+  let target = t * total;
+  for (let i = 0; i < segLens.length; i++) {
+    const l = segLens[i];
+    if (target <= l || i === segLens.length - 1) {
+      const f = l > 0.001 ? target / l : 0;
+      return {
+        x: pts[i].x + (pts[i + 1].x - pts[i].x) * f,
+        y: pts[i].y + (pts[i + 1].y - pts[i].y) * f,
+      };
+    }
+    target -= l;
+  }
+  return pts[pts.length - 1];
 }
+
+const CITY_SPRITE_BY_OWNER: Record<FactionId, string> = {
+  rome: 'city_roman',
+  carthage: 'city_carthage',
+  gaul: 'city_gaul',
+  macedon: 'city_macedon',
+  egypt: 'city_egypt',
+  seleucid: 'city_seleucid',
+};
+
+const SHIP_SPRITE_BY_OWNER: Record<FactionId, string> = {
+  rome: 'ship_roman',
+  carthage: 'ship_carthage',
+  gaul: 'ship_gaul',
+  macedon: 'ship_macedon',
+  egypt: 'ship_egypt',
+  seleucid: 'ship_seleucid',
+};
 
 export class StrategicMapScene extends Phaser.Scene {
   private mapLayer!: Phaser.GameObjects.Container;
@@ -66,7 +102,6 @@ export class StrategicMapScene extends Phaser.Scene {
   private fogGraphics!: Phaser.GameObjects.Graphics;
   private sunOverlay!: Phaser.GameObjects.Graphics;
 
-  private organicPolys: Record<string, Vec2[]> = {};
   private cityObjects: Phaser.GameObjects.Container[] = [];
   private armyTokens: ArmyToken[] = [];
   private trees: TreeItem[] = [];
@@ -109,58 +144,58 @@ export class StrategicMapScene extends Phaser.Scene {
     this.clouds = [];
     this.isDragging = false;
 
-    this.organicPolys = getOrganicTerritoryPolygons();
     ensureMapDioramaTexture(this);
 
-    this.cameras.main.setBackgroundColor('#0E283D');
-    this.cameras.main.setBounds(-260, -160, WORLD_WIDTH + 520, WORLD_HEIGHT + 300);
+    this.cameras.main.setBackgroundColor('#0B2234');
+    this.cameras.main.setBounds(-1300, -400, WORLD_WIDTH + 2600, WORLD_HEIGHT + 800);
 
     this.mapLayer = this.add.container(0, 0);
 
-    // 1. Mar pintado estendido além das bordas (zero faixas lisas em Ultrawide 3440x1440)
+    // 1. Mar pintado sutil estendido além das bordas (zero faixas lisas em Ultrawide 3440x1440)
     if (this.textures.exists('tex_ocean_mediterranean')) {
       const seaBg = this.add.image(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 'tex_ocean_mediterranean');
-      seaBg.setDisplaySize(WORLD_WIDTH + 1800, WORLD_HEIGHT + 900);
+      seaBg.setDisplaySize(WORLD_WIDTH + 3200, WORLD_HEIGHT + 1600);
+      seaBg.setAlpha(0.32);
       this.mapLayer.add(seaBg);
     }
 
-    // 2. Base completa da maquete do Mediterrâneo (1 único draw call)
+    // 2. Base completa do mapa real do Mediterrâneo (1 draw call)
     const diorama = this.add.image(0, 0, MAP_DIORAMA_KEY).setOrigin(0, 0);
     this.mapLayer.add(diorama);
 
-    // 2. Reflexos suaves, ondas e esteiras náuticas
+    // 3. Reflexos solares, ondas abertas e esteiras náuticas
     this.seaAnimGraphics = this.add.graphics();
     this.mapLayer.add(this.seaAnimGraphics);
 
-    // 3. Esmalte político translúcido, fronteiras e alcance militar
+    // 4. Esmalte político translúcido, fronteiras e alcance militar
     this.dynamicGraphics = this.add.graphics();
     this.mapLayer.add(this.dynamicGraphics);
 
-    // 4. Bosques mediterrâneos animados (criados 1 vez)
+    // 5. Bosques mediterrâneos animados (criados 1 vez)
     this.createForestSprites();
 
-    // 5. Embarcações navegando nas rotas marítimas
+    // 6. Embarcações navegando nas rotas marítimas reais
     this.createShipSprites();
 
-    // 6. Rotas comerciais douradas em movimento
+    // 7. Caravanas douradas em movimento nas estradas terrestres
     this.routeAnimGraphics = this.add.graphics();
     this.mapLayer.add(this.routeAnimGraphics);
 
-    // 7. Névoa de guerra suave em tom sépia
+    // 8. Névoa de guerra suave em tom sépia
     this.fogGraphics = this.add.graphics();
     this.mapLayer.add(this.fogGraphics);
 
-    // 8. Nuvens volumétricas em 2 camadas (sombra paralaxe + nuvem luminosa)
+    // 9. Nuvens volumétricas em 2 camadas (sombra paralaxe + nuvem luminosa)
     for (let i = 0; i < 6; i++) {
-      const startX = (i * 440) % WORLD_WIDTH;
-      const startY = 170 + ((i * 225) % (WORLD_HEIGHT - 320));
-      const scale = 1.45 + (i % 3) * 0.48;
-      const shadow = this.add.image(startX + 42, startY + 34, 'cloud_shadow_soft');
+      const startX = (i * 560) % WORLD_WIDTH;
+      const startY = 200 + ((i * 270) % (WORLD_HEIGHT - 380));
+      const scale = 1.45 + (i % 3) * 0.45;
+      const shadow = this.add.image(startX + 46, startY + 38, 'cloud_shadow_soft');
       shadow.setScale(scale);
-      shadow.setAlpha(0.55);
+      shadow.setAlpha(0.48);
       const cloud = this.add.image(startX, startY, 'cloud_volumetric');
       cloud.setScale(scale);
-      cloud.setAlpha(0.45);
+      cloud.setAlpha(0.38);
       this.mapLayer.add([shadow, cloud]);
       this.clouds.push({ shadow, cloud, speed: 12 + (i % 4) * 4.5 });
     }
@@ -183,7 +218,6 @@ export class StrategicMapScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
     this.sunOverlay.clear();
-    // Sutil vinheta quente cinematográfica nas bordas
     this.sunOverlay.fillStyle(0xffe6b3, 0.04);
     this.sunOverlay.fillCircle(w * 0.14, h * 0.08, Math.max(w, h) * 0.52);
   }
@@ -191,16 +225,18 @@ export class StrategicMapScene extends Phaser.Scene {
   private createForestSprites(): void {
     for (const def of TERRITORY_DEFS) {
       const texKey =
-        def.id === 'germania' || def.id === 'galia' || def.id === 'cisalpina'
+        def.treeStyle === 'pine'
           ? 'tree_pine_cluster'
-          : def.id === 'roma' || def.id === 'campania'
+          : def.treeStyle === 'cypress'
             ? 'tree_cypress_cluster'
-            : 'tree_olive_cluster';
+            : def.treeStyle === 'palm'
+              ? 'tree_palm_cluster'
+              : 'tree_olive_cluster';
 
       def.forests.forEach((f, idx) => {
         const sprite = this.add.image(f.x, f.y, texKey);
         sprite.setOrigin(0.5, 0.72);
-        sprite.setScale(0.76 + (idx % 3) * 0.12);
+        sprite.setScale(0.70 + (idx % 3) * 0.11);
         this.mapLayer.add(sprite);
         this.trees.push({ sprite, phase: f.x * 0.02 + f.y * 0.01 });
       });
@@ -212,26 +248,21 @@ export class StrategicMapScene extends Phaser.Scene {
     seaRoutes.forEach((route, idx) => {
       const a = TERRITORY_BY_ID[route.from];
       const b = TERRITORY_BY_ID[route.to];
-      if (!a?.portPos || !b?.portPos) return;
-      const p1 = a.portPos;
-      const p2 = b.portPos;
-      const mx = (p1.x + p2.x) / 2;
-      const my = (p1.y + p2.y) / 2;
-      const cp = {
-        x: mx - (p2.y - p1.y) * 0.14,
-        y: my + (p2.x - p1.x) * 0.14,
-      };
-      const key = idx % 2 === 0 ? 'ship_carthage' : 'ship_roman';
-      const sprite = this.add.image(p1.x, p1.y, key);
-      sprite.setScale(0.56);
+      if (!a || !b) return;
+      const pts =
+        route.points && route.points.length >= 2
+          ? route.points
+          : [a.portPos ?? a.cityPos, b.portPos ?? b.cityPos];
+
+      const key = SHIP_SPRITE_BY_OWNER[a.initialOwner] ?? 'ship_roman';
+      const sprite = this.add.image(pts[0].x, pts[0].y, key);
+      sprite.setScale(0.5);
       this.mapLayer.add(sprite);
       this.ships.push({
         sprite,
-        p1,
-        cp,
-        p2,
-        speed: 0.08 + (idx % 3) * 0.015,
-        phase: idx * 0.27,
+        points: pts,
+        speed: 0.075 + (idx % 3) * 0.016,
+        phase: idx * 0.23,
       });
     });
   }
@@ -316,21 +347,23 @@ export class StrategicMapScene extends Phaser.Scene {
         const store = useGameStore.getState();
         if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null) return;
         const cam = this.cameras.main;
-        const factor = dy > 0 ? 0.9 : 1.1;
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, 0.55, 1.95));
+        const factor = dy > 0 ? 0.88 : 1.12;
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, 0.34, 2.1));
       },
     );
   }
 
   private findTerritoryAt(x: number, y: number): string | null {
     for (const def of TERRITORY_DEFS) {
-      const poly = this.organicPolys[def.id] ?? def.polygon;
-      if (this.pointInPolygon(x, y, poly)) return def.id;
+      const polys = getTerritoryPolygons(def);
+      for (const poly of polys) {
+        if (this.pointInPolygon(x, y, poly)) return def.id;
+      }
     }
     return null;
   }
 
-  private pointInPolygon(x: number, y: number, poly: Array<{ x: number; y: number }>): boolean {
+  private pointInPolygon(x: number, y: number, poly: Vec2[]): boolean {
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const xi = poly[i].x;
@@ -348,17 +381,19 @@ export class StrategicMapScene extends Phaser.Scene {
     const vw = this.scale.width;
     const vh = this.scale.height;
     const usableH = Math.max(420, vh - 64);
-    const fitZoom = Math.min(vw / 2150, usableH / 1420) * 0.94;
-    const targetZoom = Phaser.Math.Clamp(fitZoom, 0.58, 1.02);
-    // Deslocar levemente para cima (-Y) para que Germânia nunca fique oculta sob a TopCommandBar
-    const focusX = vw >= 2800 ? 1050 : vw <= 1366 ? 980 : 960;
-    const focusY = 720 - 44 / targetZoom;
+    const fitZoom = Math.min(vw / 3160, usableH / 1980) * 0.95;
+    const overviewZoom = Phaser.Math.Clamp(fitZoom, 0.34, 1.05);
+
     if (instant) {
-      cam.setZoom(targetZoom);
-      cam.centerOn(focusX, focusY);
+      cam.setZoom(overviewZoom);
+      cam.centerOn(1600, 1000 - 44 / overviewZoom);
     } else {
-      cam.setZoom(targetZoom);
-      cam.pan(1080, 720 - 38 / targetZoom, 450, 'Sine.easeInOut');
+      const focusZoom = Phaser.Math.Clamp(Math.max(fitZoom * 1.25, 0.72), 0.55, 1.25);
+      const romeDef = TERRITORY_BY_ID.roma;
+      const targetX = romeDef ? romeDef.cityPos.x + 80 : 1320;
+      const targetY = romeDef ? romeDef.cityPos.y + 30 : 920;
+      cam.zoomTo(focusZoom, 450, 'Sine.easeInOut');
+      cam.pan(targetX, targetY - 24 / focusZoom, 450, 'Sine.easeInOut');
     }
   }
 
@@ -389,81 +424,77 @@ export class StrategicMapScene extends Phaser.Scene {
         : [],
     );
 
-    // Camada política translúcida (esmalte cartográfico deixando o relevo pintado respirar)
+    // Camada política translúcida e fronteiras dinâmicas em TODOS os polígonos (península + ilhas)
     for (const def of TERRITORY_DEFS) {
-      const poly = this.organicPolys[def.id] ?? def.polygon;
       const state = campaign.territories[def.id];
+      if (!state) continue;
       const faction = FACTION_BY_ID[state.ownerId];
+      if (!faction) continue;
+
+      const polys = getTerritoryPolygons(def);
       const isSelected = selectedTerritoryId === def.id;
       const isHovered = hoveredTerritoryId === def.id;
       const isReachable = reachableIds.has(def.id);
-
       const tint = hexToNum(faction.color);
-      this.dynamicGraphics.fillStyle(tint, isSelected ? 0.24 : isHovered ? 0.20 : 0.14);
-      this.strokePoly(this.dynamicGraphics, poly);
-      this.dynamicGraphics.fillPath();
 
-      // Faixa interior suave de identidade política
-      this.dynamicGraphics.lineStyle(
-        isSelected ? 10 : 6,
-        tint,
-        isSelected ? 0.36 : 0.22,
-      );
-      this.strokePoly(this.dynamicGraphics, poly);
-      this.dynamicGraphics.strokePath();
+      for (const poly of polys) {
+        this.dynamicGraphics.fillStyle(tint, isSelected ? 0.25 : isHovered ? 0.20 : 0.14);
+        this.strokePoly(this.dynamicGraphics, poly);
+        this.dynamicGraphics.fillPath();
 
-      // Contorno nítido de fronteira
-      this.dynamicGraphics.lineStyle(
-        isSelected ? 3.8 : isReachable ? 3.2 : 2.1,
-        isSelected ? 0xf2d06b : isReachable ? 0xffd66b : hexToNum(faction.secondaryColor),
-        isSelected ? 0.98 : isReachable ? 0.92 : 0.72,
-      );
-      this.strokePoly(this.dynamicGraphics, poly);
-      this.dynamicGraphics.strokePath();
+        this.dynamicGraphics.lineStyle(
+          isSelected ? 8 : 4.5,
+          tint,
+          isSelected ? 0.34 : 0.22,
+        );
+        this.strokePoly(this.dynamicGraphics, poly);
+        this.dynamicGraphics.strokePath();
 
-      // Névoa de guerra suave em tom sépia
-      if (visibility[def.id] === 'shrouded') {
-        this.fogGraphics.fillStyle(0x261d14, 0.34);
-        this.strokePoly(this.fogGraphics, poly);
-        this.fogGraphics.fillPath();
+        this.dynamicGraphics.lineStyle(
+          isSelected ? 3.5 : isReachable ? 3.0 : 1.8,
+          isSelected ? 0xf2d06b : isReachable ? 0xffd66b : hexToNum(faction.secondaryColor),
+          isSelected ? 0.98 : isReachable ? 0.92 : 0.72,
+        );
+        this.strokePoly(this.dynamicGraphics, poly);
+        this.dynamicGraphics.strokePath();
+
+        if (visibility[def.id] === 'shrouded') {
+          this.fogGraphics.fillStyle(0x261d14, 0.32);
+          this.strokePoly(this.fogGraphics, poly);
+          this.fogGraphics.fillPath();
+        }
       }
 
       // Cidade em miniatura arquitetônica 2.5D refletindo facção e obras
       const city = this.add.container(def.cityPos.x, def.cityPos.y);
-      const cityTex = def.isRome
-        ? 'city_rome'
-        : state.ownerId === 'carthage'
-          ? 'city_carthage'
-          : state.ownerId === 'gaul'
-            ? 'city_gaul'
-            : 'city_roman';
+      const cityTex = def.isRome ? 'city_rome' : CITY_SPRITE_BY_OWNER[state.ownerId] ?? 'city_roman';
       const citySprite = this.add.image(0, -4, cityTex);
-      citySprite.setScale(def.isRome ? 0.86 : def.isCapital ? 0.72 : 0.62);
+      citySprite.setScale(def.isRome ? 0.80 : def.isCapital ? 0.66 : 0.56);
       city.add(citySprite);
 
       // Acréscimos dinâmicos visíveis conforme construções concluídas
       const addonG = this.add.graphics();
       if (state.buildings.includes('muralhas') && !def.isRome) {
-        addonG.lineStyle(2.2, 0xd8c8a8, 0.9);
-        addonG.strokeEllipse(0, 2, 54, 26);
+        addonG.lineStyle(2, 0xd8c8a8, 0.9);
+        addonG.strokeEllipse(0, 2, 50, 24);
       }
       if (state.buildings.includes('anfiteatros') && !def.isRome) {
         addonG.fillStyle(0xdfd1b4, 0.95);
         addonG.lineStyle(1, 0x5c462e, 0.9);
-        addonG.fillEllipse(26, -8, 16, 10);
-        addonG.strokeEllipse(26, -8, 16, 10);
+        addonG.fillEllipse(24, -8, 15, 9);
+        addonG.strokeEllipse(24, -8, 15, 9);
       }
       if (state.buildings.includes('aquedutos')) {
         addonG.fillStyle(0xe5d8bd, 0.95);
-        addonG.fillRect(-34, -12, 16, 5);
+        addonG.fillRect(-32, -11, 15, 4.5);
       }
       city.add(addonG);
 
       // Placa de nome refinada em madeira escura e ouro
       const nameText = this.add
-        .text(0, def.isRome ? 31 : 25, def.name.toUpperCase(), {
+        .text(0, def.isRome ? 30 : 23, def.name.toUpperCase(), {
           fontFamily: 'Cinzel, Georgia, serif',
-          fontSize: def.isRome ? '14px' : '12px',
+          fontSize: def.isRome ? '13px' : '11px',
           fontStyle: 'bold',
           color: '#FAF3E3',
           stroke: '#140E09',
@@ -471,13 +502,13 @@ export class StrategicMapScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      const tw = nameText.width + 16;
-      const ty = nameText.y - 10;
+      const tw = nameText.width + 14;
+      const ty = nameText.y - 9.5;
       const nameBg = this.add.graphics();
-      nameBg.fillStyle(0x18120c, 0.84);
-      nameBg.lineStyle(1.2, isSelected ? 0xe7c96e : hexToNum(faction.secondaryColor), 0.85);
-      nameBg.fillRoundedRect(-tw / 2, ty, tw, 20, 3);
-      nameBg.strokeRoundedRect(-tw / 2, ty, tw, 20, 3);
+      nameBg.fillStyle(0x18120c, 0.86);
+      nameBg.lineStyle(1.1, isSelected ? 0xe7c96e : hexToNum(faction.secondaryColor), 0.88);
+      nameBg.fillRoundedRect(-tw / 2, ty, tw, 19, 3);
+      nameBg.strokeRoundedRect(-tw / 2, ty, tw, 19, 3);
 
       city.add([nameBg, nameText]);
       this.mapLayer.add(city);
@@ -486,7 +517,7 @@ export class StrategicMapScene extends Phaser.Scene {
       // Porto com molhe e farol aceso
       if (def.portPos) {
         const portSprite = this.add.image(def.portPos.x, def.portPos.y - 4, 'map_port');
-        portSprite.setScale(0.62);
+        portSprite.setScale(0.56);
         const pc = this.add.container(0, 0, [portSprite]);
         this.mapLayer.add(pc);
         this.cityObjects.push(pc);
@@ -502,8 +533,8 @@ export class StrategicMapScene extends Phaser.Scene {
 
       const idx = armyGrouped[army.territoryId] ?? 0;
       armyGrouped[army.territoryId] = idx + 1;
-      const offsetX = -52 + idx * 58;
-      const offsetY = -28;
+      const offsetX = -46 + idx * 54;
+      const offsetY = -26;
       const ax = def.cityPos.x + offsetX;
       const ay = def.cityPos.y + offsetY;
       const faction = FACTION_BY_ID[army.factionId];
@@ -512,7 +543,6 @@ export class StrategicMapScene extends Phaser.Scene {
       const c = this.add.container(ax, ay);
       const tokenG = this.add.graphics();
 
-      // Sombra e pedestal de bronze
       tokenG.fillStyle(0x000000, 0.44);
       tokenG.fillEllipse(0, 19, 36, 12);
       if (isSelectedArmy) {
@@ -524,7 +554,6 @@ export class StrategicMapScene extends Phaser.Scene {
       tokenG.fillEllipse(0, 15, 32, 11);
       tokenG.strokeEllipse(0, 15, 32, 11);
 
-      // Duas figuras estilizadas de legionários/guerreiros no pedestal
       for (const sx of [-6, 6]) {
         tokenG.fillStyle(hexToNum(faction.color), 1);
         tokenG.fillRect(sx - 3, -2, 6, 14);
@@ -532,7 +561,6 @@ export class StrategicMapScene extends Phaser.Scene {
         tokenG.fillCircle(sx, -5, 3.2);
       }
 
-      // Escudo frontal com emblema dourado
       tokenG.fillStyle(hexToNum(faction.color), 1);
       tokenG.lineStyle(1.8, hexToNum(faction.secondaryColor), 1);
       tokenG.fillRoundedRect(-9, -8, 18, 22, 3);
@@ -540,7 +568,6 @@ export class StrategicMapScene extends Phaser.Scene {
       tokenG.fillStyle(0xe7c96e, 0.95);
       tokenG.fillCircle(0, 3, 3.2);
 
-      // Mastro da águia / vexillum
       tokenG.lineStyle(2.2, 0xe2c05e, 1);
       tokenG.beginPath();
       tokenG.moveTo(-12, 16);
@@ -588,9 +615,9 @@ export class StrategicMapScene extends Phaser.Scene {
       this.lastCamSeq = store.cameraCommand.seq;
       const cam = this.cameras.main;
       if (store.cameraCommand.type === 'zoom_in') {
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 1.18, 0.55, 1.95));
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 1.18, 0.34, 2.1));
       } else if (store.cameraCommand.type === 'zoom_out') {
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 0.85, 0.55, 1.95));
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 0.85, 0.34, 2.1));
       } else if (store.cameraCommand.type === 'center_rome') {
         this.centerOnRome(false);
       } else if (store.cameraCommand.type === 'focus_territory' && store.cameraCommand.territoryId) {
@@ -602,7 +629,7 @@ export class StrategicMapScene extends Phaser.Scene {
     // Movimento via teclado
     if (store.activeModal === 'none' && store.pendingWarConfirmation === null) {
       const cam = this.cameras.main;
-      const speed = 520 / cam.zoom;
+      const speed = 640 / cam.zoom;
       if (this.cursors?.left.isDown || this.wasd?.A.isDown) cam.scrollX -= speed * dt;
       if (this.cursors?.right.isDown || this.wasd?.D.isDown) cam.scrollX += speed * dt;
       if (this.cursors?.up.isDown || this.wasd?.W.isDown) cam.scrollY -= speed * dt;
@@ -650,40 +677,40 @@ export class StrategicMapScene extends Phaser.Scene {
       this.rebuildDynamicMap();
     }
 
-    // Ondas solares sutis e esteira branca em V atrás das embarcações
+    // Ondas solares estritamente em pontos de água aberta (nunca sobre terra!)
     this.seaAnimGraphics.clear();
-    this.seaAnimGraphics.lineStyle(1.4, 0xd8eef7, 0.16);
-    for (let i = 0; i < 16; i++) {
-      const wx = 300 + ((i * 165 + this.animTime * 15) % 1760);
-      const wy = 650 + ((i * 103) % 610);
-      const wave = Math.sin(this.animTime * 1.4 + i) * 4;
+    this.seaAnimGraphics.lineStyle(1.4, 0xd8eef7, 0.22);
+    for (let i = 0; i < SEA_WAVE_POINTS.length; i++) {
+      const wp = SEA_WAVE_POINTS[i];
+      const swayX = Math.sin(this.animTime * 0.7 + i * 1.1) * 14;
+      const swayY = Math.sin(this.animTime * 1.4 + i) * 3.2;
       this.seaAnimGraphics.beginPath();
-      this.seaAnimGraphics.moveTo(wx - 18, wy + wave);
-      this.seaAnimGraphics.lineTo(wx + 18, wy + wave);
+      this.seaAnimGraphics.moveTo(wp.x - 16 + swayX, wp.y + swayY);
+      this.seaAnimGraphics.lineTo(wp.x + 16 + swayX, wp.y + swayY);
       this.seaAnimGraphics.strokePath();
     }
 
+    // Embarcações navegando estritamente sobre as rotas marítimas reais
     for (const ship of this.ships) {
       const cycle = (this.animTime * ship.speed + ship.phase) % 2;
       const forward = cycle < 1;
       const t = forward ? cycle : 2 - cycle;
-      const pos = evalQuadBezier(ship.p1, ship.cp, ship.p2, t);
-      const posPrev = evalQuadBezier(ship.p1, ship.cp, ship.p2, Math.max(0, Math.min(1, t + (forward ? -0.04 : 0.04))));
-      ship.sprite.setPosition(pos.x, pos.y + Math.sin(this.animTime * 2.5 + ship.phase) * 1.8);
+      const pos = evalPolyline(ship.points, t);
+      const posPrev = evalPolyline(ship.points, Math.max(0, Math.min(1, t + (forward ? -0.04 : 0.04))));
+      ship.sprite.setPosition(pos.x, pos.y + Math.sin(this.animTime * 2.5 + ship.phase) * 1.6);
       ship.sprite.setFlipX(pos.x < posPrev.x);
 
-      // Esteira em V na água
       const dx = pos.x - posPrev.x;
       const dy = pos.y - posPrev.y;
       const len = Math.max(0.01, Math.hypot(dx, dy));
       const nx = dx / len;
       const ny = dy / len;
-      this.seaAnimGraphics.lineStyle(1.3, 0xf2f8fc, 0.34);
+      this.seaAnimGraphics.lineStyle(1.2, 0xf2f8fc, 0.34);
       this.seaAnimGraphics.beginPath();
-      this.seaAnimGraphics.moveTo(pos.x - nx * 6, pos.y - ny * 6 + 6);
-      this.seaAnimGraphics.lineTo(pos.x - nx * 24 - ny * 7, pos.y - ny * 24 + nx * 7 + 6);
-      this.seaAnimGraphics.moveTo(pos.x - nx * 6, pos.y - ny * 6 + 6);
-      this.seaAnimGraphics.lineTo(pos.x - nx * 24 + ny * 7, pos.y - ny * 24 - nx * 7 + 6);
+      this.seaAnimGraphics.moveTo(pos.x - nx * 5, pos.y - ny * 5 + 5);
+      this.seaAnimGraphics.lineTo(pos.x - nx * 21 - ny * 6, pos.y - ny * 21 + nx * 6 + 5);
+      this.seaAnimGraphics.moveTo(pos.x - nx * 5, pos.y - ny * 5 + 5);
+      this.seaAnimGraphics.lineTo(pos.x - nx * 21 + ny * 6, pos.y - ny * 21 - nx * 6 + 5);
       this.seaAnimGraphics.strokePath();
     }
 
@@ -692,27 +719,23 @@ export class StrategicMapScene extends Phaser.Scene {
       tree.sprite.rotation = Math.sin(this.animTime * 1.5 + tree.phase) * 0.03;
     }
 
-    // Caravanas douradas nas rotas terrestres
+    // Caravanas douradas nas rotas terrestres reais
     this.routeAnimGraphics.clear();
     for (const route of TRADE_ROUTES) {
       if (route.type !== 'land') continue;
       const a = TERRITORY_BY_ID[route.from];
       const b = TERRITORY_BY_ID[route.to];
       if (!a || !b) continue;
-      const p1 = a.cityPos;
-      const p2 = b.cityPos;
-      const mx = (p1.x + p2.x) / 2;
-      const my = (p1.y + p2.y) / 2;
-      const cp = { x: mx - (p2.y - p1.y) * 0.08, y: my + (p2.x - p1.x) * 0.08 };
-      const prog = (this.animTime * 0.14 + route.from.length * 0.18) % 1;
-      const pt = evalQuadBezier(p1, cp, p2, prog);
+      const pts = route.points && route.points.length >= 2 ? route.points : [a.cityPos, b.cityPos];
+      const prog = (this.animTime * 0.13 + route.from.length * 0.18) % 1;
+      const pt = evalPolyline(pts, prog);
       this.routeAnimGraphics.fillStyle(0xf5d678, 0.85);
-      this.routeAnimGraphics.fillCircle(pt.x, pt.y, 3.0);
+      this.routeAnimGraphics.fillCircle(pt.x, pt.y, 2.8);
     }
 
     // Bandeiras animadas e poeira sutil dos exércitos
     this.dustEmitterTimer += dt;
-    const spawnDust = store.settings.atmosphereEnabled && this.dustEmitterTimer > 0.5;
+    const spawnDust = store.settings.atmosphereEnabled && this.dustEmitterTimer > 0.55;
     if (spawnDust) this.dustEmitterTimer = 0;
 
     for (const tok of this.armyTokens) {
@@ -735,14 +758,14 @@ export class StrategicMapScene extends Phaser.Scene {
 
       if (spawnDust) {
         const dust = this.add.image(tok.baseX + (Math.random() - 0.5) * 14, tok.baseY + 14, 'dust_particle');
-        dust.setScale(0.5);
-        dust.setAlpha(0.32);
+        dust.setScale(0.45);
+        dust.setAlpha(0.28);
         this.mapLayer.add(dust);
         this.tweens.add({
           targets: dust,
           y: dust.y - 12,
           alpha: 0,
-          scale: 1.15,
+          scale: 1.05,
           duration: 750,
           onComplete: () => dust.destroy(),
         });
@@ -756,10 +779,10 @@ export class StrategicMapScene extends Phaser.Scene {
       c.shadow.setVisible(atmos);
       if (!atmos) continue;
       c.cloud.x += c.speed * dt;
-      c.shadow.x = c.cloud.x + 42;
-      if (c.cloud.x > WORLD_WIDTH + 320) {
-        c.cloud.x = -320;
-        c.shadow.x = c.cloud.x + 42;
+      c.shadow.x = c.cloud.x + 46;
+      if (c.cloud.x > WORLD_WIDTH + 340) {
+        c.cloud.x = -340;
+        c.shadow.x = c.cloud.x + 46;
       }
     }
   }

@@ -57,9 +57,16 @@
 - [x] Elevar todas as telas e modais React (`tex_parchment_grain`, `.roman-ornate-frame`, `.roman-range`, `SaveIcon` códice selado, `HeavyArmorIcon`, medidores diplomáticos/financeiros, botões políticos simétricos, retratos distintos, banners de vitória/derrota)
 - [x] Capturar 13 screenshots **DEPOIS**, validar `tsc`, `build`, Vitest (`22/22`) e Playwright E2E (`1280×712` a `3840×2160`) com 0 erros
 
-## Pós-MVP (Fases 8 e 9)
-- [ ] Substituir os 7 ativos derivados HD por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
-- [ ] Expandir mapa de 8 para as 14 regiões históricas do Mediterrâneo Antigo
+## FASE 8 — Mapa Histórico Real do Mediterrâneo (14 Regiões • `v0.3.0`)
+- [x] Gerar `src/data/territories.json` (`3200×2000`) com linhas costeiras e 56 rios reais da **Natural Earth 50m** (domínio público) + Tibre via `scripts/generate-historical-map.py` (zero frestas, zero sobreposições, 14/14 conectado)
+- [x] Adicionar as 14 regiões históricas (`Itália`, `Gália`, `Hispânia`, `Britânia`, `Germânia`, `Dácia`, `Macedônia`, `Grécia`, `Ásia Menor`, `Síria`, `Judeia`, `Mesopotâmia`, `Egito`, `Norte da África`) e *Terra Incognita* envoltória
+- [x] Expandir para as **6 grandes potências de 264 a.C.** (`Roma`, `Cartago`, `Gália`, `Macedônia`, `Egito Ptolomaico`, `Império Selêucida`) com 3 novos retratos pintados a óleo nativos
+- [x] Implementar resolução automática determinística de combates IA vs IA e guarda de compatibilidade para saves legados de 8 regiões
+- [x] Adicionar miniaturas arquitetônicas (`city_macedon`, `city_egypt`, `city_seleucid`), navios das 6 facções, palmeiras, texturas espelhadas 2×2 sem emendas, enquadramento Ultrawide `3440×1440` e grade diplomática 3 colunas
+- [x] Atualizar testes Vitest (`24/24`), E2E Playwright (`1280×712` a `3840×2160`) e documentação
+
+## Pós-MVP — Próximas Expansões (Fases 8 e 9)
+- [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas
 - [ ] Corridas de bigas e arenas de gladiadores
 - [ ] Cercos urbanos detalhados, espionagem e árvore de tecnologias

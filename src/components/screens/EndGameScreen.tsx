@@ -1,5 +1,5 @@
 import { AquilaIcon, CrownIcon, LaurelIcon, RevoltIcon } from '@/components/icons/RomanIcons';
-import { RANKS } from '@/core/dataRegistry';
+import { BALANCE, RANKS } from '@/core/dataRegistry';
 import { countRomeTerritories } from '@/engine/victoryEngine';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
@@ -48,7 +48,7 @@ export function EndGameScreen() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8 text-left relative z-10">
           <StatBox label={ptBR.endgame.stats.turns} value={String(campaign.turn)} />
-          <StatBox label={ptBR.endgame.stats.territories} value={`${romeCount}/8`} />
+          <StatBox label={ptBR.endgame.stats.territories} value={`${romeCount}/${BALANCE.victory.totalTerritories}`} />
           <StatBox label={ptBR.endgame.stats.rank} value={rank.label} />
           <StatBox label={ptBR.endgame.stats.battlesWon} value={String(campaign.stats.battlesWon)} />
           <StatBox label={ptBR.endgame.stats.battlesLost} value={String(campaign.stats.battlesLost)} />

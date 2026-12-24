@@ -71,6 +71,7 @@ export function TerritoryDrawer() {
             {def.name}
           </h2>
           <p className="text-xs text-marble-200 mt-0.5">
+            {def.capitalCityName ? `${def.capitalCityName} • ` : ''}
             {ptBR.territory.ownerLabel}: {owner.name} • {ptBR.terrains[def.terrain]}
             {def.isCoastal ? ` • ${ptBR.territory.coastalBadge}` : ''}
           </p>

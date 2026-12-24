@@ -1,8 +1,8 @@
 {
   "victory": {
-    "territoriesRequired": 6,
+    "territoriesRequired": 10,
     "romeHoldTurnsRequired": 3,
-    "totalTerritories": 8
+    "totalTerritories": 14
   },
   "difficulties": {
     "recruta": {
@@ -27,7 +27,7 @@
     },
     "consul": {
       "label": "Cônsul",
-      "description": "Desafio severo. Cartago e Gália recrutam rápido e exploram qualquer flanco desprotegido.",
+      "description": "Desafio severo. As potências rivais do Mediterrâneo recrutam rápido e exploram qualquer flanco desprotegido.",
       "startingTreasury": 950,
       "startingFood": 600,
       "aiIncomeMod": 1.2,

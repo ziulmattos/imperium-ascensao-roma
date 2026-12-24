@@ -145,27 +145,77 @@
           "effects": { "prestige": 12, "allRelations": -8 }
         }
       ]
+    },
+    {
+      "id": "embaixada_alexandria",
+      "title": "Embaixada da Biblioteca de Alexandria",
+      "description": "Sábios enviados por Ptolomeu II trazem manuscritos navais e propõem aprofundar o comércio entre o Tibre e o Delta do Nilo.",
+      "category": "diplomacia",
+      "choices": [
+        {
+          "id": "ratificar",
+          "label": "Firmar Intercâmbio de Saber",
+          "effectSummary": "+180 Denários, +10 Reputação Diplomática, +6 Prosperidade",
+          "effects": { "treasury": 180, "diplomaticRep": 10, "prosperity": 6 }
+        },
+        {
+          "id": "priorizar_frota",
+          "label": "Requisitar Cartas Náuticas",
+          "effectSummary": "+10 Prestígio Militar, +5 Influência no Senado",
+          "effects": { "prestige": 10, "senateInfluence": 5 }
+        }
+      ]
+    },
+    {
+      "id": "rotas_oriente",
+      "title": "Caravanas do Levante e do Eufrates",
+      "description": "Mercadores da Anatólia e da Síria desviam especiarias e seda para portos italianos durante os conflitos entre selêucidas e ptolomaicos.",
+      "category": "economia",
+      "choices": [
+        {
+          "id": "proteger",
+          "label": "Escolta Naval Romana",
+          "effectSummary": "+300 Denários, +6 Reputação Diplomática",
+          "effects": { "treasury": 300, "diplomaticRep": 6 }
+        },
+        {
+          "id": "estocar_graos",
+          "label": "Converter em Reservas de Trigo",
+          "effectSummary": "+220 Alimentos, +6 Popularidade",
+          "effects": { "food": 220, "popularity": 6 }
+        }
+      ]
     }
   ],
   "senateMissions": [
     {
-      "id": "missao_cisalpina",
-      "title": "Proteger o Norte",
-      "description": "O Senado exige a conquista da Gália Cisalpina para afastar a ameaça gaulesa do coração da Itália.",
+      "id": "missao_cartago",
+      "title": "Delenda est Carthago",
+      "description": "O Senado exige a conquista do Norte da África para quebrar para sempre o poder marítimo púnico.",
       "targetType": "own_territory",
-      "targetValue": "cisalpina",
-      "rewardTreasury": 450,
-      "rewardPrestige": 28,
-      "rewardSenate": 14
+      "targetValue": "cartago",
+      "rewardTreasury": 650,
+      "rewardPrestige": 40,
+      "rewardSenate": 18
     },
     {
-      "id": "missao_sicilia",
-      "title": "O Celeiro da Sicília",
-      "description": "Tome a ilha da Sicília de Cartago e garanta o domínio sobre o estreito e o abastecimento de trigo.",
+      "id": "missao_galia",
+      "title": "Pacificar a Gália",
+      "description": "Marche além dos Alpes e submeta as tribos gaulesas para proteger a fronteira setentrional da República.",
       "targetType": "own_territory",
-      "targetValue": "sicilia",
+      "targetValue": "galia",
       "rewardTreasury": 500,
       "rewardPrestige": 32,
+      "rewardSenate": 15
+    },
+    {
+      "id": "missao_grecia",
+      "title": "Hegemonia sobre a Hélade",
+      "description": "Estenda a proteção de Roma às cidades gregas e assegure o controle do Mar Egeu.",
+      "targetType": "own_territory",
+      "targetValue": "grecia",
+      "rewardTreasury": 520,
+      "rewardPrestige": 34,
       "rewardSenate": 16
     },
     {
@@ -179,22 +229,22 @@
       "rewardSenate": 10
     },
     {
-      "id": "missao_quatro_provincias",
+      "id": "missao_cinco_provincias",
       "title": "Expansão da República",
-      "description": "Controle ao menos 4 territórios sob o estandarte de Roma.",
+      "description": "Controle ao menos 5 das 14 regiões históricas sob o estandarte de Roma.",
       "targetType": "territory_count",
-      "targetValue": 4,
-      "rewardTreasury": 420,
-      "rewardPrestige": 26,
-      "rewardSenate": 12
+      "targetValue": 5,
+      "rewardTreasury": 480,
+      "rewardPrestige": 30,
+      "rewardSenate": 14
     },
     {
       "id": "missao_tesouro",
       "title": "Cofres Cheios",
-      "description": "Mantenha ao menos 1.800 denários no tesouro imperial ao final do turno.",
+      "description": "Mantenha ao menos 2.000 denários no tesouro imperial ao final do turno.",
       "targetType": "treasury_min",
-      "targetValue": 1800,
-      "rewardTreasury": 300,
+      "targetValue": 2000,
+      "rewardTreasury": 320,
       "rewardPrestige": 18,
       "rewardSenate": 12
     }

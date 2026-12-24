@@ -28,12 +28,21 @@ describe('Sistema de Turnos e Condições de Vitória/Derrota', () => {
     expect(res.outcome?.reason).toBe('rome_lost');
   });
 
-  it('exige 6 territórios e manter Roma por 3 turnos consecutivos para vitória', () => {
+  it('exige 10 territórios e manter Roma por 3 turnos consecutivos para vitória', () => {
     const state = createInitialCampaignState('legado');
-    state.territories.cisalpina.ownerId = 'rome';
-    state.territories.sicilia.ownerId = 'rome';
-    state.territories.galia.ownerId = 'rome';
-    state.territories.hispania.ownerId = 'rome';
+    for (const id of [
+      'galia',
+      'hispania',
+      'britania',
+      'germania',
+      'dacia',
+      'macedonia',
+      'grecia',
+      'cartago',
+      'egito',
+    ]) {
+      state.territories[id].ownerId = 'rome';
+    }
 
     const t1 = evaluateVictoryConditions(state, true);
     expect(t1.outcome).toBeNull();

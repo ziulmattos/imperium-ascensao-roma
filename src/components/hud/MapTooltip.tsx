@@ -28,7 +28,10 @@ export function MapTooltip() {
       className="fixed z-30 pointer-events-none w-60 surface-parchment rounded-sm p-3 text-xs"
       style={{ left, top }}
     >
-      <div className="font-display text-sm font-bold text-warroom-950">{def.name}</div>
+      <div className="font-display text-sm font-bold text-warroom-950">
+        {def.name}
+        {def.capitalCityName ? ` (${def.capitalCityName})` : ''}
+      </div>
       <div className="text-[11px] font-semibold mb-1.5" style={{ color: owner.color }}>
         {owner.name} • {ptBR.terrains[def.terrain]}
       </div>

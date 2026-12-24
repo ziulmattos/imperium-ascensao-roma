@@ -4,6 +4,7 @@ import {
   FACTION_BY_ID,
   TERRITORY_BY_ID,
   UNIT_BY_ID,
+  UNIT_DEFS,
 } from '@/core/dataRegistry';
 import { canBuildInTerritory, startBuildingConstruction } from '@/economy/economySystem';
 import {
@@ -12,7 +13,7 @@ import {
   recruitUnitInTerritory,
 } from '@/military/militarySystem';
 import { nextRandom } from '@/core/rng';
-import type { BuildingId, CampaignState, FactionId, UnitTypeId } from '@/core/types';
+import type { BuildingId, CampaignState, FactionId } from '@/core/types';
 
 export interface AITurnOutcome {
   state: CampaignState;
@@ -35,18 +36,20 @@ export function runStrategicAIForFaction(
   const ownedTerritories = Object.values(state.territories).filter((t) => t.ownerId === factionId);
   if (ownedTerritories.length === 0) return { state, actions, rngState };
 
-  // 1. Construção econômica ou militar
+  // 1. Construção econômica ou militar (máx. 1 obra iniciada por facção/turno para equilibrar relatórios)
   const buildPriority: BuildingId[] = isExpansionist
     ? ['quarteis', 'fazendas', 'muralhas', 'estradas', 'mercados']
     : ['mercados', 'portos', 'fazendas', 'quarteis', 'aquedutos'];
 
+  let buildsStarted = 0;
   for (const territory of ownedTerritories) {
-    if (territory.buildingQueue || state.factions[factionId].treasury < 350) continue;
+    if (buildsStarted >= 1 || territory.buildingQueue || state.factions[factionId].treasury < 350) continue;
     for (const bId of buildPriority) {
       if (canBuildInTerritory(state, territory.id, bId).ok) {
         const res = startBuildingConstruction(state, territory.id, bId);
         if (res.ok) {
           state = res.state;
+          buildsStarted += 1;
           const bName = BUILDING_DEFS.find((b) => b.id === bId)?.name ?? bId;
           actions.push(`${factionDef.shortName} iniciou obras de ${bName} em ${TERRITORY_BY_ID[territory.id]?.name ?? territory.id}.`);
           break;
@@ -55,13 +58,14 @@ export function runStrategicAIForFaction(
     }
   }
 
-  // 2. Recrutamento de tropas
-  const unitPool: UnitTypeId[] =
-    factionId === 'carthage'
-      ? ['lanceiros', 'infantaria_pesada', 'arqueiros', 'cavalaria', 'elefantes_guerra']
-      : ['infantaria_leve', 'lanceiros', 'infantaria_pesada', 'arqueiros', 'cavalaria'];
+  // 2. Recrutamento de tropas dinâmico conforme unidades da facção (máx. 1 por facção/turno)
+  const unitPool = UNIT_DEFS.filter(
+    (u) => u.factions.includes(factionId) && u.id !== 'maquinas_cerco',
+  ).map((u) => u.id);
 
+  let recruitsStarted = 0;
   for (const territory of ownedTerritories) {
+    if (recruitsStarted >= 1 || unitPool.length === 0) break;
     const tArmies = Object.values(state.armies).filter(
       (a) => a.factionId === factionId && a.territoryId === territory.id,
     );
@@ -76,6 +80,7 @@ export function runStrategicAIForFaction(
       const rec = recruitUnitInTerritory(state, territory.id, pick);
       if (rec.ok) {
         state = rec.state;
+        recruitsStarted += 1;
         actions.push(`${factionDef.shortName} recrutou ${uDef.name} em ${TERRITORY_BY_ID[territory.id]?.name ?? territory.id}.`);
       }
     }
@@ -86,13 +91,22 @@ export function runStrategicAIForFaction(
     (a) => a.factionId === factionId && a.movementPoints > 0 && a.units.length > 0,
   );
 
+  const baseThreshold =
+    factionDef.aiProfile === 'expansionist'
+      ? 1.05
+      : factionDef.aiProfile === 'opportunistic'
+        ? 1.15
+        : factionDef.aiProfile === 'defensive'
+          ? 1.4
+          : 1.25;
+
   for (const army of myArmies) {
     if (state.pendingBattle) break;
     const def = TERRITORY_BY_ID[army.territoryId];
     if (!def) continue;
 
     const myPower = getArmyPower(army);
-    const threshold = isExpansionist ? 1.05 / diff.aiAggression : 1.25 / diff.aiAggression;
+    const threshold = baseThreshold / diff.aiAggression;
 
     // Avaliar vizinhos inimigos em guerra
     const warTargets = def.neighbors

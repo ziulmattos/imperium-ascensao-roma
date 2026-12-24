@@ -1,5 +1,21 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.3.0] — 2026-12-24 — Mapa Histórico Real do Mediterrâneo (14 Regiões e 6 Potências de 264 a.C.)
+### Geografia Histórica Real (`Natural Earth 50m`)
+- **`scripts/generate-historical-map.py` e `src/data/territories.json` (`3200×2000`)**: substituído o mapa simplificado de 8 territórios pelas **14 regiões históricas reais** (`Itália`, `Gália`, `Hispânia`, `Britânia`, `Germânia`, `Dácia`, `Macedônia`, `Grécia`, `Ásia Menor`, `Síria`, `Judeia`, `Mesopotâmia`, `Egito`, `Norte da África`) recortadas diretamente da base pública **Natural Earth 50m** (`ne_50m_land.geojson` e `ne_50m_rivers_lake_centerlines.geojson`), com partição topológica exata (zero frestas e zero sobreposições), ilhas reais (Sicília, Sardenha, Córsega, Baleares, Creta, Rodes, Chipre) e continentes envoltórios (*Terra Incognita*: Caledônia, Hibérnia, Escandinávia, Sarmácia, Cáucaso/Pártia, Arábia e Saara).
+- **Rios, Vales Férteis e Rotas Reais**: 56 segmentos fluviais reais (Danúbio, Reno, Ródano, Sena, Loire, Garona, Pó, Ebro, Tejo, Douro, Tâmisa, Elba, Óder, Nilo + Delta, Tigre, Eufrates, Jordão) + Rio Tibre; vales aluviais verdejantes no Nilo e na Mesopotâmia; 25 pontos de onda verificados em água aberta; estradas terrestres e rotas marítimas explícitas (incluindo travessia Dover↔Calais, Tessalônica pelo Egeu Norte, Estreito de Messina e estrada costeira contornando o Golfo de Sidra).
+- **Diorama Cartográfico sem Emendas (`mapDioramaBuilder.ts`, `StrategicMapScene.ts`)**: removido jitter nas costas reais; espuma costeira desenhada apenas sob a massa terrestre unida (nunca em fronteiras internas); texturas de bioma/oceano com ladrilhamento **espelhado 2×2** sem costuras visíveis; inscrições latinas clássicas (`MARE NOSTRUM`, `PONTUS EUXINUS`, `MARE AEGAEUM`, etc.), Rosa dos Ventos no Atlântico, suporte multi-polígono para ilhas/penínsulas e câmera Ultrawide `3440×1440` perfeitamente centralizada.
+
+### 6 Grandes Potências de 264 a.C. e Retratos Originais
+- **Facções e Diplomacia (`factions.json`, `createInitialState.ts`, `DiplomacyModal.tsx`)**: adicionados **Reino da Macedônia** (*Antígono II Gônatas*), **Egito Ptolomaico** (*Ptolomeu II Filadelfo*) e **Império Selêucida** (*Antíoco I Sóter*) com matriz diplomática simétrica 6×6 (Primeira Guerra Púnica, Guerras Sírias e amizade Roma-Egito), 15 exércitos iniciais e grade de 3 colunas em `DiplomacyModal`.
+- **3 Novos Retratos Pintados a Óleo Nativos**: `portrait_ruler_macedon.jpg`, `portrait_ruler_egypt.jpg` e `portrait_ruler_seleucid.jpg` em `public/assets/images/`.
+- **Sprites Arquitetônicos, Navios e Palmeiras (`mapSpriteFactory.ts`, `battleSpriteFactory.ts`)**: `city_macedon` (acrópole dórica púrpura), `city_egypt` (obelisco, palácio e pirâmide), `city_seleucid` (terraços e cúpula de bronze), `ship_gaul`/`macedon`/`egypt`/`seleucid`, `tree_palm_cluster` e emblemas históricos nos escudos/estandartes em batalha (Sol de Vergina, disco solar alado, âncora selêucida).
+
+### Regras, IA e Estabilidade
+- **Resolução Automática IA vs IA (`militarySystem.ts`)**: conflitos entre potências controladas pela IA (ex.: Egito vs Selêucidas) resolvem-se deterministicamente no mapa sem disparar `pendingBattle` para o jogador.
+- **IA e Balanceamento (`strategicAI.ts`, `balance.json`, `events.json`)**: meta de vitória ajustada para **10/14 regiões** mantidas por 3 turnos; `unitPool` dinâmico (elefantes para Cartago, Egito e Selêucidas); novas missões do Senado e 2 eventos do Mediterrâneo Oriental; validação de compatibilidade para salvamentos legados (8 regiões) em `gameStore.ts`.
+- **Localização e UI (`pt-BR.ts`, `TerritoryDrawer.tsx`, `MapTooltip.tsx`, `SaveLoadModal.tsx`, `EndGameScreen.tsx`)**: capitais históricas exibidas junto às regiões (`Itália (Roma)`, `Egito (Alexandria)`, etc.) e contadores dinâmicos `/14`.
+
 ## [0.2.0] — 2026-12-24 — Elevação Artística AAA (Maquete Viva, Batalhas em Lote `Blitter` e UI Imperial)
 ### Elevação Gráfica e Ativos Originais
 - **Catálogo completo de recursos gráficos**: criado `ART_ASSET_CATALOG.md` (todos os ativos integrados, derivados prontos para *drop-in*, atlas procedurais HD e expansões futuras com dimensões, formatos, nomes de arquivos e prompts individuais) e atualizado `ART_DIRECTION.md`.

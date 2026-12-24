@@ -138,7 +138,7 @@ async function run() {
     await page.getByTestId('btn-close-modal-diplomacy').click();
 
     // 9. Modal Confirmação de Guerra
-    await page.getByTestId('btn-move-to-cisalpina').click();
+    await page.getByTestId('btn-move-to-galia').click();
     await page.getByTestId('modal-war-confirm').waitFor({ state: 'visible' });
     await shot('09_guerra_confirmacao_1920x1080.png', 300);
 

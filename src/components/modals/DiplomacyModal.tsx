@@ -9,14 +9,11 @@ import {
   TributeCoinIcon,
   CrownIcon,
 } from '@/components/icons/RomanIcons';
-import { FACTION_BY_ID } from '@/core/dataRegistry';
+import { FACTION_BY_ID, RIVAL_FACTION_IDS } from '@/core/dataRegistry';
 import { getFactionTotalPower } from '@/military/militarySystem';
 import type { DiplomaticActionType } from '@/diplomacy/diplomacySystem';
-import type { FactionId } from '@/core/types';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
-
-const RIVAL_FACTIONS: FactionId[] = ['carthage', 'gaul'];
 
 const ACTION_LIST: Array<{
   id: DiplomaticActionType;
@@ -49,10 +46,10 @@ export function DiplomacyModal() {
       title={ptBR.diplomacy.title}
       subtitle={ptBR.diplomacy.subtitle}
       onClose={() => setActiveModal('none')}
-      maxWidthClass="max-w-5xl"
+      maxWidthClass="max-w-6xl"
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {RIVAL_FACTIONS.map((fId) => {
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        {RIVAL_FACTION_IDS.map((fId) => {
           const def = FACTION_BY_ID[fId];
           const rel = campaign.factions.rome.relations[fId];
           const rivalPower = Math.max(1, getFactionTotalPower(campaign, fId));

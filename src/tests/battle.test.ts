@@ -38,7 +38,7 @@ describe('Motor de Batalha Tática', () => {
 
   it('aplica multiplicadores de flanco e retaguarda superiores ao ataque frontal', () => {
     const camp = createInitialCampaignState('legado');
-    const atk = moveArmyToTerritory(camp, 'army_rome_2', 'sicilia');
+    const atk = moveArmyToTerritory(camp, 'army_rome_2', 'cartago');
     const battle = createBattleState(atk.state, atk.state.pendingBattle!);
     const pUnit = battle.units.find((u) => u.side === 'player')!;
     const eUnit = battle.units.find((u) => u.side === 'enemy')!;
@@ -82,7 +82,7 @@ describe('Motor de Batalha Tática', () => {
 
   it('executa combate completo em tempo real e conquista território em vitória', () => {
     const camp = createInitialCampaignState('recruta');
-    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'cisalpina', true);
+    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'galia', true);
     const battle = createBattleState(atk.state, atk.state.pendingBattle!, 3);
 
     const playerIds = battle.units.filter((u) => u.side === 'player').map((u) => u.id);
@@ -101,7 +101,7 @@ describe('Motor de Batalha Tática', () => {
 
     const after = applyBattleOutcome(atk.state, res);
     if (res.playerWon) {
-      expect(after.territories.cisalpina.ownerId).toBe('rome');
+      expect(after.territories.galia.ownerId).toBe('rome');
       expect(after.stats.battlesWon).toBe(1);
     }
     expect(after.pendingBattle).toBeNull();
@@ -109,26 +109,26 @@ describe('Motor de Batalha Tática', () => {
 
   it('engaja e remove ou recua todos os exércitos inimigos ao conquistar província com 2 defensores', () => {
     const camp = createInitialCampaignState('recruta');
-    // Move segundo exército gaulês para reforçar Gália Cisalpina
-    camp.armies.army_gaul_3.territoryId = 'cisalpina';
+    // Move segundo exército gaulês para reforçar a Gália
+    camp.armies.army_gaul_2.territoryId = 'galia';
 
-    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'cisalpina', true);
+    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'galia', true);
     expect(atk.battleTriggered).toBe(true);
     expect(atk.state.pendingBattle?.defenderArmyIds).toContain('army_gaul_1');
-    expect(atk.state.pendingBattle?.defenderArmyIds).toContain('army_gaul_3');
+    expect(atk.state.pendingBattle?.defenderArmyIds).toContain('army_gaul_2');
 
     const battle = createBattleState(atk.state, atk.state.pendingBattle!, 3);
     const enemyUnits = battle.units.filter((u) => u.side === 'enemy' && !u.isGarrison);
     const sourceArmyIds = new Set(enemyUnits.map((u) => u.sourceArmyId));
     expect(sourceArmyIds.has('army_gaul_1')).toBe(true);
-    expect(sourceArmyIds.has('army_gaul_3')).toBe(true);
+    expect(sourceArmyIds.has('army_gaul_2')).toBe(true);
 
     const res = finishBattle(battle, 'player');
     const after = applyBattleOutcome(atk.state, res);
 
-    expect(after.territories.cisalpina.ownerId).toBe('rome');
+    expect(after.territories.galia.ownerId).toBe('rome');
     const strandedEnemies = Object.values(after.armies).filter(
-      (a) => a.territoryId === 'cisalpina' && a.factionId !== 'rome',
+      (a) => a.territoryId === 'galia' && a.factionId !== 'rome',
     );
     expect(strandedEnemies).toHaveLength(0);
   });

@@ -6,6 +6,7 @@ import formationsRaw from '@/data/formations.json';
 import balanceRaw from '@/data/balance.json';
 import eventsRaw from '@/data/events.json';
 import type {
+  BackdropLandDef,
   BuildingDefinition,
   BuildingId,
   DifficultyId,
@@ -14,6 +15,8 @@ import type {
   FormationDefinition,
   FormationId,
   GameEventDefinition,
+  MapLabelDef,
+  RiverDef,
   SenateMissionDefinition,
   TaxLevel,
   TerritoryDefinition,
@@ -26,6 +29,7 @@ export interface TradeRouteDef {
   from: string;
   to: string;
   type: 'land' | 'sea';
+  points?: Vec2[];
 }
 
 export const WORLD_WIDTH = territoriesRaw.worldWidth;
@@ -35,14 +39,19 @@ export const TERRITORY_DEFS = territoriesRaw.territories as TerritoryDefinition[
 export const TERRITORY_BY_ID: Record<string, TerritoryDefinition> = Object.fromEntries(
   TERRITORY_DEFS.map((t) => [t.id, t]),
 );
-export const RIVERS_DATA = territoriesRaw.rivers as Vec2[][];
+export const BACKDROP_LAND = (territoriesRaw.backdropLand ?? []) as BackdropLandDef[];
+export const RIVERS_DATA = territoriesRaw.rivers as RiverDef[];
 export const DECORATIVE_ISLANDS = territoriesRaw.decorativeIslands as Vec2[][];
 export const TRADE_ROUTES = territoriesRaw.tradeRoutes as TradeRouteDef[];
+export const MAP_LABELS = (territoriesRaw.mapLabels ?? []) as MapLabelDef[];
+export const SEA_WAVE_POINTS = (territoriesRaw.seaWavePoints ?? []) as Vec2[];
 
 export const FACTION_DEFS = factionsRaw.factions as FactionDefinition[];
 export const FACTION_BY_ID: Record<FactionId, FactionDefinition> = Object.fromEntries(
   FACTION_DEFS.map((f) => [f.id, f]),
 ) as Record<FactionId, FactionDefinition>;
+export const ALL_FACTION_IDS: FactionId[] = FACTION_DEFS.map((f) => f.id);
+export const RIVAL_FACTION_IDS: FactionId[] = FACTION_DEFS.filter((f) => !f.isPlayer).map((f) => f.id);
 
 export const UNIT_DEFS = unitsRaw.units as UnitDefinition[];
 export const UNIT_BY_ID: Record<UnitTypeId, UnitDefinition> = Object.fromEntries(

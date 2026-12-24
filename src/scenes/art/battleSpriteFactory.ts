@@ -7,6 +7,9 @@ const FACTIONS: Array<{ id: FactionId; primary: string; secondary: string; shiel
   { id: 'rome', primary: '#961F1F', secondary: '#E2C05E', shieldRim: '#D8B44B', tunic: '#8E1D1D' },
   { id: 'carthage', primary: '#1E5B7B', secondary: '#E2C05E', shieldRim: '#D5B567', tunic: '#245873' },
   { id: 'gaul', primary: '#3A6234', secondary: '#D9BC7A', shieldRim: '#A58E5A', tunic: '#4A6E3E' },
+  { id: 'macedon', primary: '#5A3E7A', secondary: '#E0C36A', shieldRim: '#D9B85B', tunic: '#4C3368' },
+  { id: 'egypt', primary: '#B8862D', secondary: '#26658A', shieldRim: '#E2C46E', tunic: '#9B7023' },
+  { id: 'seleucid', primary: '#8F5124', secondary: '#E5C168', shieldRim: '#D8B254', tunic: '#75411D' },
 ];
 
 const UNIT_TYPES: UnitTypeId[] = [
@@ -409,15 +412,25 @@ function drawSoldierFigure(
     ctx.beginPath();
     ctx.arc(sx + 0.5, sy, 2, 0, Math.PI * 2);
     ctx.fill();
-  } else if (faction.id === 'carthage') {
-    // Escudo redondo púnico com raio solar
+  } else if (faction.id === 'carthage' || faction.id === 'macedon') {
+    // Escudo redondo púnico ou áspis macedônio com emblema dourado
     ctx.beginPath();
     ctx.arc(sx, sy, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = faction.secondary;
     ctx.beginPath();
-    ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+    ctx.arc(sx, sy, faction.id === 'macedon' ? 2.8 : 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (faction.id === 'egypt' || faction.id === 'seleucid') {
+    // Escudo ptolomaico/selêucida chanfrado
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 5.8, 8.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = faction.secondary;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
     ctx.fill();
   } else {
     // Escudo oval celta/auxiliar
@@ -478,6 +491,37 @@ function drawBanner(
     ctx.beginPath();
     ctx.arc(cx + 12, 24 + wave * 0.3, 4.5, 0, Math.PI * 2);
     ctx.fill();
+  } else if (faction.id === 'macedon') {
+    // Sol de Vergina de 8 raios
+    const mx = cx + 12;
+    const my = 24 + wave * 0.3;
+    ctx.beginPath();
+    ctx.arc(mx, my, 3.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#E7C96E';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(mx + Math.cos(a) * 3, my + Math.sin(a) * 3);
+      ctx.lineTo(mx + Math.cos(a) * 6.5, my + Math.sin(a) * 6.5);
+      ctx.stroke();
+    }
+  } else if (faction.id === 'egypt') {
+    // Disco solar alado
+    const mx = cx + 12;
+    const my = 24 + wave * 0.3;
+    ctx.fillRect(mx - 7, my - 1.4, 14, 2.8);
+    ctx.beginPath();
+    ctx.arc(mx, my, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (faction.id === 'seleucid') {
+    // Âncora/estrela imperial selêucida
+    const mx = cx + 12;
+    const my = 24 + wave * 0.3;
+    ctx.fillRect(mx - 1.2, my - 5.5, 2.4, 11);
+    ctx.fillRect(mx - 5, my + 2, 10, 2.2);
+    ctx.fillRect(mx - 3.5, my - 4, 7, 1.8);
   } else {
     ctx.beginPath();
     ctx.moveTo(cx + 12, 19 + wave * 0.3);

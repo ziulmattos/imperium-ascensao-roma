@@ -36,7 +36,7 @@ export function evaluateVictoryConditions(
       outcome: {
         status: 'victory',
         reason: 'total_supremacy',
-        summary: 'Todas as oito províncias foram unificadas sob a Águia de Roma!',
+        summary: `Todas as ${BALANCE.victory.totalTerritories} regiões do Mediterrâneo foram unificadas sob a Águia de Roma!`,
       },
     };
   }

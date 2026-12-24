@@ -216,7 +216,14 @@ export function createBattleState(
       isGarrison: true,
       unit: {
         id: `garr_enemy_${context.territoryId}`,
-        typeId: enemyFaction === 'carthage' ? 'lanceiros' : 'infantaria_leve',
+        typeId:
+          enemyFaction === 'rome'
+            ? 'legionarios'
+            : enemyFaction === 'seleucid'
+              ? 'infantaria_pesada'
+              : enemyFaction === 'gaul'
+                ? 'infantaria_leve'
+                : 'lanceiros',
         soldiers: Math.max(60, Math.min(150, Math.round(territoryState.garrisonPower * 0.65))),
         maxSoldiers: 140,
         experience: 0,

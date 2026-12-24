@@ -1,7 +1,9 @@
 import {
+  ALL_FACTION_IDS,
   BALANCE,
   BUILDING_BY_ID,
   EVENT_DEFS,
+  RIVAL_FACTION_IDS,
   TERRITORY_BY_ID,
   UNIT_BY_ID,
 } from '@/core/dataRegistry';
@@ -17,7 +19,7 @@ import {
 } from '@/military/militarySystem';
 import { checkSenateMissions, updatePoliticalRank } from '@/politics/politicsSystem';
 import { evaluateVictoryConditions } from './victoryEngine';
-import type { CampaignState, FactionId, SeasonId, TurnReport } from '@/core/types';
+import type { CampaignState, SeasonId, TurnReport } from '@/core/types';
 
 const SEASON_ORDER: SeasonId[] = ['primavera', 'verao', 'outono', 'inverno'];
 
@@ -39,11 +41,10 @@ export function processEndTurn(initialState: CampaignState): CampaignState {
 
   let state: CampaignState = structuredClone(initialState);
   let rngState = state.seed + state.turn * 7919;
-  const factionIds: FactionId[] = ['rome', 'carthage', 'gaul'];
 
   // Etapas 1, 2, 3 e 4: Economia e Alimentos para todas as facções
   const romeEconomy = calculateFactionEconomy(state, 'rome');
-  for (const fId of factionIds) {
+  for (const fId of ALL_FACTION_IDS) {
     const eco = fId === 'rome' ? romeEconomy : calculateFactionEconomy(state, fId);
     state.factions[fId].treasury = Math.max(-500, state.factions[fId].treasury + eco.netBalance);
     state.factions[fId].food = Math.max(0, state.factions[fId].food + eco.foodBalance);
@@ -138,7 +139,7 @@ export function processEndTurn(initialState: CampaignState): CampaignState {
 
   // Etapa 8: Movimentação e decisões das facções adversárias (IA)
   const enemyActions: string[] = [];
-  for (const aiFaction of ['carthage', 'gaul'] as FactionId[]) {
+  for (const aiFaction of RIVAL_FACTION_IDS) {
     if (state.pendingBattle) break;
     const aiResult = runStrategicAIForFaction(state, aiFaction, rngState);
     state = aiResult.state;

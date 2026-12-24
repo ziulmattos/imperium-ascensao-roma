@@ -405,6 +405,144 @@ export function registerMapSprites(scene: Phaser.Scene): void {
     ctx.fillRect(64, 26, 12, 8);
   });
 
+  // Cidade Macedônia / Helênica (Acrópole de mármore com templo dórico púrpura)
+  createCanvasTexture(scene, 'city_macedon', 128, 128, (ctx) => {
+    ctx.fillStyle = 'rgba(18, 14, 18, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(66, 80, 36, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#E5DEC9';
+    ctx.beginPath();
+    ctx.ellipse(64, 74, 33, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6A5B48';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    drawRomanVilla(ctx, 35, 67, 13, 9, '#5A3E7A', '#F1ECE0');
+    drawRomanVilla(ctx, 76, 67, 14, 9, '#493066', '#EDE7DA');
+    drawTemple(ctx, 64, 62, 1.0, '#5A3E7A');
+
+    // Sol dourado de Vergina no frontão
+    ctx.fillStyle = '#E0C36A';
+    ctx.beginPath();
+    ctx.arc(64, 31, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Cidade Ptolomaica / Egípcia (Arenito dourado, obelisco, palácio e pirâmide)
+  createCanvasTexture(scene, 'city_egypt', 128, 128, (ctx) => {
+    ctx.fillStyle = 'rgba(20, 14, 8, 0.40)';
+    ctx.beginPath();
+    ctx.ellipse(66, 80, 38, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Silhueta de pirâmide ao fundo
+    ctx.fillStyle = '#D7B46E';
+    ctx.beginPath();
+    ctx.moveTo(88, 30);
+    ctx.lineTo(108, 66);
+    ctx.lineTo(68, 66);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#A88240';
+    ctx.beginPath();
+    ctx.moveTo(88, 30);
+    ctx.lineTo(108, 66);
+    ctx.lineTo(88, 66);
+    ctx.closePath();
+    ctx.fill();
+
+    // Platô arenito
+    ctx.fillStyle = '#E5CB92';
+    ctx.beginPath();
+    ctx.ellipse(62, 74, 34, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7C5D2B';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Palácio alexandrino em azul lápis-lazúli e ouro
+    drawRomanVilla(ctx, 35, 65, 16, 11, '#26658A', '#F1E2BC');
+    drawRomanVilla(ctx, 64, 67, 17, 10, '#B8862D', '#EDD9AC');
+
+    // Obelisco dourado
+    ctx.fillStyle = '#F2DFA8';
+    ctx.strokeStyle = '#7D5C26';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(57, 25);
+    ctx.lineTo(61, 32);
+    ctx.lineTo(62, 68);
+    ctx.lineTo(52, 68);
+    ctx.lineTo(53, 32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#E7C96E';
+    ctx.beginPath();
+    ctx.moveTo(57, 22);
+    ctx.lineTo(61, 30);
+    ctx.lineTo(53, 30);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Cidadela Selêucida / Oriental-Helenística (Terraços terracota e cúpula de bronze)
+  createCanvasTexture(scene, 'city_seleucid', 128, 128, (ctx) => {
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(66, 80, 38, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#DFC197';
+    ctx.beginPath();
+    ctx.ellipse(64, 74, 34, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6D4323';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Terraços escalonados
+    ctx.fillStyle = '#C99B69';
+    ctx.fillRect(42, 62, 44, 12);
+    ctx.strokeStyle = '#6A3E1E';
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(42, 62, 44, 12);
+
+    ctx.fillStyle = '#DFB684';
+    ctx.fillRect(50, 48, 28, 15);
+    ctx.strokeRect(50, 48, 28, 15);
+
+    // Arcos
+    ctx.fillStyle = '#3F2714';
+    for (const ax of [55, 64, 73]) {
+      ctx.beginPath();
+      ctx.arc(ax, 63, 2.8, Math.PI, 0);
+      ctx.lineTo(ax + 2.8, 70);
+      ctx.lineTo(ax - 2.8, 70);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Cúpula de bronze e ouro
+    ctx.fillStyle = '#8F5124';
+    ctx.beginPath();
+    ctx.arc(64, 48, 12, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#E5C168';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Estandarte cobre
+    ctx.fillStyle = '#E5C168';
+    ctx.beginPath();
+    ctx.arc(64, 33, 3.0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
   // Porto antigo com molhe de pedra e farol aceso
   createCanvasTexture(scene, 'map_port', 64, 64, (ctx) => {
     ctx.fillStyle = 'rgba(12, 32, 48, 0.55)';
@@ -445,7 +583,7 @@ export function registerMapSprites(scene: Phaser.Scene): void {
     ctx.arc(27.5, 13, 9, 0, Math.PI * 2);
     ctx.fill();
 
-    // Pequena âncora dourada no molhe
+    // Pequena vela atracada
     ctx.fillStyle = '#6E4B23';
     ctx.fillRect(38, 30, 12, 5);
     ctx.fillStyle = '#F7EFE0';
@@ -517,8 +655,12 @@ export function registerMapSprites(scene: Phaser.Scene): void {
 
   createCanvasTexture(scene, 'ship_roman', 64, 64, (ctx) => drawShip(ctx, '#F2E5C6', '#8B1E1E'));
   createCanvasTexture(scene, 'ship_carthage', 64, 64, (ctx) => drawShip(ctx, '#EFE2C0', '#1F5B7A'));
+  createCanvasTexture(scene, 'ship_gaul', 64, 64, (ctx) => drawShip(ctx, '#EBE0C3', '#3F6238'));
+  createCanvasTexture(scene, 'ship_macedon', 64, 64, (ctx) => drawShip(ctx, '#EFE5CE', '#5A3E7A'));
+  createCanvasTexture(scene, 'ship_egypt', 64, 64, (ctx) => drawShip(ctx, '#F5E7C4', '#B8862D'));
+  createCanvasTexture(scene, 'ship_seleucid', 64, 64, (ctx) => drawShip(ctx, '#EFE0BE', '#8F5124'));
 
-  // Bosques mediterrâneos detalhados (ciprestes, pinheiros, oliveiras)
+  // Bosques mediterrâneos detalhados (ciprestes, pinheiros, oliveiras, palmeiras)
   createCanvasTexture(scene, 'tree_cypress_cluster', 64, 64, (ctx) => {
     const items = [
       [20, 46, 6, 20],
@@ -593,6 +735,46 @@ export function registerMapSprites(scene: Phaser.Scene): void {
       ctx.beginPath();
       ctx.arc(x - r * 0.35, y - r * 0.32, r * 0.35, 0, Math.PI * 2);
       ctx.fill();
+    }
+  });
+
+  createCanvasTexture(scene, 'tree_palm_cluster', 64, 64, (ctx) => {
+    const palms = [
+      { bx: 24, by: 52, tx: 19, ty: 28, scale: 0.9 },
+      { bx: 42, by: 50, tx: 46, ty: 24, scale: 1.0 },
+      { bx: 32, by: 54, tx: 33, ty: 33, scale: 0.78 },
+    ];
+    for (const p of palms) {
+      // Sombra no chão árido
+      ctx.fillStyle = 'rgba(32, 22, 12, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(p.bx + 6, p.by + 1, 9 * p.scale, 3.5 * p.scale, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Tronco curvo
+      ctx.strokeStyle = '#6E4C2C';
+      ctx.lineWidth = 3.2 * p.scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.bx, p.by);
+      ctx.quadraticCurveTo((p.bx + p.tx) / 2 + 2, (p.by + p.ty) / 2, p.tx, p.ty);
+      ctx.stroke();
+      // Folhas
+      const angles = [-2.5, -1.9, -1.2, -0.5, 0.1, 0.7];
+      for (let i = 0; i < angles.length; i++) {
+        const a = angles[i];
+        const len = 12 * p.scale;
+        ctx.strokeStyle = i % 2 === 0 ? '#3E6E2F' : '#58893D';
+        ctx.lineWidth = 2.6 * p.scale;
+        ctx.beginPath();
+        ctx.moveTo(p.tx, p.ty);
+        ctx.quadraticCurveTo(
+          p.tx + Math.cos(a) * len * 0.65,
+          p.ty + Math.sin(a) * len * 0.65 - 3,
+          p.tx + Math.cos(a) * len,
+          p.ty + Math.sin(a) * len + 4,
+        );
+        ctx.stroke();
+      }
     }
   });
 }
