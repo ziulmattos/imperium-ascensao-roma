@@ -1,5 +1,25 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.5.0] — 2026-12-24 — Pacote 2 de Batalha: Linha Coesa, 10 Formações Históricas, Presets e Controle Tático
+### Formações Históricas Ombro a Ombro (`types.ts`, `formations.json`, `formations.ts`, `combatResolver.ts`)
+- **Espaçamento cerrado e frentes largas**: recalibração das 7 formações originais (`Linha`, `Coluna`, `Cunha`, `Defensiva`, `Testudo`, `Flancos Reforçados`, `Reserva Estratégica`) para blocos coesos escudo-a-escudo sem buracos.
+- **3 novas formações clássicas (total de 10)**:
+  - **Falange**: muralha ultra-cerrada de lanças (`antiCavalryMod: 1.48`, contra-ataque frontal `+22%` contra cavalaria/elefantes, perda do bônus frontal e vulnerabilidade `+28%` nos flancos/retaguarda).
+  - **Orbis**: círculo defensivo romano em anéis concêntricos com escudos voltados 360° para fora (`immuneToFlank: true`, anula penalidades de dano e moral de flanco/retaguarda).
+  - **Escaramuça**: ordem aberta voltada para reduzir dano de projéteis (`missileDefenseMod: 1.55`) e manobrar rápido.
+
+### Desdobramento Coeso, Presets, Arraste de Linha e IA (`armyDeployment.ts`, `battleEngine.ts`, `battleAI.ts`)
+- **Novo módulo `src/battle/armyDeployment.ts`**: separa automaticamente infantaria de frente (centro para fora), suporte à distância (protegido atrás) e cavalaria (fechada nas alas), com **4 presets pré-batalha de 1 clique**: *Linha Contínua (`Acies`)*, *Triplex Acies* (duas linhas em *quincunx*), *Muralha Cerrada* e *Meia-Lua (Canas)*.
+- **Marcha em Formação Travada (`Manter Linha` / tecla `G`)**: grupos selecionados marcham alinhados na velocidade efetiva mínima da formação até entrar no raio de choque; `issueAttackNearestOrder` distribui automaticamente os alvos ao longo da frente inimiga (`assignFrontLineTargets`) em vez de concentrar todas as coortes no mesmo inimigo.
+- **Arraste de Linha com Botão Direito (estilo *Total War*)**: desenha prévia visual dourada com blocos rotacionados e setas de *facing* durante o arraste, posicionando todas as unidades selecionadas ao longo do segmento (com atiradores automaticamente 64px atrás).
+- **IA inimiga em linha coesa**: facções adversárias entram em presets temáticos (`Falange Cerrada` para Macedônia/Selêucidas, `Meia-Lua` para Cartago, `Acies` para demais), avançam com infantaria sincronizada e distribuída, mantêm arqueiros atrás da linha e usam cavalaria apenas para contornar as alas.
+- **Separação e rotação suaves**: ajuste de colisão lateral (`44px` aliados / `42px` inimigos) evitando repulsão caótica no choque, raio de engajamento `60px` e rotação suave até `desiredFacing`.
+
+### Interface, Minimapa Interativo e Câmera (`BattleMinimap.tsx`, `BattleHUD.tsx`, `BattleScene.ts`, `gameStore.ts`, `pt-BR.ts`)
+- **Novo `BattleMinimap.tsx`**: mapa tático interativo em `<canvas>` (`requestAnimationFrame`, sem re-render React) com feições do terreno, blocos orientados por *facing* na cor real de cada facção e retângulo clicável/arrastável da câmera.
+- **Seleção e leitura aprimoradas**: todas as tropas já iniciam selecionadas na pré-batalha, suporte a `Shift+Clique` em cartões e unidades no canvas, elipse de seleção ajustada ao contorno real da coorte, barras de efetivo/moral em camada dedicada (`depth 7`, nunca encobertas por coortes vizinhas), espaçamento vertical calibrado para sprites 2.5D altos e rótulo `FLORESTA` elevado acima das copas.
+- **Testes**: `npx tsc --noEmit` (0 erros) • Vitest **6/6 arquivos, 31/31 testes passando** (incluindo `orbis`, `falange`, 4 presets, `issueLineMoveOrder` e distribuição de alvos) • QA visual em `screenshots/pacote2/` (`1280×712`, `1920×1080`, `3440×1440`, 0 erros/overflows) • Playwright E2E **1/1 passando em 2.1m** (0 erros de console, página ou HTTP).
+
 ## [0.4.0] — 2026-12-24 — Pacote 1 de Batalha: Sprites HD Culturais, Animação 4 Quadros, Oficiais e Biomas de Arena
 ### Gráficos HD e Identidade Cultural das 6 Potências (`battleSpriteFactory.ts`)
 - **Atlas `2048px` em lote único (`Blitter`)** com sprites maiores e sombreamento em 3 tons + luz quente de topo-esquerda (`48×54` infantaria, `60×56` lanceiros/piqueiros, `64×56` cavalaria, `76×62` máquinas de cerco, `82×68` elefantes):

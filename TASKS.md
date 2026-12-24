@@ -78,6 +78,13 @@
 - [x] Atualizar `BattleScene.ts`, `battleEngine.ts`, `BattleHUD.tsx` e `pt-BR.ts` com arenas por bioma, interpolação suave de formação, dardos de `auxiliares`, círculo de alcance, linhas de alvo, chevron de destino e câmera livre (`WASD`/Setas/`R`)
 - [x] Validar `tsc`, Vitest (`27/27`), screenshots nos 3 biomas + Ultrawide `3440×1440`, Playwright E2E e deploy no GitHub Pages
 
+### Pacote 2 — Linha de Batalha Coesa, 10 Formações Históricas & Controle Tático (`v0.5.0`)
+- [x] Recalibrar as 7 formações originais ombro a ombro e adicionar **Falange**, **Orbis** (360° imune a flanco) e **Escaramuça** (`types.ts`, `formations.json`, `formations.ts`, `combatResolver.ts`)
+- [x] Criar `src/battle/armyDeployment.ts` com os 4 presets históricos (`Acies`, `Triplex Acies`, `Muralha Cerrada`, `Meia-Lua`), geometria de arraste de linha e distribuição de alvos pela frente
+- [x] Atualizar `battleEngine.ts` e `battleAI.ts` com `Manter Linha` (`formationLock` / tecla `G`), `issueLineMoveOrder`, marcha sincronizada, presets inimigos temáticos e IA em linha coesa
+- [x] Criar `BattleMinimap.tsx`, integrar prévia dourada de arraste de linha, seleção dinâmica ajustada à coorte, `Shift+Clique` e barra de presets em `BattleHUD.tsx` / `BattleScene.ts`
+- [x] Validar screenshots visuais (`screenshots/pacote2/`), barras `depth 7`, Playwright E2E (`1280×712` a `3840×2160`, `2.1m`, 0 erros) e deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

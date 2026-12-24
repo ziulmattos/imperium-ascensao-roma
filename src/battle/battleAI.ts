@@ -1,37 +1,101 @@
 import { clamp } from '@/core/rng';
-import { findBattlePath } from './battlePathfinding';
+import { FORMATION_BY_ID } from '@/core/dataRegistry';
+import { assignFrontLineTargets, isCavalryWing, isFrontLine, isRangedSupport } from './armyDeployment';
+import { findBattlePath, getTerrainAt } from './battlePathfinding';
 import type { BattleState, BattleUnit } from '@/core/types';
 
 function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-/** IA tática reativa: protege arqueiros, flanqueia com cavalaria e recua em colapso. */
+/** IA tática reativa: avança em linha coesa, protege arqueiros atrás da frente, flanqueia com cavalaria e recua em colapso. */
 export function updateBattleAI(battle: BattleState): void {
-  const enemies = battle.units.filter((u) => u.side === 'enemy' && !u.isDestroyed);
-  const players = battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRouting);
-  const activePlayers = players.length > 0 ? players : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed);
+  const enemies = battle.units.filter((u) => u.side === 'enemy' && !u.isDestroyed && !u.isRetreated);
+  const players = battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting);
+  const activePlayers =
+    players.length > 0
+      ? players
+      : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated);
   if (activePlayers.length === 0 || enemies.length === 0) return;
 
   const avgPlayerX = activePlayers.reduce((s, u) => s + u.x, 0) / activePlayers.length;
   const avgPlayerY = activePlayers.reduce((s, u) => s + u.y, 0) / activePlayers.length;
 
+  const readyEnemies: BattleUnit[] = [];
   for (const unit of enemies) {
     if (unit.isRouting) {
       unit.order = 'retreat';
+      unit.groupMoveSpeed = null;
       unit.targetX = battle.fieldWidth - 30;
       unit.targetY = clamp(unit.y, 120, battle.fieldHeight - 120);
       continue;
     }
-
-    // Recuar se severamente enfraquecida
     if (unit.soldiers < unit.initialSoldiers * 0.16 && unit.morale < 30) {
       unit.order = 'retreat';
       unit.isRouting = true;
+      unit.groupMoveSpeed = null;
       continue;
     }
+    readyEnemies.push(unit);
+  }
 
-    // Encontrar alvo mais próximo
+  const enemyFront = readyEnemies.filter(isFrontLine);
+  const enemyRanged = readyEnemies.filter(isRangedSupport);
+  const enemyCavalry = readyEnemies.filter(isCavalryWing);
+
+  // Linha de frente inimiga: escolhe formações apropriadas e distribui alvos pela frente
+  const frontTargets = assignFrontLineTargets(enemyFront, activePlayers);
+  let minFrontSpeed = Infinity;
+
+  for (const unit of enemyFront) {
+    const playerCavNear = activePlayers.some((p) => p.typeId === 'cavalaria' && dist(p, unit) < 240);
+    if (unit.typeId === 'lanceiros' && (playerCavNear || avgPlayerX < unit.x - 160)) {
+      unit.formation = 'falange';
+    } else if (unit.typeId === 'elefantes_guerra') {
+      unit.formation = 'cunha';
+    } else if (unit.typeId === 'infantaria_pesada' && avgPlayerX < unit.x - 180) {
+      unit.formation = 'linha';
+    }
+
+    const assigned = frontTargets.get(unit.id) ?? activePlayers[0];
+    unit.order = 'attack';
+    unit.targetUnitId = assigned.id;
+
+    const d = dist(unit, assigned);
+    if (!unit.isEngaged && d > 105) {
+      const fDef = FORMATION_BY_ID[unit.formation];
+      const terrain = getTerrainAt(battle.features, unit.x, unit.y);
+      const effSpeed = unit.speed * fDef.speedMod * (1 / Math.max(1, terrain.cost * 0.85));
+      minFrontSpeed = Math.min(minFrontSpeed, effSpeed);
+    }
+  }
+
+  const syncFrontSpeed =
+    enemyFront.length > 1 && Number.isFinite(minFrontSpeed) ? minFrontSpeed : null;
+
+  for (const unit of enemyFront) {
+    const assigned = frontTargets.get(unit.id) ?? activePlayers[0];
+    const d = dist(unit, assigned);
+    if (!unit.isEngaged && d > 105) {
+      unit.groupMoveSpeed = syncFrontSpeed;
+      // Mantém a linha alinhada em X enquanto avança em bloco
+      unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
+        x: assigned.x,
+        y: assigned.y,
+      });
+    } else {
+      unit.groupMoveSpeed = null;
+    }
+  }
+
+  // Suporte à distância: mantém-se atrás da própria linha de infantaria e dispara em segurança
+  const frontAvgX =
+    enemyFront.length > 0
+      ? enemyFront.reduce((s, u) => s + u.x, 0) / enemyFront.length
+      : Math.max(avgPlayerX + 260, battle.fieldWidth * 0.65);
+
+  for (const unit of enemyRanged) {
+    unit.groupMoveSpeed = null;
     let nearest = activePlayers[0];
     let bestD = dist(unit, nearest);
     for (const p of activePlayers) {
@@ -42,60 +106,64 @@ export function updateBattleAI(battle: BattleState): void {
       }
     }
 
-    // Arqueiros e máquinas de cerco mantêm distância e atacam
-    if (unit.range > 0) {
-      if (bestD < unit.range * 0.45 && unit.typeId === 'arqueiros') {
-        unit.order = 'move';
-        unit.targetX = clamp(unit.x + 150, 200, battle.fieldWidth - 90);
-        unit.targetY = clamp(unit.y, 100, battle.fieldHeight - 100);
-        unit.waypoints = [{ x: unit.targetX, y: unit.targetY }];
-      } else {
-        unit.order = 'attack';
-        unit.targetUnitId = nearest.id;
+    const nearestMelee = activePlayers.find((p) => p.range === 0 && dist(p, unit) < 115);
+    if (nearestMelee && unit.typeId === 'arqueiros') {
+      unit.order = 'move';
+      unit.targetX = clamp(unit.x + 125, 220, battle.fieldWidth - 90);
+      unit.targetY = clamp(unit.y, 100, battle.fieldHeight - 100);
+      unit.waypoints = [{ x: unit.targetX, y: unit.targetY }];
+      unit.desiredFacing = Math.PI;
+    } else if (bestD > unit.range * 0.96 && enemyFront.length > 0) {
+      const desiredX = clamp(frontAvgX + 66, 220, battle.fieldWidth - 85);
+      unit.order = 'move';
+      unit.targetUnitId = nearest.id;
+      unit.targetX = desiredX;
+      unit.targetY = clamp(unit.y, 110, battle.fieldHeight - 110);
+      if (Math.hypot(unit.x - desiredX, unit.y - unit.targetY) > 36) {
+        unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
+          x: desiredX,
+          y: unit.targetY,
+        });
       }
-      continue;
+      unit.desiredFacing = Math.PI;
+    } else {
+      unit.order = 'attack';
+      unit.targetUnitId = nearest.id;
+      unit.waypoints = [];
+    }
+  }
+
+  // Cavalaria: velocidade livre pelos flancos visando arqueiros/cerco ou extremidade da linha
+  for (const unit of enemyCavalry) {
+    unit.groupMoveSpeed = null;
+    let nearest = activePlayers[0];
+    let bestD = dist(unit, nearest);
+    for (const p of activePlayers) {
+      const d = dist(unit, p);
+      if (d < bestD) {
+        bestD = d;
+        nearest = p;
+      }
     }
 
-    // Cavalaria busca flancos e arqueiros expostos
-    if (unit.typeId === 'cavalaria') {
-      const vulnerable = activePlayers.find(
-        (p) => p.range > 0 || p.typeId === 'maquinas_cerco',
-      );
-      const chosen = vulnerable ?? nearest;
-      unit.targetUnitId = chosen.id;
+    const vulnerable = activePlayers.find(
+      (p) => p.range > 0 || p.typeId === 'maquinas_cerco',
+    );
+    const chosen = vulnerable ?? nearest;
+    unit.targetUnitId = chosen.id;
 
-      if (dist(unit, chosen) > 190) {
-        const flankSide = unit.y < avgPlayerY ? -1 : 1;
-        const flankTarget = {
-          x: clamp(chosen.x - 40, 120, battle.fieldWidth - 120),
-          y: clamp(chosen.y + flankSide * 130, 80, battle.fieldHeight - 80),
-        };
-        unit.formation = 'cunha';
-        unit.order = 'flank';
-        unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, flankTarget);
-      } else {
-        unit.order = 'charge';
-        unit.isCharging = true;
-      }
-      continue;
-    }
-
-    // Infantaria pesada / lanceiros / elefantes avançam em formação sólida
-    if (unit.typeId === 'lanceiros' && activePlayers.some((p) => p.typeId === 'cavalaria' && dist(p, unit) < 220)) {
-      unit.formation = 'defensiva';
-    } else if (unit.typeId === 'elefantes_guerra') {
+    if (dist(unit, chosen) > 195) {
+      const flankSide = unit.y < avgPlayerY ? -1 : 1;
+      const flankTarget = {
+        x: clamp(chosen.x - 36, 120, battle.fieldWidth - 120),
+        y: clamp(chosen.y + flankSide * 135, 80, battle.fieldHeight - 80),
+      };
       unit.formation = 'cunha';
-    } else if (avgPlayerX < unit.x - 240 && unit.typeId === 'infantaria_pesada') {
-      unit.formation = 'linha';
-    }
-
-    unit.order = 'attack';
-    unit.targetUnitId = nearest.id;
-    if (!unit.isEngaged && bestD > 110) {
-      unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
-        x: nearest.x,
-        y: nearest.y,
-      });
+      unit.order = 'flank';
+      unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, flankTarget);
+    } else {
+      unit.order = 'charge';
+      unit.isCharging = true;
     }
   }
 }

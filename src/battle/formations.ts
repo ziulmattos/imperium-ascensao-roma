@@ -33,6 +33,35 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
     return offsets;
   }
 
+  if (formationId === 'orbis') {
+    if (n === 1) return [{ x: 0, y: 0 }];
+    const outerCount = Math.max(1, Math.min(n, Math.ceil(n * 0.65)));
+    const innerCount = n - outerCount;
+    const outerRadius = Math.max(14, (outerCount * ws) / (2 * Math.PI));
+    for (let i = 0; i < outerCount; i++) {
+      const a = (i / outerCount) * Math.PI * 2;
+      offsets.push({
+        x: Math.cos(a) * outerRadius,
+        y: Math.sin(a) * outerRadius,
+      });
+    }
+    if (innerCount > 0) {
+      const innerRadius = outerRadius * 0.52;
+      if (innerCount === 1) {
+        offsets.push({ x: 0, y: 0 });
+      } else {
+        for (let i = 0; i < innerCount; i++) {
+          const a = (i / innerCount) * Math.PI * 2 + Math.PI / innerCount;
+          offsets.push({
+            x: Math.cos(a) * innerRadius,
+            y: Math.sin(a) * innerRadius,
+          });
+        }
+      }
+    }
+    return offsets;
+  }
+
   if (formationId === 'flancos_reforcados') {
     const centerCount = Math.max(2, Math.floor(n * 0.45));
     const flankCount = Math.floor((n - centerCount) / 2);
@@ -50,12 +79,12 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
       });
     }
 
-    const baseHalfWidth = (cCols / 2) * ws + 12 * densityScale;
+    const baseHalfWidth = (cCols / 2) * ws + 6 * densityScale;
     for (let i = 0; i < leftCount; i++) {
       const row = Math.floor(i / 2);
       const side = i % 2;
       offsets.push({
-        x: 10 * densityScale - row * ds,
+        x: 8 * densityScale - row * ds,
         y: -baseHalfWidth - side * ws * 0.85,
       });
     }
@@ -63,7 +92,7 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
       const row = Math.floor(i / 2);
       const side = i % 2;
       offsets.push({
-        x: 10 * densityScale - row * ds,
+        x: 8 * densityScale - row * ds,
         y: baseHalfWidth + side * ws * 0.85,
       });
     }
@@ -79,7 +108,7 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
       const col = i % frontCols;
       const inRow = Math.min(frontCols, frontCount - row * frontCols);
       offsets.push({
-        x: 14 * densityScale - row * 12 * densityScale,
+        x: 11 * densityScale - row * 9.5 * densityScale,
         y: (col - (inRow - 1) / 2) * ws,
       });
     }
@@ -89,14 +118,14 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
       const col = i % backCols;
       const inRow = Math.min(backCols, backCount - row * backCols);
       offsets.push({
-        x: -22 * densityScale - row * 12 * densityScale,
-        y: (col - (inRow - 1) / 2) * ws * 1.1,
+        x: -14 * densityScale - row * 9.5 * densityScale,
+        y: (col - (inRow - 1) / 2) * ws * 1.05,
       });
     }
     return offsets;
   }
 
-  // Grade clássica (linha, coluna, defensiva, testudo)
+  // Grade clássica (linha, coluna, defensiva, testudo, falange, escaramuca)
   const cols = Math.max(1, Math.round(Math.sqrt(n * 1.9) * def.columnsRatio));
   const rows = Math.ceil(n / cols);
   for (let i = 0; i < n; i++) {

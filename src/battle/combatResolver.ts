@@ -37,13 +37,18 @@ export function calculateMeleeDamage(
   const aTerrain = getTerrainAt(battle.features, attacker.x, attacker.y);
   const dTerrain = getTerrainAt(battle.features, defender.x, defender.y);
 
-  const angle = computeAttackAngle(attacker, defender);
-  const angleMult =
-    angle === 'rear'
+  const rawAngle = computeAttackAngle(attacker, defender);
+  const effectiveAngle: AttackAngle = dForm.immuneToFlank ? 'front' : rawAngle;
+  let angleMult =
+    effectiveAngle === 'rear'
       ? BALANCE.battle.rearMultiplier
-      : angle === 'flank'
+      : effectiveAngle === 'flank'
         ? BALANCE.battle.flankMultiplier
         : 1.0;
+
+  if (effectiveAngle !== 'front' && dForm.flankVulnerabilityMod) {
+    angleMult *= dForm.flankVulnerabilityMod;
+  }
 
   const elevationMult =
     aTerrain.elevation > dTerrain.elevation + 0.15 ? 1 + BALANCE.battle.elevationBonus : 1.0;
@@ -53,8 +58,19 @@ export function calculateMeleeDamage(
       ? 1 - BALANCE.battle.forestCavalryPenalty
       : 1.0;
 
+  const isAttackerMountedOrBeast =
+    attacker.typeId === 'cavalaria' || attacker.typeId === 'elefantes_guerra';
+  const isDefenderMountedOrBeast =
+    defender.typeId === 'cavalaria' || defender.typeId === 'elefantes_guerra';
+
   const bonusVs = aDef.bonusVs[defender.typeId] ?? aDef.bonusVs[dDef.category] ?? 1.0;
-  const chargeMult = attacker.isCharging ? aForm.chargeMod * 1.45 : 1.0;
+  let chargeMult = attacker.isCharging ? aForm.chargeMod * 1.45 : 1.0;
+  if (effectiveAngle === 'front' && dForm.antiCavalryMod && isAttackerMountedOrBeast) {
+    chargeMult = 1 + (chargeMult - 1) * 0.25;
+  }
+
+  const attackerAntiCavBonus =
+    aForm.antiCavalryMod && isDefenderMountedOrBeast ? 1.22 : 1.0;
 
   const fatiguePenalty = 1 - clamp(attacker.fatigue / 240, 0, 0.35);
   const xpBonus = 1 + attacker.experience * 0.06;
@@ -68,6 +84,7 @@ export function calculateMeleeDamage(
     attacker.attack *
     aForm.attackMod *
     bonusVs *
+    attackerAntiCavBonus *
     angleMult *
     elevationMult *
     forestCavPenalty *
@@ -77,22 +94,36 @@ export function calculateMeleeDamage(
     commanderMult *
     Math.sqrt(numericalRatio);
 
+  const defenderAntiCavMult =
+    effectiveAngle === 'front' && dForm.antiCavalryMod && isAttackerMountedOrBeast
+      ? dForm.antiCavalryMod
+      : 1.0;
+
+  const directionalDefenseMod =
+    effectiveAngle !== 'front' && dForm.flankVulnerabilityMod
+      ? Math.min(1.0, dForm.defenseMod)
+      : dForm.defenseMod;
+
   const effectiveDefense = Math.max(
     4,
-    defender.defense * dForm.defenseMod * (1 + defender.experience * 0.04) * (1 - clamp(defender.fatigue / 300, 0, 0.25)),
+    defender.defense *
+      directionalDefenseMod *
+      defenderAntiCavMult *
+      (1 + defender.experience * 0.04) *
+      (1 - clamp(defender.fatigue / 300, 0, 0.25)),
   );
 
   const rawRate = (effectiveAttack / (effectiveAttack + effectiveDefense * 0.65)) * (attacker.soldiers * 0.22);
   const casualties = Math.max(0.6 * dt, rawRate * dt);
 
   let moraleDamage = casualties * 0.48;
-  if (angle === 'flank') moraleDamage += 6.5 * dt;
-  if (angle === 'rear') moraleDamage += 13 * dt;
+  if (effectiveAngle === 'flank') moraleDamage += 6.5 * dt;
+  if (effectiveAngle === 'rear') moraleDamage += 13 * dt;
   if (attacker.typeId === 'elefantes_guerra') moraleDamage += 5.5 * dt;
   if (attacker.isCharging) moraleDamage += 7.5 * dt;
   moraleDamage *= 100 / Math.max(50, defender.discipline + 25);
 
-  return { casualties, moraleDamage, angle };
+  return { casualties, moraleDamage, angle: effectiveAngle };
 }
 
 export function calculateMissileDamage(

@@ -3,17 +3,20 @@ import { create } from 'zustand';
 import { createInitialCampaignState } from '@/core/createInitialState';
 import {
   applyBattleOutcome,
+  applyPlayerDeploymentPreset,
   createBattleState,
   finishBattle,
   issueAttackNearestOrder,
   issueAttackOrder,
   issueDefendOrder,
   issueFlankOrder,
+  issueLineMoveOrder,
   issueMoveOrder,
   issueRetreatOrder,
   moveDeploymentUnit,
   setUnitsFormation,
   startBattleCombat,
+  toggleBattleFormationLock,
 } from '@/battle/battleEngine';
 import {
   performDiplomaticAction,
@@ -50,6 +53,7 @@ import type {
   BattleState,
   BuildingId,
   CampaignState,
+  DeploymentPresetId,
   DifficultyId,
   FactionId,
   FormationId,
@@ -100,6 +104,7 @@ interface GameStoreState {
   settings: GameSettings;
   toasts: ToastMessage[];
   cameraCommand: MapCameraCommand | null;
+  battleCameraFocus: { x: number; y: number; seq: number } | null;
   pendingWarConfirmation: {
     armyId: string;
     targetTerritoryId: string;
@@ -156,8 +161,12 @@ interface GameStoreState {
   toggleBattlePause: () => void;
   setBattleSpeed: (speed: 0.5 | 1 | 2 | 3) => void;
   repositionDeploymentUnit: (unitId: string, x: number, y: number) => void;
+  applyDeploymentPresetAction: (preset: DeploymentPresetId) => void;
+  toggleFormationLock: () => void;
   changeSelectedFormation: (formation: FormationId) => void;
   commandMoveUnits: (x: number, y: number) => void;
+  commandLineFormationMove: (startX: number, startY: number, endX: number, endY: number) => void;
+  focusBattleCamera: (worldX: number, worldY: number) => void;
   commandAttackUnit: (targetId: string, isCharge?: boolean) => void;
   commandAttackNearest: () => void;
   commandDefendUnits: () => void;
@@ -170,6 +179,7 @@ interface GameStoreState {
 
 let toastSeq = 1;
 let camSeq = 1;
+let battleCamSeq = 1;
 
 export const useGameStore = create<GameStoreState>((set, get) => ({
   screen: 'menu',
@@ -187,6 +197,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   toasts: [],
   cameraCommand: null,
+  battleCameraFocus: null,
   pendingWarConfirmation: null,
 
   initApp: async () => {
@@ -545,13 +556,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const { campaign, settings } = get();
     if (!campaign || !campaign.pendingBattle) return;
     const battle = createBattleState(campaign, campaign.pendingBattle, settings.defaultBattleSpeed);
-    const firstPlayerUnit = battle.units.find((u) => u.side === 'player');
+    const allPlayerIds = battle.units
+      .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated)
+      .map((u) => u.id);
     soundSystem.play('horn');
     set({
       battle,
       screen: 'battle',
       activeModal: 'none',
-      selectedBattleUnitIds: firstPlayerUnit ? [firstPlayerUnit.id] : [],
+      selectedBattleUnitIds: allPlayerIds,
       lastBattleResult: null,
       battleSnapshotVersion: 1,
     });
@@ -605,6 +618,22 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
   },
 
+  applyDeploymentPresetAction: (preset) => {
+    const { battle } = get();
+    if (!battle || battle.phase !== 'deployment') return;
+    applyPlayerDeploymentPreset(battle, preset);
+    soundSystem.play('click');
+    set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  toggleFormationLock: () => {
+    const { battle } = get();
+    if (!battle) return;
+    toggleBattleFormationLock(battle);
+    soundSystem.play('click');
+    set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
   changeSelectedFormation: (formation) => {
     const { battle, selectedBattleUnitIds } = get();
     if (!battle) return;
@@ -623,6 +652,26 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     issueMoveOrder(battle, selectedBattleUnitIds, x, y);
     soundSystem.play('march');
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  commandLineFormationMove: (startX, startY, endX, endY) => {
+    const { battle, selectedBattleUnitIds } = get();
+    if (!battle || (battle.phase !== 'active' && battle.phase !== 'deployment')) return;
+    const ids =
+      selectedBattleUnitIds.length > 0
+        ? selectedBattleUnitIds
+        : battle.units
+            .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting)
+            .map((u) => u.id);
+    if (ids.length === 0) return;
+    issueLineMoveOrder(battle, ids, { x: startX, y: startY }, { x: endX, y: endY });
+    soundSystem.play(battle.phase === 'active' ? 'march' : 'click');
+    set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  focusBattleCamera: (worldX, worldY) => {
+    battleCamSeq += 1;
+    set({ battleCameraFocus: { x: worldX, y: worldY, seq: battleCamSeq } });
   },
 
   commandAttackUnit: (targetId, isCharge = false) => {
@@ -675,7 +724,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const { battle, selectedBattleUnitIds } = get();
     if (!battle) return;
     const cavIds = battle.units
-      .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && u.typeId === 'cavalaria')
+      .filter(
+        (u) =>
+          u.side === 'player' &&
+          !u.isDestroyed &&
+          !u.isRetreated &&
+          (u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'),
+      )
       .map((u) => u.id);
     const ids = cavIds.length > 0 ? cavIds : selectedBattleUnitIds;
     if (ids.length === 0) return;
@@ -686,6 +741,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         u.formation = 'cunha';
         u.isCharging = true;
         u.order = 'charge';
+        u.groupMoveSpeed = null;
       }
     }
     soundSystem.play('horn');

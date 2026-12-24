@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { FACTION_BY_ID } from '@/core/dataRegistry';
 import { getFormationOffsets, rotateOffset } from '@/battle/formations';
+import { computeLineFormationSlots } from '@/battle/armyDeployment';
 import { stepBattleSimulation } from '@/battle/battleEngine';
 import { useGameStore } from '@/store/gameStore';
 import {
@@ -13,6 +14,14 @@ import {
   type PoseId,
 } from './art/battleSpriteFactory';
 import type { BattleState, BattleUnit, Vec2 } from '@/core/types';
+
+export const battleCameraViewRef = {
+  x: 0,
+  y: 0,
+  width: 1600,
+  height: 960,
+  ready: false,
+};
 
 function hexToNum(hex: string): number {
   return parseInt(hex.replace('#', ''), 16);
@@ -41,6 +50,7 @@ export class BattleScene extends Phaser.Scene {
   private decalStampImg!: Phaser.GameObjects.Image;
   private overlayGraphics!: Phaser.GameObjects.Graphics;
   private unitBlitter!: Phaser.GameObjects.Blitter;
+  private barGraphics!: Phaser.GameObjects.Graphics;
   private fxBlitter!: Phaser.GameObjects.Blitter;
   private weatherGraphics!: Phaser.GameObjects.Graphics;
   private lightingOverlay!: Phaser.GameObjects.Graphics;
@@ -64,10 +74,14 @@ export class BattleScene extends Phaser.Scene {
   private lightningTimer = 7;
   private lightningFlash = 0;
   private shakeTimer = 0;
+  private lastCameraFocusSeq = 0;
 
   private isMarquee = false;
   private marqueeStart = { x: 0, y: 0 };
   private marqueeEnd = { x: 0, y: 0 };
+  private isLineDrag = false;
+  private lineDragStart = { x: 0, y: 0 };
+  private lineDragEnd = { x: 0, y: 0 };
   private draggingDeployUnitId: string | null = null;
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -97,9 +111,12 @@ export class BattleScene extends Phaser.Scene {
     this.routingLabels.clear();
     this.flashLabels.clear();
     this.isMarquee = false;
+    this.isLineDrag = false;
     this.draggingDeployUnitId = null;
     this.lightningFlash = 0;
     this.shakeTimer = 0;
+    this.lastCameraFocusSeq = useGameStore.getState().battleCameraFocus?.seq ?? 0;
+    battleCameraViewRef.ready = false;
 
     const battle = useGameStore.getState().battle;
     const fw = battle?.fieldWidth ?? 1600;
@@ -149,6 +166,8 @@ export class BattleScene extends Phaser.Scene {
 
     // 6. Blitter em lote único para centenas de soldados, oficiais, estandartes e Signifers (1 draw call WebGL!)
     this.unitBlitter = this.add.blitter(0, 0, BATTLE_ATLAS_KEY).setDepth(6);
+    // 6.5. Barras de efetivo/moral sempre visíveis sobre coortes próximas
+    this.barGraphics = this.add.graphics().setDepth(7);
 
     // 7. Blitter de projéteis e VFX (poeira, areia, faíscas, golpes de aço, folhas ao vento)
     this.fxBlitter = this.add.blitter(0, 0, BATTLE_ATLAS_KEY).setDepth(8);
@@ -261,7 +280,7 @@ export class BattleScene extends Phaser.Scene {
 
         this.addTerrainLabel(f.x, f.y - f.radiusY * 0.58, 'COLINA +20%');
       } else if (f.type === 'floresta') {
-        this.addTerrainLabel(f.x, f.y - f.radiusY - 18, 'FLORESTA');
+        this.addTerrainLabel(f.x, f.y - f.radiusY - 34, 'FLORESTA');
       } else if (f.type === 'rio') {
         const bank = biome === 'arid' ? 0x6f8446 : 0x3a4d2c;
         const sandEdge = biome === 'arid' ? 0xb59560 : 0x5c5338;
@@ -387,6 +406,12 @@ export class BattleScene extends Phaser.Scene {
           this.updateCameraFraming();
         }
       });
+      this.input.keyboard.on('keydown-G', () => {
+        const store = useGameStore.getState();
+        if (store.screen === 'battle' && store.activeModal === 'none') {
+          store.toggleFormationLock();
+        }
+      });
     }
 
     this.input.keyboard?.on('keydown-SPACE', () => {
@@ -395,19 +420,19 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      const rawTarget = pointer.event?.target as HTMLElement | null;
+      if (rawTarget && rawTarget.tagName !== 'CANVAS') return;
+
       const store = useGameStore.getState();
       const battle = store.battle;
       if (!battle || store.activeModal !== 'none') return;
 
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
 
-      if (pointer.rightButtonDown() && battle.phase === 'active') {
-        const hitEnemy = this.findUnitAt(battle, world.x, world.y, 'enemy');
-        if (hitEnemy) {
-          store.commandAttackUnit(hitEnemy.id, true);
-        } else {
-          store.commandMoveUnits(world.x, world.y);
-        }
+      if (pointer.rightButtonDown() && (battle.phase === 'active' || battle.phase === 'deployment')) {
+        this.isLineDrag = true;
+        this.lineDragStart = { x: world.x, y: world.y };
+        this.lineDragEnd = { x: world.x, y: world.y };
         return;
       }
 
@@ -431,6 +456,11 @@ export class BattleScene extends Phaser.Scene {
       if (!battle || store.activeModal !== 'none') return;
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
 
+      if (this.isLineDrag) {
+        this.lineDragEnd = { x: world.x, y: world.y };
+        return;
+      }
+
       if (this.draggingDeployUnitId && battle.phase === 'deployment') {
         store.repositionDeploymentUnit(this.draggingDeployUnitId, world.x, world.y);
         return;
@@ -443,13 +473,45 @@ export class BattleScene extends Phaser.Scene {
 
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       this.draggingDeployUnitId = null;
+      const store = useGameStore.getState();
+      const battle = store.battle;
+      const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+
+      if (this.isLineDrag) {
+        this.isLineDrag = false;
+        if (!battle || store.activeModal !== 'none') return;
+        const dragLen = Math.hypot(
+          this.lineDragEnd.x - this.lineDragStart.x,
+          this.lineDragEnd.y - this.lineDragStart.y,
+        );
+        if (dragLen >= 28) {
+          if (store.selectedBattleUnitIds.length === 0) {
+            const allPlayer = battle.units
+              .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting)
+              .map((u) => u.id);
+            store.setSelectedBattleUnits(allPlayer);
+          }
+          store.commandLineFormationMove(
+            this.lineDragStart.x,
+            this.lineDragStart.y,
+            this.lineDragEnd.x,
+            this.lineDragEnd.y,
+          );
+        } else if (battle.phase === 'active') {
+          const hitEnemy = this.findUnitAt(battle, world.x, world.y, 'enemy');
+          if (hitEnemy) {
+            store.commandAttackUnit(hitEnemy.id, true);
+          } else {
+            store.commandMoveUnits(world.x, world.y);
+          }
+        }
+        return;
+      }
+
       if (!this.isMarquee) return;
       this.isMarquee = false;
 
-      const store = useGameStore.getState();
-      const battle = store.battle;
       if (!battle || store.activeModal !== 'none') return;
-      const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
 
       const dx = Math.abs(this.marqueeEnd.x - this.marqueeStart.x);
       const dy = Math.abs(this.marqueeEnd.y - this.marqueeStart.y);
@@ -475,7 +537,15 @@ export class BattleScene extends Phaser.Scene {
       } else {
         const hitPlayer = this.findUnitAt(battle, world.x, world.y, 'player');
         if (hitPlayer) {
-          store.setSelectedBattleUnits([hitPlayer.id]);
+          if (pointer.event?.shiftKey) {
+            const cur = store.selectedBattleUnitIds;
+            const next = cur.includes(hitPlayer.id)
+              ? cur.filter((id) => id !== hitPlayer.id)
+              : [...cur, hitPlayer.id];
+            store.setSelectedBattleUnits(next);
+          } else {
+            store.setSelectedBattleUnits([hitPlayer.id]);
+          }
         } else {
           const hitEnemy = this.findUnitAt(battle, world.x, world.y, 'enemy');
           if (hitEnemy && store.selectedBattleUnitIds.length > 0) {
@@ -520,15 +590,27 @@ export class BattleScene extends Phaser.Scene {
     const battle = store.battle;
     if (!battle) return;
 
+    const cam = this.cameras.main;
+    if (store.battleCameraFocus && store.battleCameraFocus.seq !== this.lastCameraFocusSeq) {
+      this.lastCameraFocusSeq = store.battleCameraFocus.seq;
+      cam.centerOn(store.battleCameraFocus.x, store.battleCameraFocus.y);
+    }
+
     // Câmera livre tática (WASD / Setas)
     if (store.activeModal === 'none') {
-      const cam = this.cameras.main;
       const panSpeed = (540 / Math.max(0.4, cam.zoom)) * dt;
       if (this.cursors?.left.isDown || this.wasd?.A.isDown) cam.scrollX -= panSpeed;
       if (this.cursors?.right.isDown || this.wasd?.D.isDown) cam.scrollX += panSpeed;
       if (this.cursors?.up.isDown || this.wasd?.W.isDown) cam.scrollY -= panSpeed;
       if (this.cursors?.down.isDown || this.wasd?.S.isDown) cam.scrollY += panSpeed;
     }
+
+    const wv = cam.worldView;
+    battleCameraViewRef.x = wv.x;
+    battleCameraViewRef.y = wv.y;
+    battleCameraViewRef.width = wv.width;
+    battleCameraViewRef.height = wv.height;
+    battleCameraViewRef.ready = true;
 
     if (battle.phase === 'active' && !battle.paused) {
       let remaining = dt;
@@ -556,10 +638,12 @@ export class BattleScene extends Phaser.Scene {
     const biome = battle.biome ?? 'mediterranean';
     const dustKind: 'dust' | 'dust_sand' = biome === 'arid' ? 'dust_sand' : 'dust';
     const og = this.overlayGraphics;
+    const bg = this.barGraphics;
     const rg = this.riverAnimGraphics;
     const wg = this.weatherGraphics;
     const lo = this.lightingOverlay;
     og.clear();
+    bg.clear();
     rg.clear();
     wg.clear();
     lo.clear();
@@ -691,12 +775,6 @@ export class BattleScene extends Phaser.Scene {
         }
       }
 
-      // Anel de seleção dourado sob a unidade
-      if (isSelected) {
-        og.lineStyle(3, 0xf2d06b, 0.95);
-        og.strokeEllipse(unit.x, unit.y + 4, 88, 48);
-      }
-
       // Poeira/areia, faíscas e golpes de aço no choque
       if (spawnDust) {
         if (unit.isCharging || unit.waypoints.length > 0) {
@@ -752,7 +830,6 @@ export class BattleScene extends Phaser.Scene {
       const targetOffsetsRaw = getFormationOffsets(unit.formation, aliveVisualCount);
       const facingRight = Math.cos(unit.facing) >= 0;
       const fSize = getUnitFrameSize(unit.typeId);
-      const anchorX = getUnitAnchorX(unit.typeId, facingRight);
       const isUnitMoving = unit.waypoints.length > 0 && !unit.isEngaged;
       const isRangedFiring = unit.range > 0 && unit.attackCooldown > 1.1;
       const canTestudo =
@@ -766,19 +843,23 @@ export class BattleScene extends Phaser.Scene {
       if (!curOffsets || curOffsets.length !== targetOffsetsRaw.length) {
         curOffsets = targetOffsetsRaw.map((off, i) => {
           const rot = rotateOffset(off, unit.facing);
-          const jx = Math.sin(i * 12.9898 + unit.id.length) * 1.6;
-          const jy = Math.cos(i * 78.233 + unit.id.length) * 1.1;
+          const jx = Math.sin(i * 12.9898 + unit.id.length) * 1.4;
+          const jy = Math.cos(i * 78.233 + unit.id.length) * 0.9;
           return { x: rot.x + jx, y: rot.y * 0.65 + jy };
         });
         this.unitSoldierOffsets.set(unit.id, curOffsets);
       }
 
       const marchIdx = Math.floor(this.animTime * 6.5) % 4;
+      let minOX = 0;
+      let maxOX = 0;
+      let minOY = 0;
+      let maxOY = 0;
 
       for (let i = 0; i < targetOffsetsRaw.length; i++) {
         const rot = rotateOffset(targetOffsetsRaw[i], unit.facing);
-        const jx = Math.sin(i * 12.9898 + unit.id.length) * 1.6;
-        const jy = Math.cos(i * 78.233 + unit.id.length) * 1.1;
+        const jx = Math.sin(i * 12.9898 + unit.id.length) * 1.4;
+        const jy = Math.cos(i * 78.233 + unit.id.length) * 0.9;
         const tx = rot.x + jx;
         const ty = rot.y * 0.65 + jy;
         const cur = curOffsets[i];
@@ -789,6 +870,16 @@ export class BattleScene extends Phaser.Scene {
         } else {
           cur.x = tx;
           cur.y = ty;
+        }
+
+        if (i === 0) {
+          minOX = maxOX = cur.x;
+          minOY = maxOY = cur.y;
+        } else {
+          if (cur.x < minOX) minOX = cur.x;
+          if (cur.x > maxOX) maxOX = cur.x;
+          if (cur.y < minOY) minOY = cur.y;
+          if (cur.y > maxOY) maxOY = cur.y;
         }
 
         const isTransitioning = moveDist > 2.2;
@@ -809,7 +900,9 @@ export class BattleScene extends Phaser.Scene {
           pose = i % 2 === 0 ? 'march0' : 'march2';
         }
 
-        const frame = getSoldierFrameName(unit.factionId, unit.typeId, pose, facingRight);
+        const soldierFacingRight = unit.formation === 'orbis' ? cur.x >= 0 : facingRight;
+        const anchorX = getUnitAnchorX(unit.typeId, soldierFacingRight);
+        const frame = getSoldierFrameName(unit.factionId, unit.typeId, pose, soldierFacingRight);
         drawQueue.push({
           x: sx,
           y: sy,
@@ -817,6 +910,16 @@ export class BattleScene extends Phaser.Scene {
           ox: anchorX,
           oy: fSize.h - 8,
         });
+      }
+
+      // Marcador de seleção ajustado ao contorno real da coorte (sem invadir vizinhos)
+      if (isSelected) {
+        const selCx = unit.x + (minOX + maxOX) / 2;
+        const selCy = unit.y + (minOY + maxOY) / 2 + 2;
+        const selW = Math.max(44, maxOX - minOX + 26);
+        const selH = Math.max(26, maxOY - minOY + 16);
+        og.lineStyle(2.4, 0xf2d06b, 0.92);
+        og.strokeEllipse(selCx, selCy, selW, selH);
       }
 
       // Oficial da Coorte (Centurião / Estrategista / Chefe) apenas em unidades de infantaria
@@ -827,7 +930,7 @@ export class BattleScene extends Phaser.Scene {
         unit.typeId !== 'elefantes_guerra' &&
         unit.typeId !== 'maquinas_cerco'
       ) {
-        const offRot = rotateOffset({ x: 22, y: 18 }, unit.facing);
+        const offRot = rotateOffset({ x: 18, y: 14 }, unit.facing);
         const offFrame = getOfficerFrameName(
           unit.factionId,
           (Math.floor(this.animTime * 2.8 + unit.x * 0.01) % 2) as 0 | 1,
@@ -855,17 +958,17 @@ export class BattleScene extends Phaser.Scene {
         oy: 61,
       });
 
-      // Barras compactas de efetivo/moral com a cor real da facção
-      const barW = 54;
+      // Barras compactas de efetivo/moral posicionadas abaixo da última fileira real (depth 7)
+      const barW = 48;
       const barX = unit.x - barW / 2;
-      const barY = unit.y + 30;
-      og.fillStyle(0x140e0a, 0.88);
-      og.fillRect(barX - 1, barY - 1, barW + 2, 10);
-      og.fillStyle(facColor, 1);
-      og.fillRect(barX, barY, barW * Math.max(0, ratio), 4);
+      const barY = unit.y + Math.max(18, maxOY + 10);
+      bg.fillStyle(0x140e0a, 0.88);
+      bg.fillRect(barX - 1, barY - 1, barW + 2, 9);
+      bg.fillStyle(facColor, 1);
+      bg.fillRect(barX, barY, barW * Math.max(0, ratio), 4);
       const moraleRatio = unit.maxMorale > 0 ? unit.morale / unit.maxMorale : 0;
-      og.fillStyle(unit.isRouting ? 0xa3a3a3 : 0xe7c96e, 1);
-      og.fillRect(barX, barY + 5, barW * Math.max(0, moraleRatio), 3);
+      bg.fillStyle(unit.isRouting ? 0xa3a3a3 : 0xe7c96e, 1);
+      bg.fillRect(barX, barY + 5, barW * Math.max(0, moraleRatio), 2.5);
 
       if (unit.isRouting || unit.order === 'retreat') {
         const labelText = unit.isRouting ? 'EM FUGA' : 'RECUANDO';
@@ -1015,6 +1118,72 @@ export class BattleScene extends Phaser.Scene {
       og.lineStyle(2, 0xe7c96e, 0.9);
       og.fillRect(x, y, w, h);
       og.strokeRect(x, y, w, h);
+    }
+
+    // Prévia visual do arraste de linha (botão direito estilo Total War)
+    if (this.isLineDrag) {
+      const dragLen = Math.hypot(
+        this.lineDragEnd.x - this.lineDragStart.x,
+        this.lineDragEnd.y - this.lineDragStart.y,
+      );
+      if (dragLen >= 28) {
+        const activePool = battle.units.filter(
+          (u) =>
+            u.side === 'player' &&
+            !u.isDestroyed &&
+            !u.isRetreated &&
+            !u.isRouting &&
+            (selectedIds.length === 0 || selectedIds.includes(u.id)),
+        );
+        const bounds =
+          battle.phase === 'deployment'
+            ? { minX: 85, maxX: 550, minY: 145, maxY: battle.fieldHeight - 215 }
+            : { minX: 60, maxX: battle.fieldWidth - 60, minY: 70, maxY: battle.fieldHeight - 70 };
+        const slots = computeLineFormationSlots(activePool, this.lineDragStart, this.lineDragEnd, bounds);
+
+        // Linha guia dourada entre start e end
+        og.lineStyle(2, 0xe7c96e, 0.72);
+        og.beginPath();
+        og.moveTo(this.lineDragStart.x, this.lineDragStart.y);
+        og.lineTo(this.lineDragEnd.x, this.lineDragEnd.y);
+        og.strokePath();
+
+        // Blocos rotacionados semitransparentes + seta frontal de facing em cada slot previsto
+        for (const slot of slots) {
+          const cos = Math.cos(slot.facing);
+          const sin = Math.sin(slot.facing);
+          const hw = 16; // meia profundidade
+          const hh = 22; // meia largura lateral
+          const corners = [
+            { lx: hw, ly: -hh },
+            { lx: hw, ly: hh },
+            { lx: -hw, ly: hh },
+            { lx: -hw, ly: -hh },
+          ].map(({ lx, ly }) => ({
+            x: slot.x + lx * cos - ly * sin,
+            y: slot.y + lx * sin + ly * cos,
+          }));
+
+          og.fillStyle(0xe7c96e, 0.22);
+          og.lineStyle(1.8, 0xf6de85, 0.92);
+          og.beginPath();
+          og.moveTo(corners[0].x, corners[0].y);
+          og.lineTo(corners[1].x, corners[1].y);
+          og.lineTo(corners[2].x, corners[2].y);
+          og.lineTo(corners[3].x, corners[3].y);
+          og.closePath();
+          og.fillPath();
+          og.strokePath();
+
+          // Seta / chevron frontal indicando o facing previsto
+          const tipX = slot.x + cos * (hw + 12);
+          const tipY = slot.y + sin * (hw + 12);
+          const baseL = { x: slot.x + cos * (hw + 2) - sin * 6, y: slot.y + sin * (hw + 2) + cos * 6 };
+          const baseR = { x: slot.x + cos * (hw + 2) + sin * 6, y: slot.y + sin * (hw + 2) - cos * 6 };
+          og.fillStyle(0xf6de85, 0.95);
+          og.fillTriangle(tipX, tipY, baseL.x, baseL.y, baseR.x, baseR.y);
+        }
+      }
     }
 
     // Micro-shake sutil de impacto

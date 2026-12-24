@@ -3,16 +3,16 @@
     {
       "id": "linha",
       "name": "Linha",
-      "description": "Frente equilibrada que maximiza o número de combatentes engajados.",
+      "description": "Frente equilibrada e cerrada que maximiza combatentes ombro a ombro.",
       "attackMod": 1.0,
       "defenseMod": 1.0,
       "missileDefenseMod": 1.0,
       "speedMod": 1.0,
       "chargeMod": 1.0,
       "moraleMod": 0,
-      "widthSpacing": 14,
-      "depthSpacing": 13,
-      "columnsRatio": 1.0
+      "widthSpacing": 11.2,
+      "depthSpacing": 8.8,
+      "columnsRatio": 1.38
     },
     {
       "id": "coluna",
@@ -24,9 +24,9 @@
       "speedMod": 1.24,
       "chargeMod": 1.15,
       "moraleMod": 2,
-      "widthSpacing": 11,
-      "depthSpacing": 13,
-      "columnsRatio": 0.45
+      "widthSpacing": 9.2,
+      "depthSpacing": 10.2,
+      "columnsRatio": 0.42
     },
     {
       "id": "cunha",
@@ -38,8 +38,8 @@
       "speedMod": 1.08,
       "chargeMod": 1.38,
       "moraleMod": 6,
-      "widthSpacing": 13,
-      "depthSpacing": 13,
+      "widthSpacing": 11.2,
+      "depthSpacing": 10.0,
       "columnsRatio": 0.75
     },
     {
@@ -52,9 +52,9 @@
       "speedMod": 0.78,
       "chargeMod": 0.7,
       "moraleMod": 8,
-      "widthSpacing": 11,
-      "depthSpacing": 11,
-      "columnsRatio": 0.7
+      "widthSpacing": 9.4,
+      "depthSpacing": 8.4,
+      "columnsRatio": 0.95
     },
     {
       "id": "testudo",
@@ -66,9 +66,54 @@
       "speedMod": 0.62,
       "chargeMod": 0.6,
       "moraleMod": 10,
-      "widthSpacing": 9.5,
-      "depthSpacing": 9.5,
-      "columnsRatio": 0.8
+      "widthSpacing": 8.0,
+      "depthSpacing": 7.8,
+      "columnsRatio": 0.9
+    },
+    {
+      "id": "falange",
+      "name": "Falange",
+      "description": "Muralha cerrada de lanças e escudos, letal contra cargas frontais, mas vulnerável nos flancos.",
+      "attackMod": 1.04,
+      "defenseMod": 1.38,
+      "missileDefenseMod": 1.15,
+      "speedMod": 0.64,
+      "chargeMod": 0.55,
+      "moraleMod": 10,
+      "widthSpacing": 8.8,
+      "depthSpacing": 8.0,
+      "columnsRatio": 1.52,
+      "antiCavalryMod": 1.48,
+      "flankVulnerabilityMod": 1.28
+    },
+    {
+      "id": "orbis",
+      "name": "Orbis",
+      "description": "Círculo defensivo romano de 360 graus que anula penalidades de flanco e retaguarda.",
+      "attackMod": 0.78,
+      "defenseMod": 1.3,
+      "missileDefenseMod": 1.35,
+      "speedMod": 0.48,
+      "chargeMod": 0.4,
+      "moraleMod": 14,
+      "widthSpacing": 9.8,
+      "depthSpacing": 9.8,
+      "columnsRatio": 1.0,
+      "immuneToFlank": true
+    },
+    {
+      "id": "escaramuca",
+      "name": "Escaramuça",
+      "description": "Ordem aberta voltada para reduzir o dano de projéteis e manobrar rapidamente.",
+      "attackMod": 0.96,
+      "defenseMod": 0.8,
+      "missileDefenseMod": 1.55,
+      "speedMod": 1.16,
+      "chargeMod": 0.85,
+      "moraleMod": -2,
+      "widthSpacing": 17.0,
+      "depthSpacing": 15.0,
+      "columnsRatio": 1.45
     },
     {
       "id": "flancos_reforcados",
@@ -80,9 +125,9 @@
       "speedMod": 0.92,
       "chargeMod": 1.05,
       "moraleMod": 4,
-      "widthSpacing": 14,
-      "depthSpacing": 12,
-      "columnsRatio": 1.15
+      "widthSpacing": 11.0,
+      "depthSpacing": 9.2,
+      "columnsRatio": 1.25
     },
     {
       "id": "reserva_estrategica",
@@ -94,9 +139,9 @@
       "speedMod": 1.05,
       "chargeMod": 0.95,
       "moraleMod": 12,
-      "widthSpacing": 13,
-      "depthSpacing": 16,
-      "columnsRatio": 0.85
+      "widthSpacing": 10.8,
+      "depthSpacing": 10.5,
+      "columnsRatio": 1.05
     }
   ]
 }

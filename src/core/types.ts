@@ -49,8 +49,17 @@ export type FormationId =
   | 'cunha'
   | 'defensiva'
   | 'testudo'
+  | 'falange'
+  | 'orbis'
+  | 'escaramuca'
   | 'flancos_reforcados'
   | 'reserva_estrategica';
+
+export type DeploymentPresetId =
+  | 'acies'
+  | 'triplex_acies'
+  | 'falange_cerrada'
+  | 'meia_lua';
 
 export interface Vec2 {
   x: number;
@@ -190,6 +199,9 @@ export interface FormationDefinition {
   widthSpacing: number;
   depthSpacing: number;
   columnsRatio: number;
+  immuneToFlank?: boolean;
+  antiCavalryMod?: number;
+  flankVulnerabilityMod?: number;
 }
 
 export interface EventChoice {
@@ -478,6 +490,8 @@ export interface BattleUnit {
   lastHitTimer: number;
   animPhase: number;
   isGarrison?: boolean;
+  desiredFacing?: number | null;
+  groupMoveSpeed?: number | null;
 }
 
 export interface BattleProjectile {
@@ -556,6 +570,8 @@ export interface BattleState {
   aiDecisionTimer: number;
   rngState: number;
   result: BattleResult | null;
+  formationLock: boolean;
+  deploymentPreset: DeploymentPresetId;
 }
 
 export interface SaveSlotMeta {

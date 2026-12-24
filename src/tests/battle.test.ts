@@ -2,29 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { createInitialCampaignState } from '@/core/createInitialState';
 import {
   applyBattleOutcome,
+  applyPlayerDeploymentPreset,
   createBattleState,
   finishBattle,
   issueAttackNearestOrder,
+  issueLineMoveOrder,
   issueRetreatOrder,
   setUnitsFormation,
   startBattleCombat,
   stepBattleSimulation,
 } from '@/battle/battleEngine';
+import { isCavalryWing, isFrontLine, isRangedSupport } from '@/battle/armyDeployment';
 import { getFormationOffsets } from '@/battle/formations';
 import { findBattlePath } from '@/battle/battlePathfinding';
 import { calculateMeleeDamage, computeAttackAngle } from '@/battle/combatResolver';
 import { mergeArmiesInTerritory, moveArmyToTerritory } from '@/military/militarySystem';
 import { makeUnit } from '@/core/createInitialState';
-import type { FormationId } from '@/core/types';
+import type { DeploymentPresetId, FormationId } from '@/core/types';
 
 describe('Motor de Batalha Tática', () => {
-  it('gera posições coerentes para todas as 7 formações', () => {
+  it('gera posições coerentes para todas as 10 formações', () => {
     const formations: FormationId[] = [
       'linha',
       'coluna',
       'cunha',
       'defensiva',
       'testudo',
+      'falange',
+      'orbis',
+      'escaramuca',
       'flancos_reforcados',
       'reserva_estrategica',
     ];
@@ -233,5 +239,133 @@ describe('Motor de Batalha Tática', () => {
     startBattleCombat(bMed);
     stepBattleSimulation(bMed, 0.05);
     expect(bMed.projectiles.some((p) => p.kind === 'javelin')).toBe(true);
+  });
+
+  it('orbis anula penalidades de flanco e retaguarda', () => {
+    const camp = createInitialCampaignState('legado');
+    const atk = moveArmyToTerritory(camp, 'army_rome_2', 'cartago');
+    const battle = createBattleState(atk.state, atk.state.pendingBattle!);
+    const pUnit = battle.units.find((u) => u.side === 'player')!;
+    const eUnit = battle.units.find((u) => u.side === 'enemy')!;
+
+    eUnit.formation = 'orbis';
+    eUnit.facing = 0;
+
+    pUnit.x = eUnit.x + 40;
+    pUnit.y = eUnit.y;
+    const frontDmg = calculateMeleeDamage(battle, pUnit, eUnit, 1);
+
+    pUnit.x = eUnit.x;
+    pUnit.y = eUnit.y + 40;
+    const flankDmg = calculateMeleeDamage(battle, pUnit, eUnit, 1);
+
+    pUnit.x = eUnit.x - 40;
+    pUnit.y = eUnit.y;
+    const rearDmg = calculateMeleeDamage(battle, pUnit, eUnit, 1);
+
+    expect(frontDmg.angle).toBe('front');
+    expect(flankDmg.angle).toBe('front');
+    expect(rearDmg.angle).toBe('front');
+    expect(flankDmg.casualties).toBeCloseTo(frontDmg.casualties, 4);
+    expect(rearDmg.casualties).toBeCloseTo(frontDmg.casualties, 4);
+    expect(rearDmg.moraleDamage).toBeCloseTo(frontDmg.moraleDamage, 4);
+  });
+
+  it('falange reforça defesa frontal contra cavalaria e sofre mais dano pelos flancos', () => {
+    const camp = createInitialCampaignState('legado');
+    const atk = moveArmyToTerritory(camp, 'army_rome_2', 'cartago');
+    const battle = createBattleState(atk.state, atk.state.pendingBattle!);
+    const cav = battle.units.find((u) => u.side === 'player')!;
+    const def = battle.units.find((u) => u.side === 'enemy')!;
+
+    cav.typeId = 'cavalaria';
+    cav.isCharging = true;
+    def.facing = 0;
+
+    // Ataque frontal: falange vs linha
+    cav.x = def.x + 40;
+    cav.y = def.y;
+    def.formation = 'linha';
+    const vsLinhaFront = calculateMeleeDamage(battle, cav, def, 1);
+    def.formation = 'falange';
+    const vsFalangeFront = calculateMeleeDamage(battle, cav, def, 1);
+    expect(vsFalangeFront.casualties).toBeLessThan(vsLinhaFront.casualties);
+
+    // Ataque pelo flanco: falange é mais vulnerável que linha
+    cav.isCharging = false;
+    cav.x = def.x;
+    cav.y = def.y + 40;
+    def.formation = 'linha';
+    const vsLinhaFlank = calculateMeleeDamage(battle, cav, def, 1);
+    def.formation = 'falange';
+    const vsFalangeFlank = calculateMeleeDamage(battle, cav, def, 1);
+    expect(vsFalangeFlank.casualties).toBeGreaterThan(vsLinhaFlank.casualties);
+  });
+
+  it('aplica os 4 presets históricos em formação cerrada (infantaria à frente, arqueiros atrás, cavalaria nas alas)', () => {
+    const camp = createInitialCampaignState('legado');
+    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'galia', true);
+    const battle = createBattleState(atk.state, atk.state.pendingBattle!);
+
+    const presets: DeploymentPresetId[] = ['acies', 'triplex_acies', 'falange_cerrada', 'meia_lua'];
+    for (const preset of presets) {
+      applyPlayerDeploymentPreset(battle, preset);
+      expect(battle.deploymentPreset).toBe(preset);
+      const pUnits = battle.units.filter((u) => u.side === 'player');
+      const front = pUnits.filter(isFrontLine).sort((a, b) => a.y - b.y);
+      const ranged = pUnits.filter(isRangedSupport);
+      const cav = pUnits.filter(isCavalryWing);
+
+      if (front.length >= 2 && preset !== 'triplex_acies') {
+        for (let i = 1; i < front.length; i++) {
+          expect(Math.abs(front[i].y - front[i - 1].y)).toBeLessThanOrEqual(82);
+        }
+      }
+      if (front.length > 0 && ranged.length > 0) {
+        const minFrontX = Math.min(...front.map((u) => u.x));
+        for (const r of ranged) {
+          expect(r.x).toBeLessThan(minFrontX);
+        }
+      }
+      if (front.length > 0 && cav.length > 0) {
+        const minFrontY = Math.min(...front.map((u) => u.y));
+        const maxFrontY = Math.max(...front.map((u) => u.y));
+        for (const c of cav) {
+          expect(c.y < minFrontY || c.y > maxFrontY).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('alinha tropas com issueLineMoveOrder, sincroniza velocidade e distribui alvos no ataque em grupo', () => {
+    const camp = createInitialCampaignState('legado');
+    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'macedonia', true);
+    const battle = createBattleState(atk.state, atk.state.pendingBattle!);
+    const playerUnits = battle.units.filter((u) => u.side === 'player');
+    const playerIds = playerUnits.map((u) => u.id);
+
+    startBattleCombat(battle);
+    expect(battle.formationLock).toBe(true);
+
+    // Arraste vertical de cima para baixo -> unidades alinhadas olhando para leste (facing ~ 0)
+    issueLineMoveOrder(battle, playerIds, { x: 640, y: 260 }, { x: 640, y: 680 });
+    for (const u of playerUnits) {
+      expect(u.order).toBe('move');
+      expect(u.desiredFacing).toBeCloseTo(0, 2);
+      expect(u.groupMoveSpeed).not.toBeNull();
+    }
+    const speeds = new Set(playerUnits.map((u) => Number(u.groupMoveSpeed?.toFixed(2))));
+    expect(speeds.size).toBe(1);
+
+    // Ataque em grupo distribui coortes corpo a corpo entre inimigos distintos
+    const enemies = battle.units.filter((u) => u.side === 'enemy');
+    if (enemies.length >= 2) {
+      issueAttackNearestOrder(battle, playerIds);
+      const meleeUnits = playerUnits.filter((u) => u.range === 0);
+      if (meleeUnits.length >= 2) {
+        const distinctTargets = new Set(meleeUnits.map((u) => u.targetUnitId));
+        expect(distinctTargets.size).toBeGreaterThanOrEqual(2);
+      }
+    }
   });
 });

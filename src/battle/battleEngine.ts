@@ -10,6 +10,11 @@ import { clamp, nextRandom } from '@/core/rng';
 import { findBattlePath, getTerrainAt } from './battlePathfinding';
 import { computeFlankWaypoint, updateBattleAI } from './battleAI';
 import {
+  applyDeploymentPreset,
+  assignFrontLineTargets,
+  computeLineFormationSlots,
+} from './armyDeployment';
+import {
   applyMoraleAndRouting,
   calculateMeleeDamage,
   calculateMissileDamage,
@@ -21,6 +26,7 @@ import type {
   BattleTerrainFeature,
   BattleUnit,
   CampaignState,
+  DeploymentPresetId,
   FormationId,
   PendingBattleContext,
   TerrainType,
@@ -92,7 +98,7 @@ function buildBattleUnit(
     unit.typeId === 'cavalaria' || unit.typeId === 'elefantes_guerra'
       ? 'cunha'
       : unit.typeId === 'lanceiros'
-        ? 'defensiva'
+        ? 'falange'
         : 'linha';
 
   return {
@@ -136,6 +142,8 @@ function buildBattleUnit(
     lastHitTimer: 0,
     animPhase: Math.random() * Math.PI * 2,
     isGarrison,
+    desiredFacing: side === 'player' ? 0 : Math.PI,
+    groupMoveSpeed: null,
   };
 }
 
@@ -168,8 +176,6 @@ export function createBattleState(
   const units: BattleUnit[] = [];
   const fieldW = BALANCE.battle.fieldWidth;
   const fieldH = BALANCE.battle.fieldHeight;
-  const safeTop = 160;
-  const safeBottom = fieldH - 215;
 
   type SourcedUnit = { unit: UnitInstance; armyId?: string; isGarrison?: boolean };
   let pSourceUnits: SourcedUnit[] = playerArmies.flatMap((a) =>
@@ -193,16 +199,8 @@ export function createBattleState(
     pSourceUnits = [...pSourceUnits].sort((a, b) => b.unit.soldiers - a.unit.soldiers).slice(0, 12);
   }
 
-  pSourceUnits.forEach(({ unit: u, armyId, isGarrison }, idx) => {
-    const col = u.typeId === 'arqueiros' || u.typeId === 'maquinas_cerco' ? 0 : u.typeId === 'cavalaria' ? 2 : 1;
-    const x = 230 + col * 105;
-    const spacing = Math.min(110, (safeBottom - safeTop) / Math.max(1, pSourceUnits.length - 1 || 1));
-    const startY =
-      pSourceUnits.length === 1
-        ? (safeTop + safeBottom) / 2
-        : (safeTop + safeBottom) / 2 - ((pSourceUnits.length - 1) * spacing) / 2;
-    const y = clamp(startY + idx * spacing, safeTop, safeBottom);
-    units.push(buildBattleUnit(u, 'player', playerFaction, x, y, rank.moraleBonus, Boolean(isGarrison), armyId));
+  pSourceUnits.forEach(({ unit: u, armyId, isGarrison }) => {
+    units.push(buildBattleUnit(u, 'player', playerFaction, 360, fieldH / 2, rank.moraleBonus, Boolean(isGarrison), armyId));
   });
 
   let eSourceUnits: SourcedUnit[] = enemyArmies.flatMap((a) =>
@@ -234,23 +232,15 @@ export function createBattleState(
     });
   }
 
-  eSourceUnits.forEach(({ unit: u, armyId, isGarrison }, idx) => {
-    const col = u.typeId === 'arqueiros' || u.typeId === 'maquinas_cerco' ? 0 : u.typeId === 'cavalaria' ? 2 : 1;
-    const x = fieldW - (240 + col * 105);
-    const spacing = Math.min(110, (safeBottom - safeTop) / Math.max(1, eSourceUnits.length - 1 || 1));
-    const startY =
-      eSourceUnits.length === 1
-        ? (safeTop + safeBottom) / 2
-        : (safeTop + safeBottom) / 2 - ((eSourceUnits.length - 1) * spacing) / 2;
-    const y = clamp(startY + idx * spacing, safeTop, safeBottom);
+  eSourceUnits.forEach(({ unit: u, armyId, isGarrison }) => {
     const isGarr = Boolean(isGarrison) || u.id.startsWith('garr_');
-    units.push(buildBattleUnit(u, 'enemy', enemyFaction, x, y, 0, isGarr, armyId));
+    units.push(buildBattleUnit(u, 'enemy', enemyFaction, fieldW - 360, fieldH / 2, 0, isGarr, armyId));
   });
 
   const bestPlayerSkill = playerArmies.reduce((m, a) => Math.max(m, a.general.commandSkill), 2);
   const bestEnemySkill = enemyArmies.reduce((m, a) => Math.max(m, a.general.commandSkill), 2);
 
-  return {
+  const battle: BattleState = {
     id: context.id,
     context,
     territoryName: territoryDef?.name ?? context.territoryId,
@@ -275,7 +265,20 @@ export function createBattleState(
     aiDecisionTimer: 0,
     rngState: context.seed,
     result: null,
+    formationLock: true,
+    deploymentPreset: 'acies',
   };
+
+  applyDeploymentPreset(battle, 'player', 'acies');
+  const enemyPreset: DeploymentPresetId =
+    enemyFaction === 'macedon' || enemyFaction === 'seleucid'
+      ? 'falange_cerrada'
+      : enemyFaction === 'carthage'
+        ? 'meia_lua'
+        : 'acies';
+  applyDeploymentPreset(battle, 'enemy', enemyPreset);
+
+  return battle;
 }
 
 export function startBattleCombat(battle: BattleState): void {
@@ -284,6 +287,31 @@ export function startBattleCombat(battle: BattleState): void {
     battle.paused = false;
     updateBattleAI(battle);
   }
+}
+
+export function applyPlayerDeploymentPreset(
+  battle: BattleState,
+  preset: DeploymentPresetId,
+): void {
+  if (battle.phase !== 'deployment') return;
+  battle.deploymentPreset = preset;
+  applyDeploymentPreset(battle, 'player', preset);
+}
+
+export function toggleBattleFormationLock(battle: BattleState): boolean {
+  battle.formationLock = !battle.formationLock;
+  if (!battle.formationLock) {
+    for (const u of battle.units) {
+      if (u.side === 'player') u.groupMoveSpeed = null;
+    }
+  }
+  return battle.formationLock;
+}
+
+function getEffectiveMoveSpeed(battle: BattleState, unit: BattleUnit): number {
+  const fDef = FORMATION_BY_ID[unit.formation];
+  const terrain = getTerrainAt(battle.features, unit.x, unit.y);
+  return unit.speed * fDef.speedMod * (1 / Math.max(1, terrain.cost * 0.85));
 }
 
 export function moveDeploymentUnit(battle: BattleState, unitId: string, x: number, y: number): void {
@@ -304,25 +332,140 @@ export function setUnitsFormation(battle: BattleState, unitIds: string[], format
   }
 }
 
+export function issueLineMoveOrder(
+  battle: BattleState,
+  unitIds: string[],
+  start: Vec2,
+  end: Vec2,
+): void {
+  const activeUnits = unitIds
+    .map((id) => battle.units.find((bu) => bu.id === id))
+    .filter(
+      (u): u is BattleUnit =>
+        Boolean(u && u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting),
+    );
+  if (activeUnits.length === 0) return;
+
+  const bounds =
+    battle.phase === 'deployment'
+      ? { minX: 85, maxX: 550, minY: 145, maxY: battle.fieldHeight - 215 }
+      : { minX: 60, maxX: battle.fieldWidth - 60, minY: 70, maxY: battle.fieldHeight - 70 };
+
+  const slots = computeLineFormationSlots(activeUnits, start, end, bounds);
+  const syncSpeed =
+    battle.phase === 'active' && battle.formationLock && activeUnits.length > 1
+      ? Math.min(...activeUnits.map((u) => getEffectiveMoveSpeed(battle, u)))
+      : null;
+
+  for (const slot of slots) {
+    const unit = activeUnits.find((u) => u.id === slot.unitId);
+    if (!unit) continue;
+    if (battle.phase === 'deployment') {
+      unit.x = slot.x;
+      unit.y = slot.y;
+      unit.targetX = slot.x;
+      unit.targetY = slot.y;
+      unit.facing = slot.facing;
+      unit.desiredFacing = slot.facing;
+      unit.waypoints = [];
+      unit.groupMoveSpeed = null;
+    } else {
+      unit.order = 'move';
+      unit.targetUnitId = null;
+      unit.isCharging = false;
+      unit.targetX = slot.x;
+      unit.targetY = slot.y;
+      unit.desiredFacing = slot.facing;
+      unit.groupMoveSpeed = syncSpeed;
+      unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
+        x: slot.x,
+        y: slot.y,
+      });
+    }
+  }
+}
+
 export function issueMoveOrder(battle: BattleState, unitIds: string[], x: number, y: number): void {
-  const activeIds = unitIds.filter((id) => {
-    const u = battle.units.find((bu) => bu.id === id);
-    return u && u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting;
-  });
-  activeIds.forEach((id, idx) => {
-    const unit = battle.units.find((bu) => bu.id === id)!;
-    const spreadY = (idx - (activeIds.length - 1) / 2) * 78;
-    const goal = {
-      x: clamp(x, 60, battle.fieldWidth - 60),
-      y: clamp(y + spreadY, 70, battle.fieldHeight - 70),
-    };
+  const activeUnits = unitIds
+    .map((id) => battle.units.find((bu) => bu.id === id))
+    .filter(
+      (u): u is BattleUnit =>
+        Boolean(u && u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting),
+    );
+  if (activeUnits.length === 0) return;
+
+  const targetX = clamp(x, 60, battle.fieldWidth - 60);
+  const targetY = clamp(y, 70, battle.fieldHeight - 70);
+
+  if (activeUnits.length === 1) {
+    const unit = activeUnits[0];
     unit.order = 'move';
     unit.targetUnitId = null;
     unit.isCharging = false;
-    unit.targetX = goal.x;
-    unit.targetY = goal.y;
-    unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, goal);
-  });
+    unit.targetX = targetX;
+    unit.targetY = targetY;
+    unit.desiredFacing = Math.atan2(targetY - unit.y, targetX - unit.x);
+    unit.groupMoveSpeed = null;
+    unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
+      x: targetX,
+      y: targetY,
+    });
+    return;
+  }
+
+  const cx = activeUnits.reduce((s, u) => s + u.x, 0) / activeUnits.length;
+  const cy = activeUnits.reduce((s, u) => s + u.y, 0) / activeUnits.length;
+  const maxDistToCentroid = activeUnits.reduce(
+    (m, u) => Math.max(m, Math.hypot(u.x - cx, u.y - cy)),
+    0,
+  );
+  const syncSpeed = battle.formationLock
+    ? Math.min(...activeUnits.map((u) => getEffectiveMoveSpeed(battle, u)))
+    : null;
+  const marchAngle = Math.atan2(targetY - cy, targetX - cx);
+
+  if (battle.formationLock && maxDistToCentroid <= 280) {
+    for (const unit of activeUnits) {
+      const gx = clamp(targetX + (unit.x - cx), 60, battle.fieldWidth - 60);
+      const gy = clamp(targetY + (unit.y - cy), 70, battle.fieldHeight - 70);
+      unit.order = 'move';
+      unit.targetUnitId = null;
+      unit.isCharging = false;
+      unit.targetX = gx;
+      unit.targetY = gy;
+      unit.desiredFacing = marchAngle;
+      unit.groupMoveSpeed = syncSpeed;
+      unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
+        x: gx,
+        y: gy,
+      });
+    }
+    return;
+  }
+
+  // Unidades dispersas ou sem bloqueio de formação: reestruturar em linha perpendicular à marcha
+  const tx = -Math.sin(marchAngle);
+  const ty = Math.cos(marchAngle);
+  const halfSpan = ((activeUnits.length - 1) * 56) / 2;
+  const lineStart = { x: targetX - tx * halfSpan, y: targetY - ty * halfSpan };
+  const lineEnd = { x: targetX + tx * halfSpan, y: targetY + ty * halfSpan };
+  const slots = computeLineFormationSlots(activeUnits, lineStart, lineEnd);
+
+  for (const slot of slots) {
+    const unit = activeUnits.find((u) => u.id === slot.unitId);
+    if (!unit) continue;
+    unit.order = 'move';
+    unit.targetUnitId = null;
+    unit.isCharging = false;
+    unit.targetX = slot.x;
+    unit.targetY = slot.y;
+    unit.desiredFacing = marchAngle;
+    unit.groupMoveSpeed = syncSpeed;
+    unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
+      x: slot.x,
+      y: slot.y,
+    });
+  }
 }
 
 export function issueAttackOrder(battle: BattleState, unitIds: string[], targetUnitId: string, isCharge = false): void {
@@ -333,6 +476,8 @@ export function issueAttackOrder(battle: BattleState, unitIds: string[], targetU
     if (!unit || unit.side !== 'player' || unit.isDestroyed || unit.isRetreated || unit.isRouting) continue;
     unit.order = isCharge ? 'charge' : 'attack';
     unit.targetUnitId = target.id;
+    unit.groupMoveSpeed = null;
+    unit.desiredFacing = null;
     unit.isCharging = isCharge && (unit.typeId === 'cavalaria' || unit.typeId === 'elefantes_guerra');
     if (isCharge && unit.typeId === 'cavalaria') unit.formation = 'cunha';
     if (unit.range === 0) {
@@ -347,9 +492,43 @@ export function issueAttackOrder(battle: BattleState, unitIds: string[], targetU
 export function issueAttackNearestOrder(battle: BattleState, unitIds: string[]): void {
   const enemies = battle.units.filter((u) => u.side === 'enemy' && !u.isDestroyed && !u.isRetreated);
   if (enemies.length === 0) return;
-  for (const id of unitIds) {
-    const unit = battle.units.find((u) => u.id === id);
-    if (!unit || unit.side !== 'player' || unit.isDestroyed || unit.isRetreated || unit.isRouting) continue;
+
+  const activeUnits = unitIds
+    .map((id) => battle.units.find((bu) => bu.id === id))
+    .filter(
+      (u): u is BattleUnit =>
+        Boolean(u && u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting),
+    );
+  if (activeUnits.length === 0) return;
+
+  const meleeUnits = activeUnits.filter((u) => u.range === 0);
+  const rangedUnits = activeUnits.filter((u) => u.range > 0);
+
+  if (meleeUnits.length > 0) {
+    const targetMap = assignFrontLineTargets(meleeUnits, enemies);
+    const syncSpeed =
+      battle.formationLock && meleeUnits.length > 1
+        ? Math.min(...meleeUnits.map((u) => getEffectiveMoveSpeed(battle, u)))
+        : null;
+
+    for (const unit of meleeUnits) {
+      const chosen = targetMap.get(unit.id) ?? enemies[0];
+      const shouldCharge =
+        !syncSpeed && (unit.typeId === 'cavalaria' || unit.typeId === 'elefantes_guerra');
+      unit.order = shouldCharge ? 'charge' : 'attack';
+      unit.targetUnitId = chosen.id;
+      unit.isCharging = shouldCharge;
+      unit.desiredFacing = null;
+      unit.groupMoveSpeed = syncSpeed;
+      if (shouldCharge && unit.typeId === 'cavalaria') unit.formation = 'cunha';
+      unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
+        x: chosen.x,
+        y: chosen.y,
+      });
+    }
+  }
+
+  for (const unit of rangedUnits) {
     let nearest = enemies[0];
     let bestD = Math.hypot(unit.x - nearest.x, unit.y - nearest.y);
     for (const e of enemies) {
@@ -359,7 +538,12 @@ export function issueAttackNearestOrder(battle: BattleState, unitIds: string[]):
         nearest = e;
       }
     }
-    issueAttackOrder(battle, [unit.id], nearest.id, unit.typeId === 'cavalaria');
+    unit.order = 'attack';
+    unit.targetUnitId = nearest.id;
+    unit.isCharging = false;
+    unit.desiredFacing = null;
+    unit.groupMoveSpeed = null;
+    unit.waypoints = [];
   }
 }
 
@@ -371,7 +555,11 @@ export function issueDefendOrder(battle: BattleState, unitIds: string[]): void {
     unit.targetUnitId = null;
     unit.waypoints = [];
     unit.isCharging = false;
-    if (unit.range === 0) unit.formation = 'defensiva';
+    unit.groupMoveSpeed = null;
+    unit.desiredFacing = null;
+    if (unit.range === 0 && unit.formation !== 'falange' && unit.formation !== 'orbis' && unit.formation !== 'testudo') {
+      unit.formation = 'defensiva';
+    }
   }
 }
 
@@ -385,6 +573,8 @@ export function issueFlankOrder(battle: BattleState, unitIds: string[]): void {
     const flankPt = computeFlankWaypoint(unit, target, battle.fieldWidth, battle.fieldHeight);
     unit.order = 'flank';
     unit.targetUnitId = target.id;
+    unit.groupMoveSpeed = null;
+    unit.desiredFacing = null;
     unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, flankPt);
   }
 }
@@ -397,6 +587,8 @@ export function issueRetreatOrder(battle: BattleState, unitIds: string[]): void 
     unit.isRouting = false;
     unit.isCharging = false;
     unit.targetUnitId = null;
+    unit.groupMoveSpeed = null;
+    unit.desiredFacing = null;
     unit.waypoints = [{ x: 16, y: clamp(unit.y, 100, battle.fieldHeight - 100) }];
   }
 }
@@ -589,9 +781,10 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
     // Combate corpo a corpo se próximo do inimigo
     if (target && unit.range === 0) {
       const d = Math.hypot(target.x - unit.x, target.y - unit.y);
-      if (d <= 56) {
+      if (d <= 60) {
         unit.isEngaged = true;
         target.isEngaged = true;
+        unit.groupMoveSpeed = null;
         unit.facing = Math.atan2(target.y - unit.y, target.x - unit.x);
 
         const calc = calculateMeleeDamage(battle, unit, target, dt);
@@ -666,11 +859,21 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
     }
 
     if (dest) {
+      if (
+        unit.groupMoveSpeed != null &&
+        (unit.isEngaged ||
+          unit.isRouting ||
+          (target && Math.hypot(target.x - unit.x, target.y - unit.y) < 95))
+      ) {
+        unit.groupMoveSpeed = null;
+      }
       const dx = dest.x - unit.x;
       const dy = dest.y - unit.y;
       const distLen = Math.hypot(dx, dy);
       if (distLen > 2) {
-        const moveSpeed = unit.speed * fDef.speedMod * (1 / Math.max(1, terrain.cost * 0.85));
+        const rawSpeed = unit.speed * fDef.speedMod * (1 / Math.max(1, terrain.cost * 0.85));
+        const moveSpeed =
+          unit.groupMoveSpeed != null ? Math.min(rawSpeed, unit.groupMoveSpeed) : rawSpeed;
         const step = Math.min(distLen, moveSpeed * dt);
         unit.x += (dx / distLen) * step;
         unit.y += (dy / distLen) * step;
@@ -679,6 +882,16 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
         unit.animPhase += dt * (moveSpeed / 12);
       }
     } else {
+      if (unit.order === 'move' && unit.waypoints.length === 0 && !unit.isEngaged) {
+        unit.groupMoveSpeed = null;
+        if (unit.desiredFacing != null) {
+          let diff = unit.desiredFacing - unit.facing;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const turn = Math.min(Math.abs(diff), 6 * dt);
+          unit.facing += Math.sign(diff) * turn;
+        }
+      }
       unit.fatigue = Math.max(0, unit.fatigue - 2.0 * dt);
       unit.animPhase += dt * 1.4;
     }
@@ -687,7 +900,7 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
     unit.y = clamp(unit.y, 48, battle.fieldHeight - 48);
   }
 
-  // Separação suave entre unidades para evitar sobreposição
+  // Separação suave entre unidades (permite alinhamento ombro a ombro sem repulsão caótica)
   for (let i = 0; i < aliveUnits.length; i++) {
     for (let j = i + 1; j < aliveUnits.length; j++) {
       const a = aliveUnits[i];
@@ -695,9 +908,10 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d = Math.hypot(dx, dy);
-      const minDist = a.side === b.side ? 48 : 38;
+      const minDist = a.side === b.side ? 44 : 42;
       if (d > 0.01 && d < minDist) {
-        const push = (minDist - d) * 0.35;
+        const strength = a.isEngaged && b.isEngaged ? 0.16 : 0.24;
+        const push = (minDist - d) * strength;
         const nx = dx / d;
         const ny = dy / d;
         a.x = clamp(a.x - nx * push, 40, battle.fieldWidth - 40);
