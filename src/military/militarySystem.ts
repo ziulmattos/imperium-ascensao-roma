@@ -130,9 +130,9 @@ export function addUnitToTerritoryArmy(
   const newArmyId = `army_${factionId}_${territoryId}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
   const maxMove = getTerritoryMaxMovement(state, territoryId);
   const defaultPortraits: Record<FactionId, string> = {
-    rome: '/assets/images/portrait_commander_rome.jpg',
-    carthage: '/assets/images/portrait_ruler_carthage.jpg',
-    gaul: '/assets/images/portrait_ruler_gaul.jpg',
+    rome: './assets/images/portrait_commander_rome.jpg',
+    carthage: './assets/images/portrait_ruler_carthage.jpg',
+    gaul: './assets/images/portrait_ruler_gaul.jpg',
   };
 
   return {

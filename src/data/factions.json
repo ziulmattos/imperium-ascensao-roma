@@ -12,7 +12,7 @@
       "ruler": {
         "name": "Marco Aurélio Valério",
         "title": "Tribuno Militar",
-        "portrait": "/assets/images/portrait_commander_rome.jpg",
+        "portrait": "./assets/images/portrait_commander_rome.jpg",
         "personality": "ambicioso",
         "traits": ["Disciplina Latina", "Engenharia de Estradas", "Oratória do Fórum"],
         "bio": "Jovem comandante da gens Valéria, incumbido pelo Senado de proteger o Lácio e estender a águia romana pelo Mediterrâneo."
@@ -30,7 +30,7 @@
       "ruler": {
         "name": "Amílcar Barca",
         "title": "Sufete e General",
-        "portrait": "/assets/images/portrait_ruler_carthage.jpg",
+        "portrait": "./assets/images/portrait_ruler_carthage.jpg",
         "personality": "calculista",
         "traits": ["Mestres do Mar", "Cofres Mercantis", "Elefantes de Guerra"],
         "bio": "Estrategista cartaginês incansável que busca controlar as rotas marítimas da Sicília e da Hispânia contra o avanço romano."
@@ -48,7 +48,7 @@
       "ruler": {
         "name": "Breno dos Arvernos",
         "title": "Chefe Supremo das Tribos",
-        "portrait": "/assets/images/portrait_ruler_gaul.jpg",
+        "portrait": "./assets/images/portrait_ruler_gaul.jpg",
         "personality": "impulsivo",
         "traits": ["Ímpeto Guerreiro", "Domínio das Florestas", "Bravura Tribal"],
         "bio": "Líder carismático que uniu as tribos ao norte dos Alpes sob uma promessa de saques e proteção contra o jugo de Roma."

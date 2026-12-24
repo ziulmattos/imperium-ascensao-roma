@@ -19,7 +19,7 @@ export function EndGameScreen() {
       className="relative w-full h-full flex items-center justify-center p-6 overflow-hidden"
     >
       <img
-        src="/assets/images/hero_command_room.jpg"
+        src="./assets/images/hero_command_room.jpg"
         alt="Sala de comando romana"
         className="absolute inset-0 w-full h-full object-cover opacity-35"
       />

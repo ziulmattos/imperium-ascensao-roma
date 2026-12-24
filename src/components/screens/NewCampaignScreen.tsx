@@ -19,7 +19,7 @@ export function NewCampaignScreen() {
       className="relative w-full h-full flex items-center justify-center p-6 overflow-hidden"
     >
       <img
-        src="/assets/images/hero_command_room.jpg"
+        src="./assets/images/hero_command_room.jpg"
         alt="Sala de comando militar romana"
         className="absolute inset-0 w-full h-full object-cover opacity-35 blur-[2px]"
       />
@@ -52,7 +52,7 @@ export function NewCampaignScreen() {
           <div className="md:col-span-5 flex flex-col gap-4">
             <div className="surface-parchment p-4 rounded-sm flex items-center gap-4">
               <img
-                src="/assets/images/portrait_commander_rome.jpg"
+                src="./assets/images/portrait_commander_rome.jpg"
                 alt="Comandante Romano"
                 className="w-24 h-24 object-cover rounded-sm border-2 border-bronze-700 shrink-0"
               />

@@ -34,7 +34,7 @@ export function PoliticsModal() {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 mb-6">
         <div className="md:col-span-5 surface-parchment p-4 rounded-sm flex items-center gap-4">
           <img
-            src="/assets/images/portrait_senator_rome.jpg"
+            src="./assets/images/portrait_senator_rome.jpg"
             alt="Senador da Cúria Romana"
             className="w-24 h-24 object-cover rounded-sm border-2 border-bronze-700 shrink-0"
           />

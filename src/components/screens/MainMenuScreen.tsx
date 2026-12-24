@@ -16,7 +16,7 @@ export function MainMenuScreen() {
       className="relative w-full h-full flex items-center justify-start overflow-hidden"
     >
       <img
-        src="/assets/images/hero_command_room.jpg"
+        src="./assets/images/hero_command_room.jpg"
         alt="Sala de comando militar romana ao pôr do sol"
         className="absolute inset-0 w-full h-full object-cover object-center scale-[1.01]"
       />
