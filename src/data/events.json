@@ -1,0 +1,202 @@
+{
+  "events": [
+    {
+      "id": "safra_abundante",
+      "title": "Safra Abundante no Lácio",
+      "description": "As chuvas favoráveis multiplicaram as colheitas ao longo do rio Tibre. Os armazéns de Roma transbordam de trigo.",
+      "category": "economia",
+      "choices": [
+        {
+          "id": "estocar",
+          "label": "Estocar para as Legiões",
+          "effectSummary": "+220 Alimentos, +5 Lealdade das Tropas",
+          "effects": { "food": 220, "troopLoyalty": 5 }
+        },
+        {
+          "id": "vender",
+          "label": "Vender o Excedente",
+          "effectSummary": "+260 Denários, +4 Prosperidade",
+          "effects": { "treasury": 260, "prosperity": 4 }
+        },
+        {
+          "id": "distribuir",
+          "label": "Distribuir à Plebe",
+          "effectSummary": "+10 Popularidade, +8 Felicidade em Roma",
+          "effects": { "popularity": 10, "romeHappiness": 8 }
+        }
+      ]
+    },
+    {
+      "id": "emissarios_senado",
+      "title": "Intriga na Cúria Romana",
+      "description": "Uma facção conservadora de senadores questiona sua ambição militar e exige garantias de respeito às tradições republicanas.",
+      "category": "politica",
+      "choices": [
+        {
+          "id": "discurso",
+          "label": "Proferir Discurso Conciliador",
+          "effectSummary": "+10 Influência no Senado, -100 Denários",
+          "effects": { "senateInfluence": 10, "treasury": -100 }
+        },
+        {
+          "id": "apoiar_soldados",
+          "label": "Apoiar-se nas Legiões",
+          "effectSummary": "+10 Lealdade das Tropas, -6 Influência no Senado, +8 Prestígio",
+          "effects": { "troopLoyalty": 10, "senateInfluence": -6, "prestige": 8 }
+        }
+      ]
+    },
+    {
+      "id": "mercadores_maritimos",
+      "title": "Mercadores do Mar Tirreno",
+      "description": "Armadores gregos e itálicos oferecem financiar uma expedição comercial caso Roma reduza tarifas portuárias.",
+      "category": "economia",
+      "choices": [
+        {
+          "id": "aceitar",
+          "label": "Conceder Isenção Temporária",
+          "effectSummary": "+180 Denários, +8 Reputação Diplomática",
+          "effects": { "treasury": 180, "diplomaticRep": 8 }
+        },
+        {
+          "id": "taxar",
+          "label": "Exigir Tributo Integral",
+          "effectSummary": "+320 Denários, -5 Reputação Diplomática",
+          "effects": { "treasury": 320, "diplomaticRep": -5 }
+        }
+      ]
+    },
+    {
+      "id": "veteranos_campo",
+      "title": "Veteranos de Guerra",
+      "description": "Antigos centuriões oferecem retornar às armas para treinar suas tropas em troca de terras ou soldo adiantado.",
+      "category": "militar",
+      "choices": [
+        {
+          "id": "contratar",
+          "label": "Pagar Soldo dos Veteranos",
+          "effectSummary": "-180 Denários, +1 Experiência para todas as unidades romanas",
+          "effects": { "treasury": -180, "armyXp": 1, "prestige": 6 }
+        },
+        {
+          "id": "dispensar",
+          "label": "Agradecer e Dispensar",
+          "effectSummary": "+4 Influência no Senado",
+          "effects": { "senateInfluence": 4 }
+        }
+      ]
+    },
+    {
+      "id": "pressagio_aguias",
+      "title": "Presságio das Águias",
+      "description": "Os áugures anunciam que sete águias sobrevoaram o Capitólio em direção às fronteiras inimigas — sinal de triunfo iminente.",
+      "category": "cultura",
+      "choices": [
+        {
+          "id": "sacrificio",
+          "label": "Celebrar Rito no Templo",
+          "effectSummary": "-90 Denários, +10 Popularidade, +8 Lealdade das Tropas",
+          "effects": { "treasury": -90, "popularity": 10, "troopLoyalty": 8 }
+        },
+        {
+          "id": "marcha",
+          "label": "Proclamar Marcha Imediata",
+          "effectSummary": "+10 Prestígio Militar, +6 Lealdade das Tropas",
+          "effects": { "prestige": 10, "troopLoyalty": 6 }
+        }
+      ]
+    },
+    {
+      "id": "seca_verao",
+      "title": "Estiagem Prolongada",
+      "description": "O verão abrasador castigou os campos do sul e reduziu os reservatórios provinciais.",
+      "category": "economia",
+      "choices": [
+        {
+          "id": "importar",
+          "label": "Importar Grãos",
+          "effectSummary": "-180 Denários, +160 Alimentos",
+          "effects": { "treasury": -180, "food": 160 }
+        },
+        {
+          "id": "racionar",
+          "label": "Racionar Provisões",
+          "effectSummary": "-90 Alimentos, -5 Felicidade em Roma",
+          "effects": { "food": -90, "romeHappiness": -5 }
+        }
+      ]
+    },
+    {
+      "id": "embaixada_estrangeira",
+      "title": "Mensageiros na Fronteira",
+      "description": "Enviados discretos de povos vizinhos trazem presentes e sondam as intenções da República de Roma.",
+      "category": "diplomacia",
+      "choices": [
+        {
+          "id": "acolher",
+          "label": "Receber com Honras",
+          "effectSummary": "+10 Reputação Diplomática, +8 Relação com todas as facções",
+          "effects": { "diplomaticRep": 10, "allRelations": 8 }
+        },
+        {
+          "id": "intimidar",
+          "label": "Demonstrar Força Militar",
+          "effectSummary": "+12 Prestígio Militar, -8 Relação com todas as facções",
+          "effects": { "prestige": 12, "allRelations": -8 }
+        }
+      ]
+    }
+  ],
+  "senateMissions": [
+    {
+      "id": "missao_cisalpina",
+      "title": "Proteger o Norte",
+      "description": "O Senado exige a conquista da Gália Cisalpina para afastar a ameaça gaulesa do coração da Itália.",
+      "targetType": "own_territory",
+      "targetValue": "cisalpina",
+      "rewardTreasury": 450,
+      "rewardPrestige": 28,
+      "rewardSenate": 14
+    },
+    {
+      "id": "missao_sicilia",
+      "title": "O Celeiro da Sicília",
+      "description": "Tome a ilha da Sicília de Cartago e garanta o domínio sobre o estreito e o abastecimento de trigo.",
+      "targetType": "own_territory",
+      "targetValue": "sicilia",
+      "rewardTreasury": 500,
+      "rewardPrestige": 32,
+      "rewardSenate": 16
+    },
+    {
+      "id": "missao_obra_romana",
+      "title": "Engenharia Imperial",
+      "description": "Conclua pelo menos uma nova construção em qualquer província controlada por Roma.",
+      "targetType": "build_any",
+      "targetValue": 1,
+      "rewardTreasury": 260,
+      "rewardPrestige": 15,
+      "rewardSenate": 10
+    },
+    {
+      "id": "missao_quatro_provincias",
+      "title": "Expansão da República",
+      "description": "Controle ao menos 4 territórios sob o estandarte de Roma.",
+      "targetType": "territory_count",
+      "targetValue": 4,
+      "rewardTreasury": 420,
+      "rewardPrestige": 26,
+      "rewardSenate": 12
+    },
+    {
+      "id": "missao_tesouro",
+      "title": "Cofres Cheios",
+      "description": "Mantenha ao menos 1.800 denários no tesouro imperial ao final do turno.",
+      "targetType": "treasury_min",
+      "targetValue": 1800,
+      "rewardTreasury": 300,
+      "rewardPrestige": 18,
+      "rewardSenate": 12
+    }
+  ]
+}

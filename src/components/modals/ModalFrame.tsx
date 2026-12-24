@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react';
+import { CloseIcon } from '@/components/icons/RomanIcons';
+import { ptBR } from '@/localization/pt-BR';
+
+interface ModalFrameProps {
+  testId: string;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: ReactNode;
+  maxWidthClass?: string;
+}
+
+export function ModalFrame({
+  testId,
+  title,
+  subtitle,
+  onClose,
+  children,
+  maxWidthClass = 'max-w-4xl',
+}: ModalFrameProps) {
+  return (
+    <div
+      data-testid={testId}
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-warroom-950/70 backdrop-blur-[2px]"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={`w-full ${maxWidthClass} max-h-[88vh] flex flex-col surface-marble surface-bronze-frame rounded-sm overflow-hidden`}
+      >
+        <div className="px-6 py-4 bg-warroom-900 text-ivory-100 border-b-2 border-gold-500/70 flex items-start justify-between">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-gold-300 leading-tight">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="text-sm text-marble-300 mt-0.5">{subtitle}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            data-testid={`btn-close-${testId}`}
+            onClick={onClose}
+            className="p-1.5 text-marble-300 hover:text-gold-300 transition"
+            aria-label={ptBR.common.close}
+          >
+            <CloseIcon size={20} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto roman-scroll p-6">{children}</div>
+      </div>
+    </div>
+  );
+}

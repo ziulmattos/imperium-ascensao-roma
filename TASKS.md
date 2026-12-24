@@ -1,0 +1,57 @@
+# TASKS — IMPERIUM: A Ascensão de Roma
+
+## FASE 0 — Arquitetura e Documentação
+- [x] Definir stack e configurar `package.json`, `tsconfig.json` (strict), `vite.config.ts`, `vitest.config.ts` e `playwright.config.ts`
+- [x] Criar `GAME_DESIGN_DOCUMENT.md`
+- [x] Criar `ARCHITECTURE.md`
+- [x] Criar `ROADMAP.md`
+- [x] Criar `ART_DIRECTION.md`
+- [x] Criar `GAME_BALANCE.md`
+- [x] Criar `TASKS.md`
+- [x] Criar `CHANGELOG.md`
+
+## FASE 1 — Menu e Mapa Estratégico (MVP)
+- [x] Gerar artes originais da sala de comando e retratos históricos (`public/assets/images/`)
+- [x] Criar biblioteca vetorial `RomanIcons.tsx` e favicon SVG `public/favicon.svg` (sem emojis)
+- [x] Criar `BootScene` e `StrategicMapScene` em Phaser 3 (8 territórios, zoom, pan, névoa de guerra, rios, montanhas, florestas, estradas, rotas comerciais, nuvens, tooltip)
+- [x] Criar telas `MainMenuScreen` e `NewCampaignScreen`
+
+## FASE 2 — Economia e Administração Territorial (MVP)
+- [x] Implementar `economySystem.ts` e dados JSON (`territories.json`, `buildings.json`, `balance.json`)
+- [x] Implementar `TerritoryDrawer` (11 atributos, impostos, 9 construções, recrutamento)
+- [x] Implementar `FinanceModal` (livro-razão imperial)
+
+## FASE 3 — Recrutamento e Movimentação Militar (MVP)
+- [x] Implementar `militarySystem.ts` e `units.json` (9 categorias de tropas)
+- [x] Implementar `ArmyPanel` e `MilitaryModal`
+- [x] Implementar animações de deslocamento e partículas de poeira no mapa estratégico
+
+## FASE 4 — Batalhas em Tempo Real (MVP)
+- [x] Implementar `formations.ts` (7 formações), `battlePathfinding.ts` (A*), `combatResolver.ts`, `battleAI.ts` e `battleEngine.ts`
+- [x] Implementar `BattleScene` isométrica 2.5D em Phaser 3 com soldados individuais animados, bosques orgânicos, clima e labels de combate sem sobreposição
+- [x] Implementar `BattleHUD` (incluindo *Atacar*, *Defender*, *Flanquear*, *Carga de Cavalaria*, *Disparar Flechas* e *Recuar*) e `BattleReportModal`
+
+## FASE 5 — Diplomacia e Inteligência Artificial (MVP)
+- [x] Implementar `diplomacySystem.ts` (8 ações diplomáticas) e `strategicAI.ts`
+- [x] Implementar `DiplomacyModal` com retratos e respostas da IA
+
+## FASE 6 — Progressão Política e Turnos (MVP)
+- [x] Implementar `politicsSystem.ts`, `turnEngine.ts` (10 passos), `victoryEngine.ts` e `events.json`
+- [x] Implementar `PoliticsModal`, `TurnReportModal`, `EventModal` e `EndGameScreen`
+
+## Persistência, Configurações e Qualidade
+- [x] Implementar `indexedDb.ts` e `saveManager.ts` (auto-save + manual + configurações)
+- [x] Implementar `SaveLoadModal` e `SettingsModal`
+- [x] Implementar `soundSystem.ts` (Web Audio procedural)
+- [x] Escrever e executar testes unitários Vitest (6 arquivos, 21/21 passando)
+- [x] Escrever e executar testes E2E Playwright com captura e inspeção visual de 11 screenshots (0 erros de console, 0 erros de página, 0 HTTP 404, responsividade 1920×1080 a 3840×2160)
+- [x] Validar `npx tsc --noEmit` e `npm run build`
+
+## Pós-MVP (Fases 7, 8 e 9)
+- [ ] Expandir mapa de 8 para as 14 regiões históricas do Mediterrâneo Antigo
+- [ ] Batalhas navais e administração de frotas
+- [ ] Corridas de bigas e arenas de gladiadores
+- [ ] Cercos urbanos detalhados, espionagem e árvore de tecnologias
+- [ ] Novas civilizações jogáveis e campanhas históricas alternativas
+- [ ] Spritesheets em alta definição e trilha sonora orquestral original
+- [ ] Otimização 4K para grandes batalhas e empacotamento offline/PWA

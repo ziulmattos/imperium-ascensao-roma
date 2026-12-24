@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paleta Imperial Romana */
+  --color-imperial-500: #a82828;
+  --color-imperial-600: #992222;
+  --color-imperial-700: #8b1e1e;
+  --color-imperial-800: #701717;
+  --color-imperial-900: #5a1111;
+  --color-imperial-950: #390a0a;
+
+  --color-gold-300: #e7c96e;
+  --color-gold-400: #d8b44b;
+  --color-gold-500: #c9a227;
+  --color-gold-600: #ad881f;
+  --color-gold-700: #8e6e19;
+  --color-gold-800: #664f12;
+
+  --color-bronze-400: #a77b4f;
+  --color-bronze-500: #8c6239;
+  --color-bronze-600: #744f2c;
+  --color-bronze-700: #5e3e22;
+  --color-bronze-800: #4b311b;
+  --color-bronze-900: #3a2513;
+
+  --color-ivory-100: #f7f2e7;
+  --color-marble-200: #eae2d3;
+  --color-marble-300: #d7ccb6;
+  --color-marble-400: #bfb29a;
+
+  --color-parchment-100: #f7eed8;
+  --color-parchment-200: #f0e3c4;
+  --color-parchment-300: #e2cfa3;
+  --color-parchment-400: #cdb47e;
+  --color-parchment-500: #ad9461;
+
+  --color-sea-400: #3b7da6;
+  --color-sea-500: #286187;
+  --color-sea-700: #1b4664;
+  --color-sea-900: #102b40;
+
+  --color-olive-400: #728c53;
+  --color-olive-500: #586f3e;
+  --color-olive-700: #3e502b;
+  --color-olive-900: #28351c;
+
+  --color-warroom-700: #3c3024;
+  --color-warroom-800: #2c231b;
+  --color-warroom-900: #1e1813;
+  --color-warroom-950: #14100d;
+
+  --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --font-serif: "EB Garamond", "Palatino Linotype", Georgia, serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-serif);
+    background-color: var(--color-warroom-950);
+    color: var(--color-ivory-100);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.04em;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  /* Superfícies texturizadas da sala de comando romana */
+  .surface-marble {
+    background:
+      radial-gradient(circle at 18% 20%, rgba(255, 250, 238, 0.72), transparent 55%),
+      radial-gradient(circle at 82% 76%, rgba(205, 188, 160, 0.35), transparent 60%),
+      linear-gradient(150deg, #f3ecdd 0%, #e5daca 52%, #d8cbb5 100%);
+    color: #261b12;
+    border: 2px solid #8c6239;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.75),
+      inset 0 -2px 6px rgba(58, 37, 19, 0.25),
+      0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+
+  .surface-parchment {
+    background:
+      radial-gradient(circle at 12% 14%, rgba(255, 248, 224, 0.55), transparent 50%),
+      radial-gradient(circle at 88% 85%, rgba(164, 132, 78, 0.28), transparent 55%),
+      linear-gradient(160deg, #f3e6c8 0%, #e7d5ad 48%, #d7bf8e 100%);
+    color: #2a1d11;
+    border: 1.5px solid #8c6239;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 251, 234, 0.65),
+      inset 0 0 24px rgba(94, 62, 34, 0.2),
+      0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .surface-warroom {
+    background:
+      linear-gradient(180deg, rgba(44, 35, 27, 0.96) 0%, rgba(26, 20, 15, 0.97) 100%);
+    color: #f7f2e7;
+    border: 1.5px solid #8c6239;
+    box-shadow:
+      inset 0 1px 0 rgba(216, 180, 75, 0.28),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+      0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+
+  .surface-bronze-frame {
+    border: 2px solid #8c6239;
+    outline: 1px solid rgba(216, 180, 75, 0.35);
+    outline-offset: -4px;
+  }
+
+  .btn-imperial {
+    font-family: var(--font-display);
+    letter-spacing: 0.08em;
+    background: linear-gradient(180deg, #a82828 0%, #8b1e1e 48%, #631313 100%);
+    color: #f7f2e7;
+    border: 1.5px solid #d8b44b;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 168, 0.45),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.45),
+      0 4px 12px rgba(0, 0, 0, 0.45);
+    transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
+  }
+
+  .btn-imperial:hover:not(:disabled) {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 238, 185, 0.6),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.45),
+      0 6px 16px rgba(0, 0, 0, 0.55);
+  }
+
+  .btn-imperial:active:not(:disabled) {
+    transform: translateY(0);
+    filter: brightness(0.95);
+  }
+
+  .btn-imperial:disabled {
+    opacity: 0.52;
+    filter: grayscale(0.35);
+  }
+
+  .btn-bronze {
+    font-family: var(--font-display);
+    letter-spacing: 0.06em;
+    background: linear-gradient(180deg, #5e3e22 0%, #442c17 55%, #2f1e0f 100%);
+    color: #f0e3c4;
+    border: 1px solid #a77b4f;
+    box-shadow:
+      inset 0 1px 0 rgba(231, 201, 110, 0.3),
+      0 3px 8px rgba(0, 0, 0, 0.4);
+    transition: transform 130ms ease, background 130ms ease, border-color 130ms ease;
+  }
+
+  .btn-bronze:hover:not(:disabled) {
+    background: linear-gradient(180deg, #744f2c 0%, #54371d 55%, #3a2513 100%);
+    border-color: #d8b44b;
+    color: #fff8e7;
+  }
+
+  .btn-bronze:disabled {
+    opacity: 0.45;
+  }
+
+  .btn-gold {
+    font-family: var(--font-display);
+    letter-spacing: 0.07em;
+    background: linear-gradient(180deg, #e7c96e 0%, #c9a227 52%, #8e6e19 100%);
+    color: #24180c;
+    border: 1.5px solid #5e3e22;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 224, 0.75),
+      0 4px 12px rgba(0, 0, 0, 0.45);
+    transition: transform 130ms ease, filter 130ms ease;
+  }
+
+  .btn-gold:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
+  .btn-gold:disabled {
+    opacity: 0.48;
+    filter: grayscale(0.5);
+  }
+
+  .wax-seal {
+    background: radial-gradient(circle at 35% 32%, #b52d2d 0%, #8b1e1e 52%, #520d0d 100%);
+    border: 1.5px solid #d8b44b;
+    box-shadow:
+      inset 0 2px 4px rgba(255, 196, 175, 0.3),
+      inset 0 -3px 6px rgba(30, 4, 4, 0.65),
+      0 3px 10px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Barra de rolagem romana */
+  .roman-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .roman-scroll::-webkit-scrollbar-track {
+    background: rgba(30, 24, 19, 0.3);
+    border-radius: 2px;
+  }
+
+  .roman-scroll::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #a77b4f, #5e3e22);
+    border: 1px solid rgba(216, 180, 75, 0.35);
+    border-radius: 2px;
+  }
+
+  .roman-scroll::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #c9a227, #8c6239);
+  }
+
+  .roman-divider {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(140, 98, 57, 0.5) 18%,
+      rgba(201, 162, 39, 0.85) 50%,
+      rgba(140, 98, 57, 0.5) 82%,
+      transparent 100%
+    );
+  }
+}

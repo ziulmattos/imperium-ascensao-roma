@@ -1,0 +1,95 @@
+{
+  "victory": {
+    "territoriesRequired": 6,
+    "romeHoldTurnsRequired": 3,
+    "totalTerritories": 8
+  },
+  "difficulties": {
+    "recruta": {
+      "label": "Recruta",
+      "description": "Ideal para aprender a administração romana e conduzir suas primeiras legiões.",
+      "startingTreasury": 1600,
+      "startingFood": 900,
+      "aiIncomeMod": 0.82,
+      "aiCombatMod": 0.88,
+      "playerCombatMod": 1.14,
+      "aiAggression": 0.72
+    },
+    "legado": {
+      "label": "Legado",
+      "description": "Experiência histórica equilibrada. Rivais administram finanças e buscam oportunidades.",
+      "startingTreasury": 1250,
+      "startingFood": 750,
+      "aiIncomeMod": 1.0,
+      "aiCombatMod": 1.0,
+      "playerCombatMod": 1.0,
+      "aiAggression": 1.0
+    },
+    "consul": {
+      "label": "Cônsul",
+      "description": "Desafio severo. Cartago e Gália recrutam rápido e exploram qualquer flanco desprotegido.",
+      "startingTreasury": 950,
+      "startingFood": 600,
+      "aiIncomeMod": 1.2,
+      "aiCombatMod": 1.12,
+      "playerCombatMod": 0.94,
+      "aiAggression": 1.28
+    }
+  },
+  "taxPolicies": {
+    "baixa": {
+      "label": "Baixa",
+      "multiplier": 0.75,
+      "happinessDelta": 8,
+      "revoltRiskDelta": -6
+    },
+    "normal": {
+      "label": "Normal",
+      "multiplier": 1.0,
+      "happinessDelta": 0,
+      "revoltRiskDelta": 0
+    },
+    "alta": {
+      "label": "Alta",
+      "multiplier": 1.35,
+      "happinessDelta": -8,
+      "revoltRiskDelta": 8
+    },
+    "extorsiva": {
+      "label": "Extorsiva",
+      "multiplier": 1.7,
+      "happinessDelta": -18,
+      "revoltRiskDelta": 18
+    }
+  },
+  "economy": {
+    "adminCostPerTerritory": 32,
+    "occupationCostLowLoyalty": 45,
+    "foodPer1000Pop": 75,
+    "foodPerUnit": 20,
+    "revoltTriggerThreshold": 75
+  },
+  "battle": {
+    "fieldWidth": 1600,
+    "fieldHeight": 960,
+    "gridCols": 40,
+    "gridRows": 24,
+    "flankMultiplier": 1.3,
+    "rearMultiplier": 1.6,
+    "elevationBonus": 0.15,
+    "forestMissileReduction": 0.25,
+    "forestCavalryPenalty": 0.2,
+    "rainMissilePenalty": 0.22,
+    "fogMissilePenalty": 0.3,
+    "routingThreshold": 18,
+    "rallyThreshold": 34
+  },
+  "ranks": [
+    { "id": "tribuno", "label": "Tribuno Militar", "minPrestige": 0, "moraleBonus": 0, "incomeBonus": 0 },
+    { "id": "questor", "label": "Questor", "minPrestige": 25, "moraleBonus": 2, "incomeBonus": 0.04 },
+    { "id": "pretor", "label": "Pretor", "minPrestige": 55, "moraleBonus": 4, "incomeBonus": 0.08 },
+    { "id": "consul", "label": "Cônsul", "minPrestige": 95, "moraleBonus": 6, "incomeBonus": 0.12 },
+    { "id": "proconsul", "label": "Procônsul", "minPrestige": 140, "moraleBonus": 8, "incomeBonus": 0.16 },
+    { "id": "imperator", "label": "Imperator", "minPrestige": 200, "moraleBonus": 12, "incomeBonus": 0.2 }
+  ]
+}

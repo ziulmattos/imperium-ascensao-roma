@@ -1,0 +1,58 @@
+{
+  "factions": [
+    {
+      "id": "rome",
+      "name": "República de Roma",
+      "shortName": "Roma",
+      "isPlayer": true,
+      "color": "#8B1E1E",
+      "secondaryColor": "#C9A227",
+      "bannerColor": "#7A1515",
+      "aiProfile": "diplomatic",
+      "ruler": {
+        "name": "Marco Aurélio Valério",
+        "title": "Tribuno Militar",
+        "portrait": "/assets/images/portrait_commander_rome.jpg",
+        "personality": "ambicioso",
+        "traits": ["Disciplina Latina", "Engenharia de Estradas", "Oratória do Fórum"],
+        "bio": "Jovem comandante da gens Valéria, incumbido pelo Senado de proteger o Lácio e estender a águia romana pelo Mediterrâneo."
+      }
+    },
+    {
+      "id": "carthage",
+      "name": "República de Cartago",
+      "shortName": "Cartago",
+      "isPlayer": false,
+      "color": "#1F5B7A",
+      "secondaryColor": "#D8B44B",
+      "bannerColor": "#17465E",
+      "aiProfile": "commercial",
+      "ruler": {
+        "name": "Amílcar Barca",
+        "title": "Sufete e General",
+        "portrait": "/assets/images/portrait_ruler_carthage.jpg",
+        "personality": "calculista",
+        "traits": ["Mestres do Mar", "Cofres Mercantis", "Elefantes de Guerra"],
+        "bio": "Estrategista cartaginês incansável que busca controlar as rotas marítimas da Sicília e da Hispânia contra o avanço romano."
+      }
+    },
+    {
+      "id": "gaul",
+      "name": "Confederação Gaulesa",
+      "shortName": "Gália",
+      "isPlayer": false,
+      "color": "#3F6238",
+      "secondaryColor": "#C29B59",
+      "bannerColor": "#2D4728",
+      "aiProfile": "expansionist",
+      "ruler": {
+        "name": "Breno dos Arvernos",
+        "title": "Chefe Supremo das Tribos",
+        "portrait": "/assets/images/portrait_ruler_gaul.jpg",
+        "personality": "impulsivo",
+        "traits": ["Ímpeto Guerreiro", "Domínio das Florestas", "Bravura Tribal"],
+        "bio": "Líder carismático que uniu as tribos ao norte dos Alpes sob uma promessa de saques e proteção contra o jugo de Roma."
+      }
+    }
+  ]
+}

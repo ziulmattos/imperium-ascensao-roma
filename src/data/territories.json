@@ -1,0 +1,458 @@
+{
+  "plannedExpansionRegions": [
+    "Itália",
+    "Gália",
+    "Hispânia",
+    "Britânia",
+    "Germânia",
+    "Grécia",
+    "Macedônia",
+    "Egito",
+    "Norte da África",
+    "Ásia Menor",
+    "Síria",
+    "Judeia",
+    "Mesopotâmia",
+    "Dácia"
+  ],
+  "worldWidth": 2400,
+  "worldHeight": 1500,
+  "territories": [
+    {
+      "id": "roma",
+      "name": "Roma (Lácio)",
+      "regionLabel": "Itália Central",
+      "initialOwner": "rome",
+      "isRome": true,
+      "isCapital": true,
+      "isCoastal": true,
+      "terrain": "planicie",
+      "neighbors": ["cisalpina", "campania"],
+      "seaNeighbors": [],
+      "center": { "x": 1390, "y": 735 },
+      "cityPos": { "x": 1380, "y": 735 },
+      "portPos": { "x": 1318, "y": 775 },
+      "polygon": [
+        { "x": 1220, "y": 540 },
+        { "x": 1355, "y": 505 },
+        { "x": 1465, "y": 585 },
+        { "x": 1545, "y": 720 },
+        { "x": 1475, "y": 825 },
+        { "x": 1345, "y": 810 },
+        { "x": 1265, "y": 725 },
+        { "x": 1210, "y": 620 }
+      ],
+      "mountains": [
+        { "x": 1455, "y": 650, "scale": 1.0 },
+        { "x": 1490, "y": 690, "scale": 0.85 },
+        { "x": 1425, "y": 605, "scale": 0.9 }
+      ],
+      "forests": [
+        { "x": 1300, "y": 620 },
+        { "x": 1315, "y": 648 },
+        { "x": 1420, "y": 765 }
+      ],
+      "initialStats": {
+        "population": 4200,
+        "wealth": 460,
+        "agriculture": 360,
+        "recruitmentCap": 280,
+        "happiness": 82,
+        "loyalty": 94,
+        "culture": "romana",
+        "taxLevel": "normal",
+        "infrastructure": 3,
+        "garrisonPower": 180,
+        "buildings": ["estradas", "quarteis", "templos"]
+      }
+    },
+    {
+      "id": "campania",
+      "name": "Campânia",
+      "regionLabel": "Itália Meridional",
+      "initialOwner": "rome",
+      "isRome": false,
+      "isCapital": false,
+      "isCoastal": true,
+      "terrain": "planicie",
+      "neighbors": ["roma", "sicilia"],
+      "seaNeighbors": ["sicilia"],
+      "center": { "x": 1525, "y": 905 },
+      "cityPos": { "x": 1515, "y": 895 },
+      "portPos": { "x": 1455, "y": 945 },
+      "polygon": [
+        { "x": 1345, "y": 810 },
+        { "x": 1475, "y": 825 },
+        { "x": 1545, "y": 720 },
+        { "x": 1655, "y": 815 },
+        { "x": 1665, "y": 935 },
+        { "x": 1595, "y": 1035 },
+        { "x": 1510, "y": 1035 },
+        { "x": 1435, "y": 935 }
+      ],
+      "mountains": [
+        { "x": 1605, "y": 845, "scale": 0.9 },
+        { "x": 1595, "y": 955, "scale": 0.85 }
+      ],
+      "forests": [
+        { "x": 1455, "y": 875 },
+        { "x": 1565, "y": 990 }
+      ],
+      "initialStats": {
+        "population": 3100,
+        "wealth": 340,
+        "agriculture": 390,
+        "recruitmentCap": 200,
+        "happiness": 76,
+        "loyalty": 84,
+        "culture": "romana",
+        "taxLevel": "normal",
+        "infrastructure": 2,
+        "garrisonPower": 120,
+        "buildings": ["fazendas", "portos"]
+      }
+    },
+    {
+      "id": "cisalpina",
+      "name": "Gália Cisalpina",
+      "regionLabel": "Norte da Itália",
+      "initialOwner": "gaul",
+      "isRome": false,
+      "isCapital": false,
+      "isCoastal": false,
+      "terrain": "colina",
+      "neighbors": ["roma", "galia", "germania"],
+      "seaNeighbors": [],
+      "center": { "x": 1190, "y": 420 },
+      "cityPos": { "x": 1215, "y": 430 },
+      "polygon": [
+        { "x": 1015, "y": 330 },
+        { "x": 1190, "y": 295 },
+        { "x": 1390, "y": 315 },
+        { "x": 1470, "y": 435 },
+        { "x": 1355, "y": 505 },
+        { "x": 1220, "y": 540 },
+        { "x": 1095, "y": 515 },
+        { "x": 995, "y": 430 }
+      ],
+      "mountains": [
+        { "x": 1140, "y": 330, "scale": 1.15 },
+        { "x": 1235, "y": 325, "scale": 1.1 },
+        { "x": 1330, "y": 340, "scale": 1.05 }
+      ],
+      "forests": [
+        { "x": 1075, "y": 440 },
+        { "x": 1110, "y": 465 },
+        { "x": 1325, "y": 445 }
+      ],
+      "initialStats": {
+        "population": 2650,
+        "wealth": 260,
+        "agriculture": 310,
+        "recruitmentCap": 190,
+        "happiness": 68,
+        "loyalty": 72,
+        "culture": "gaulesa",
+        "taxLevel": "normal",
+        "infrastructure": 1,
+        "garrisonPower": 125,
+        "buildings": ["fazendas"]
+      }
+    },
+    {
+      "id": "galia",
+      "name": "Gália",
+      "regionLabel": "Celtica Ocidental",
+      "initialOwner": "gaul",
+      "isRome": false,
+      "isCapital": true,
+      "isCoastal": true,
+      "terrain": "floresta",
+      "neighbors": ["cisalpina", "germania", "hispania"],
+      "seaNeighbors": [],
+      "center": { "x": 790, "y": 420 },
+      "cityPos": { "x": 780, "y": 425 },
+      "portPos": { "x": 890, "y": 595 },
+      "polygon": [
+        { "x": 545, "y": 300 },
+        { "x": 720, "y": 215 },
+        { "x": 920, "y": 255 },
+        { "x": 1015, "y": 330 },
+        { "x": 995, "y": 430 },
+        { "x": 1020, "y": 565 },
+        { "x": 880, "y": 640 },
+        { "x": 710, "y": 600 },
+        { "x": 565, "y": 500 },
+        { "x": 510, "y": 395 }
+      ],
+      "mountains": [
+        { "x": 935, "y": 470, "scale": 0.9 },
+        { "x": 670, "y": 545, "scale": 0.95 }
+      ],
+      "forests": [
+        { "x": 640, "y": 330 },
+        { "x": 670, "y": 360 },
+        { "x": 845, "y": 325 },
+        { "x": 890, "y": 360 },
+        { "x": 695, "y": 480 }
+      ],
+      "initialStats": {
+        "population": 3400,
+        "wealth": 310,
+        "agriculture": 320,
+        "recruitmentCap": 250,
+        "happiness": 74,
+        "loyalty": 86,
+        "culture": "gaulesa",
+        "taxLevel": "normal",
+        "infrastructure": 2,
+        "garrisonPower": 160,
+        "buildings": ["quarteis", "fazendas"]
+      }
+    },
+    {
+      "id": "germania",
+      "name": "Germânia",
+      "regionLabel": "Florestas do Norte",
+      "initialOwner": "gaul",
+      "isRome": false,
+      "isCapital": false,
+      "isCoastal": false,
+      "terrain": "floresta",
+      "neighbors": ["cisalpina", "galia"],
+      "seaNeighbors": [],
+      "center": { "x": 1295, "y": 175 },
+      "cityPos": { "x": 1280, "y": 180 },
+      "polygon": [
+        { "x": 920, "y": 255 },
+        { "x": 1005, "y": 115 },
+        { "x": 1275, "y": 75 },
+        { "x": 1575, "y": 110 },
+        { "x": 1645, "y": 245 },
+        { "x": 1470, "y": 315 },
+        { "x": 1390, "y": 315 },
+        { "x": 1190, "y": 295 },
+        { "x": 1015, "y": 330 }
+      ],
+      "mountains": [
+        { "x": 1500, "y": 215, "scale": 1.0 }
+      ],
+      "forests": [
+        { "x": 1090, "y": 170 },
+        { "x": 1135, "y": 195 },
+        { "x": 1185, "y": 145 },
+        { "x": 1385, "y": 165 },
+        { "x": 1420, "y": 200 },
+        { "x": 1455, "y": 145 }
+      ],
+      "initialStats": {
+        "population": 2300,
+        "wealth": 200,
+        "agriculture": 240,
+        "recruitmentCap": 210,
+        "happiness": 70,
+        "loyalty": 76,
+        "culture": "germanica",
+        "taxLevel": "normal",
+        "infrastructure": 1,
+        "garrisonPower": 130,
+        "buildings": ["muralhas"]
+      }
+    },
+    {
+      "id": "sicilia",
+      "name": "Sicília",
+      "regionLabel": "Ilha Estratégica",
+      "initialOwner": "carthage",
+      "isRome": false,
+      "isCapital": false,
+      "isCoastal": true,
+      "terrain": "colina",
+      "neighbors": ["campania", "cartago", "hispania"],
+      "seaNeighbors": ["campania", "cartago", "hispania"],
+      "center": { "x": 1405, "y": 1125 },
+      "cityPos": { "x": 1405, "y": 1115 },
+      "portPos": { "x": 1495, "y": 1150 },
+      "polygon": [
+        { "x": 1275, "y": 1075 },
+        { "x": 1445, "y": 1060 },
+        { "x": 1535, "y": 1085 },
+        { "x": 1515, "y": 1190 },
+        { "x": 1390, "y": 1195 },
+        { "x": 1285, "y": 1140 }
+      ],
+      "mountains": [
+        { "x": 1470, "y": 1105, "scale": 0.95 }
+      ],
+      "forests": [
+        { "x": 1340, "y": 1115 }
+      ],
+      "initialStats": {
+        "population": 2800,
+        "wealth": 330,
+        "agriculture": 410,
+        "recruitmentCap": 180,
+        "happiness": 70,
+        "loyalty": 74,
+        "culture": "cartaginesa",
+        "taxLevel": "normal",
+        "infrastructure": 2,
+        "garrisonPower": 130,
+        "buildings": ["portos", "fazendas"]
+      }
+    },
+    {
+      "id": "cartago",
+      "name": "Norte da África",
+      "regionLabel": "Domínio de Cartago",
+      "initialOwner": "carthage",
+      "isRome": false,
+      "isCapital": true,
+      "isCoastal": true,
+      "terrain": "planicie",
+      "neighbors": ["sicilia", "hispania"],
+      "seaNeighbors": ["sicilia", "hispania"],
+      "center": { "x": 1060, "y": 1265 },
+      "cityPos": { "x": 1185, "y": 1245 },
+      "portPos": { "x": 1215, "y": 1215 },
+      "polygon": [
+        { "x": 640, "y": 1195 },
+        { "x": 850, "y": 1185 },
+        { "x": 1065, "y": 1170 },
+        { "x": 1245, "y": 1195 },
+        { "x": 1335, "y": 1280 },
+        { "x": 1305, "y": 1410 },
+        { "x": 740, "y": 1420 },
+        { "x": 585, "y": 1330 }
+      ],
+      "mountains": [
+        { "x": 780, "y": 1295, "scale": 1.0 },
+        { "x": 845, "y": 1320, "scale": 0.9 }
+      ],
+      "forests": [
+        { "x": 1055, "y": 1260 },
+        { "x": 1125, "y": 1285 }
+      ],
+      "initialStats": {
+        "population": 3950,
+        "wealth": 480,
+        "agriculture": 360,
+        "recruitmentCap": 250,
+        "happiness": 78,
+        "loyalty": 88,
+        "culture": "cartaginesa",
+        "taxLevel": "normal",
+        "infrastructure": 3,
+        "garrisonPower": 170,
+        "buildings": ["portos", "mercados", "quarteis"]
+      }
+    },
+    {
+      "id": "hispania",
+      "name": "Hispânia",
+      "regionLabel": "Península Ibérica",
+      "initialOwner": "carthage",
+      "isRome": false,
+      "isCapital": false,
+      "isCoastal": true,
+      "terrain": "colina",
+      "neighbors": ["cartago", "sicilia", "galia"],
+      "seaNeighbors": ["cartago", "sicilia"],
+      "center": { "x": 505, "y": 790 },
+      "cityPos": { "x": 530, "y": 805 },
+      "portPos": { "x": 685, "y": 850 },
+      "polygon": [
+        { "x": 265, "y": 600 },
+        { "x": 520, "y": 545 },
+        { "x": 710, "y": 600 },
+        { "x": 735, "y": 745 },
+        { "x": 690, "y": 890 },
+        { "x": 530, "y": 985 },
+        { "x": 310, "y": 945 },
+        { "x": 225, "y": 780 }
+      ],
+      "mountains": [
+        { "x": 565, "y": 625, "scale": 1.05 },
+        { "x": 405, "y": 745, "scale": 0.95 },
+        { "x": 445, "y": 880, "scale": 0.9 }
+      ],
+      "forests": [
+        { "x": 335, "y": 695 },
+        { "x": 605, "y": 745 }
+      ],
+      "initialStats": {
+        "population": 3000,
+        "wealth": 380,
+        "agriculture": 290,
+        "recruitmentCap": 200,
+        "happiness": 72,
+        "loyalty": 76,
+        "culture": "iberica",
+        "taxLevel": "normal",
+        "infrastructure": 2,
+        "garrisonPower": 135,
+        "buildings": ["mercados", "portos"]
+      }
+    }
+  ],
+  "rivers": [
+    [
+      { "x": 1085, "y": 395 },
+      { "x": 1200, "y": 400 },
+      { "x": 1320, "y": 380 },
+      { "x": 1445, "y": 415 }
+    ],
+    [
+      { "x": 1390, "y": 565 },
+      { "x": 1385, "y": 670 },
+      { "x": 1360, "y": 745 },
+      { "x": 1318, "y": 775 }
+    ],
+    [
+      { "x": 850, "y": 295 },
+      { "x": 805, "y": 400 },
+      { "x": 865, "y": 500 },
+      { "x": 890, "y": 595 }
+    ],
+    [
+      { "x": 360, "y": 670 },
+      { "x": 495, "y": 720 },
+      { "x": 625, "y": 790 },
+      { "x": 690, "y": 850 }
+    ]
+  ],
+  "decorativeIslands": [
+    [
+      { "x": 1110, "y": 725 },
+      { "x": 1150, "y": 715 },
+      { "x": 1165, "y": 780 },
+      { "x": 1125, "y": 805 },
+      { "x": 1095, "y": 760 }
+    ],
+    [
+      { "x": 1090, "y": 830 },
+      { "x": 1160, "y": 835 },
+      { "x": 1170, "y": 950 },
+      { "x": 1105, "y": 965 },
+      { "x": 1065, "y": 895 }
+    ],
+    [
+      { "x": 825, "y": 855 },
+      { "x": 875, "y": 845 },
+      { "x": 885, "y": 875 },
+      { "x": 835, "y": 882 }
+    ]
+  ],
+  "tradeRoutes": [
+    { "from": "campania", "to": "sicilia", "type": "sea" },
+    { "from": "sicilia", "to": "cartago", "type": "sea" },
+    { "from": "cartago", "to": "hispania", "type": "sea" },
+    { "from": "sicilia", "to": "hispania", "type": "sea" },
+    { "from": "roma", "to": "campania", "type": "land" },
+    { "from": "roma", "to": "cisalpina", "type": "land" },
+    { "from": "cisalpina", "to": "galia", "type": "land" },
+    { "from": "cisalpina", "to": "germania", "type": "land" },
+    { "from": "galia", "to": "germania", "type": "land" },
+    { "from": "galia", "to": "hispania", "type": "land" }
+  ]
+}

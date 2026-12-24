@@ -1,0 +1,132 @@
+{
+  "buildings": [
+    {
+      "id": "estradas",
+      "name": "Estradas",
+      "cost": 280,
+      "buildTurns": 2,
+      "upkeep": 10,
+      "requiresCoastal": false,
+      "description": "Calçadas de pedra que aceleram legiões e ampliam rotas comerciais terrestres.",
+      "effects": {
+        "tradeBonus": 45,
+        "movementBonus": 1,
+        "infrastructureBonus": 1
+      }
+    },
+    {
+      "id": "aquedutos",
+      "name": "Aquedutos",
+      "cost": 420,
+      "buildTurns": 3,
+      "upkeep": 18,
+      "requiresCoastal": false,
+      "description": "Engenharia hidráulica romana que eleva a saúde pública, o crescimento e a satisfação.",
+      "effects": {
+        "happinessBonus": 14,
+        "populationGrowthBonus": 110,
+        "wealthBonus": 15,
+        "infrastructureBonus": 1
+      }
+    },
+    {
+      "id": "mercados",
+      "name": "Mercados",
+      "cost": 320,
+      "buildTurns": 2,
+      "upkeep": 12,
+      "requiresCoastal": false,
+      "description": "Fórum comercial que impulsiona tributos, comércio local e prosperidade provincial.",
+      "effects": {
+        "taxBonus": 60,
+        "tradeBonus": 65,
+        "wealthBonus": 30,
+        "infrastructureBonus": 1
+      }
+    },
+    {
+      "id": "portos",
+      "name": "Portos",
+      "cost": 380,
+      "buildTurns": 2,
+      "upkeep": 15,
+      "requiresCoastal": true,
+      "description": "Docas mediterrâneas que abrem grandes fluxos mercantis marítimos.",
+      "effects": {
+        "tradeBonus": 125,
+        "wealthBonus": 25,
+        "infrastructureBonus": 1
+      }
+    },
+    {
+      "id": "quarteis",
+      "name": "Quartéis",
+      "cost": 340,
+      "buildTurns": 2,
+      "upkeep": 20,
+      "requiresCoastal": false,
+      "description": "Casernas militares que ampliam a capacidade de recrutamento e disciplinam recrutas.",
+      "effects": {
+        "recruitmentBonus": 140,
+        "garrisonBonus": 45,
+        "startingXpBonus": 1
+      }
+    },
+    {
+      "id": "muralhas",
+      "name": "Muralhas",
+      "cost": 450,
+      "buildTurns": 3,
+      "upkeep": 16,
+      "requiresCoastal": false,
+      "description": "Fortificações de pedra que reforçam a guarnição e desencorajam revoltas e invasões.",
+      "effects": {
+        "garrisonBonus": 120,
+        "revoltRiskReduction": 8,
+        "infrastructureBonus": 1
+      }
+    },
+    {
+      "id": "fazendas",
+      "name": "Fazendas",
+      "cost": 240,
+      "buildTurns": 1,
+      "upkeep": 8,
+      "requiresCoastal": false,
+      "description": "Expansão agrícola que abastece cidades e sustenta grandes exércitos.",
+      "effects": {
+        "foodBonus": 220,
+        "populationGrowthBonus": 45
+      }
+    },
+    {
+      "id": "templos",
+      "name": "Templos",
+      "cost": 300,
+      "buildTurns": 2,
+      "upkeep": 12,
+      "requiresCoastal": false,
+      "description": "Santuários que elevam a lealdade cívica, a felicidade e o prestígio perante o Senado.",
+      "effects": {
+        "happinessBonus": 10,
+        "loyaltyBonus": 10,
+        "prestigeBonus": 4
+      }
+    },
+    {
+      "id": "anfiteatros",
+      "name": "Anfiteatros",
+      "cost": 520,
+      "buildTurns": 3,
+      "upkeep": 25,
+      "requiresCoastal": false,
+      "description": "Jogos e espetáculos grandiosos que acalmam a plebe e fortalecem o apoio popular.",
+      "effects": {
+        "happinessBonus": 18,
+        "loyaltyBonus": 12,
+        "revoltRiskReduction": 12,
+        "prestigeBonus": 6
+      }
+    }
+  ]
+}

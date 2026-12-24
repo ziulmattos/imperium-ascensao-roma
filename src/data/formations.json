@@ -1,0 +1,102 @@
+{
+  "formations": [
+    {
+      "id": "linha",
+      "name": "Linha",
+      "description": "Frente equilibrada que maximiza o número de combatentes engajados.",
+      "attackMod": 1.0,
+      "defenseMod": 1.0,
+      "missileDefenseMod": 1.0,
+      "speedMod": 1.0,
+      "chargeMod": 1.0,
+      "moraleMod": 0,
+      "widthSpacing": 14,
+      "depthSpacing": 13,
+      "columnsRatio": 1.0
+    },
+    {
+      "id": "coluna",
+      "name": "Coluna",
+      "description": "Disposição estreita e veloz, ótima para marcha rápida e rupturas pontuais.",
+      "attackMod": 0.95,
+      "defenseMod": 0.85,
+      "missileDefenseMod": 0.9,
+      "speedMod": 1.24,
+      "chargeMod": 1.15,
+      "moraleMod": 2,
+      "widthSpacing": 11,
+      "depthSpacing": 13,
+      "columnsRatio": 0.45
+    },
+    {
+      "id": "cunha",
+      "name": "Cunha",
+      "description": "Ponta triangular letal para penetrar linhas inimigas e cargas de cavalaria.",
+      "attackMod": 1.18,
+      "defenseMod": 0.88,
+      "missileDefenseMod": 0.92,
+      "speedMod": 1.08,
+      "chargeMod": 1.38,
+      "moraleMod": 6,
+      "widthSpacing": 13,
+      "depthSpacing": 13,
+      "columnsRatio": 0.75
+    },
+    {
+      "id": "defensiva",
+      "name": "Defensiva",
+      "description": "Bloco cerrado focado em resistir ao choque e proteger posições estratégicas.",
+      "attackMod": 0.82,
+      "defenseMod": 1.28,
+      "missileDefenseMod": 1.2,
+      "speedMod": 0.78,
+      "chargeMod": 0.7,
+      "moraleMod": 8,
+      "widthSpacing": 11,
+      "depthSpacing": 11,
+      "columnsRatio": 0.7
+    },
+    {
+      "id": "testudo",
+      "name": "Testudo",
+      "description": "Muralha de escudos sobrepostos que reduz drasticamente o dano de flechas.",
+      "attackMod": 0.68,
+      "defenseMod": 1.32,
+      "missileDefenseMod": 2.1,
+      "speedMod": 0.62,
+      "chargeMod": 0.6,
+      "moraleMod": 10,
+      "widthSpacing": 9.5,
+      "depthSpacing": 9.5,
+      "columnsRatio": 0.8
+    },
+    {
+      "id": "flancos_reforcados",
+      "name": "Flancos Reforçados",
+      "description": "Asas reforçadas que dificultam envolvimentos inimigos pelas laterais.",
+      "attackMod": 1.08,
+      "defenseMod": 1.12,
+      "missileDefenseMod": 1.05,
+      "speedMod": 0.92,
+      "chargeMod": 1.05,
+      "moraleMod": 4,
+      "widthSpacing": 14,
+      "depthSpacing": 12,
+      "columnsRatio": 1.15
+    },
+    {
+      "id": "reserva_estrategica",
+      "name": "Reserva Estratégica",
+      "description": "Disposição em duas linhas mantendo alto moral para contra-ataques decisivos.",
+      "attackMod": 0.94,
+      "defenseMod": 1.16,
+      "missileDefenseMod": 1.1,
+      "speedMod": 1.05,
+      "chargeMod": 0.95,
+      "moraleMod": 12,
+      "widthSpacing": 13,
+      "depthSpacing": 16,
+      "columnsRatio": 0.85
+    }
+  ]
+}
