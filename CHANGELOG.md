@@ -1,5 +1,29 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.2.0] — 2026-12-24 — Elevação Artística AAA (Maquete Viva, Batalhas em Lote `Blitter` e UI Imperial)
+### Elevação Gráfica e Ativos Originais
+- **Catálogo completo de recursos gráficos**: criado `ART_ASSET_CATALOG.md` (todos os ativos integrados, derivados prontos para *drop-in*, atlas procedurais HD e expansões futuras com dimensões, formatos, nomes de arquivos e prompts individuais) e atualizado `ART_DIRECTION.md`.
+- **11 novos ativos HD em `public/assets/images/`** (4 pinturas digitais geradas + 7 composições derivadas com prompts prontos para substituição *drop-in*): `tex_ocean_mediterranean.jpg`, `tex_land_mediterranean.jpg`, `tex_land_forest_north.jpg`, `tex_land_arid_africa.jpg`, `battle_terrain_plains.jpg`, `battle_terrain_hills.jpg`, `battle_terrain_forest.jpg`, `tex_parchment_grain.jpg`, `portrait_general_scipio.jpg`, `victory_triumph.jpg` e `defeat_ruins.jpg`.
+- **Pipeline de carga seguro (`PhaserContainer.tsx`, `BootScene.ts`)**: `preload()` sincronizado via `game.registry` (`bootDone`/`desiredScene`) evitando interrupção durante o carregamento das texturas.
+
+### Mapa Estratégico — Maquete Tridimensional Viva
+- **`mapDioramaBuilder.ts`**: polígonos costeiros orgânicos subdivididos deterministicamente (zero frestas nas fronteiras internas), textura única `'map_diorama_base'` (`2400×1500`) com mar pintado à mão, águas rasas turquesa, espuma costeira, falésia 2.5D, texturas reais por bioma, rios sinuosos, estradas romanas pavimentadas em curva, rosa dos ventos clássica e cordilheiras multi-picos nevadas.
+- **`mapSpriteFactory.ts` e `StrategicMapScene.ts`**: miniaturas arquitetônicas diferenciadas por facção (`city_rome` com Coliseu, Templo de Júpiter e aqueduto; `city_carthage`; `city_gaul`), obras visíveis no mapa (muralha, anfiteatro, aqueduto), portos com farol, **embarcações animadas com esteira em V**, bosques de ciprestes/pinheiros/oliveiras ao vento, nuvens volumétricas em 2 camadas com sombra paralaxe, oceano estendido para **Ultrawide `3440×1440`** e enquadramento responsivo sem cortar *Germânia*.
+
+### Campo de Batalha Panorâmico a 60 FPS (`Blitter` + VFX)
+- **`battleSpriteFactory.ts` e `BattleScene.ts`**: atlas único `CanvasTexture` (`battle_sprites_atlas`) com frames direcionais `_R`/`_L` para todas as 9 tropas × 3 facções × poses (`march0`, `march1`, `fight`, `testudo`, `fallen`), estandartes animados, flechas, pedras, partículas e árvores detalhadas.
+- **Centenas de soldados organizados em formação**: `visualSoldiers` ampliado em `units.json` (`~450–600` figuras sem alterar estatísticas/balanceamento) com compactação automática em `formations.ts` e desenho em **1 draw call WebGL via `Phaser.GameObjects.Blitter`**.
+- **Terreno panorâmico, solo persistente e atmosfera**: fim das faixas vazias em Full HD e Ultrawide `3440×1440`, colinas suaves integradas ao terreno pintado, `RenderTexture` carimbando baixas/flechas/crateras no solo, salvas múltiplas de flechas, poeira, faíscas metálicas, folhas ao vento, bancos móveis de **neblina translúcida**, chuva com relâmpagos sutis e iluminação solar dinâmica.
+
+### Interface Romana Premium (Zero Elementos Genéricos)
+- **`src/index.css`**: textura real de pergaminho (`tex_parchment_grain.jpg`), cantoneiras arquitetônicas `.roman-ornate-frame`, `.roman-input`, slider `.roman-range` em bronze/ouro e poeira solar animada `.sun-dust-layer`.
+- **`RomanIcons.tsx`**: substituído o disquete anacrônico de `SaveIcon` por **códice/pergaminho selado com lacre imperial**; adicionado `HeavyArmorIcon` distinto para `infantaria_pesada`, além de `CrossedSwordsIcon`, `PeaceOliveIcon`, `HandshakeIcon`, `TributeCoinIcon` e `TorchIcon`.
+- **Telas e Modais**: removidos rótulos de protótipo (`MVP`) de `pt-BR.ts`; retrato distinto para *Lúcio Cornélio Cipião*; medalhões heráldicos em `NewCampaignScreen`; slider/interruptores imperiais em `SettingsModal`; medidor bipolar de relação, barra de força e ícones nas 8 ações em `DiplomacyModal`; barra proporcional receitas/despesas em `FinanceModal`; mini barras HP/moral em `MilitaryModal`; botões simétricos com custo dedicado (sem quebra órfã) e barras semânticas em `PoliticsModal`; cor real da facção rival e pluralização em `WarConfirmModal`; cor real do inimigo, `Carga de Cavalaria` desabilitada sem cavalaria ativa e dica auto-recolhível em `BattleHUD`; fundos `victory_triumph.jpg` e `defeat_ruins.jpg` em `BattleReportModal` e `EndGameScreen`; `ArmyPanel` recolhido alargado para `315px`.
+
+### Testes e Desempenho
+- `npx tsc --noEmit`: 0 erros • `npm run build`: concluído • Vitest: **6/6 arquivos, 22/22 testes passando** • Playwright E2E: **1/1 passando** (`1280×712` a `3840×2160`, 0 erros de console, 0 HTTP 4xx/5xx, 0 emojis).
+- Em software WebGL (SwiftShader), a batalha ficou **mais rápida com ~4× mais soldados** (`302.1ms` → `221.6–258.3ms`) graças ao lote único em `Blitter`.
+
 ## [0.1.1] — 2026-12-24 — Correções de QA (P0, P1 e P2)
 ### Corrigido e Aprimorado
 - **P0 — Defesa multi-exército e prevenção de exércitos presos (`types.ts`, `militarySystem.ts`, `battleEngine.ts`)**: ao invadir uma província defendida por mais de um exército inimigo, todos os exércitos defensores participam da batalha (`defenderArmyIds`, `sourceArmyId`, até 8 unidades por lado ordenadas por efetivo); após conquista ou perda territorial, sobreviventes retornam ao respectivo exército de origem e qualquer força hostil remanescente recua automaticamente para território aliado adjacente (ou é dispersa caso não haja rota).

@@ -3,7 +3,7 @@ export const ptBR = {
     title: 'IMPERIUM',
     subtitle: 'A Ascensão de Roma',
     tagline: 'Estratégia histórica, administração imperial e batalhas táticas no Mediterrâneo Antigo',
-    version: 'Versão 0.1.0 — MVP Jogável',
+    version: 'Edição Imperial • 264 a.C.',
     yearSuffix: 'a.C.',
   },
   seasons: {
@@ -22,7 +22,7 @@ export const ptBR = {
     commanderNameLabel: 'Nome do Comandante',
     commanderDefault: 'Marco Aurélio Valério',
     difficultyLabel: 'Nível de Dificuldade',
-    victorySummaryTitle: 'Condições da Campanha (MVP)',
+    victorySummaryTitle: 'Objetivo da Campanha',
     victorySummary: 'Vitória: controlar 6 dos 8 territórios e manter Roma por 3 turnos consecutivos.',
     defeatSummary: 'Derrota: a perda de Roma encerra a campanha.',
     factionTitle: 'República de Roma',

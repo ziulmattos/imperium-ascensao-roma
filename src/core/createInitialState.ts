@@ -189,7 +189,7 @@ export function createInitialCampaignState(
         name: 'Lúcio Cornélio Cipião',
         commandSkill: 3,
         loyalty: 88,
-        portrait: FACTION_BY_ID.rome.ruler.portrait,
+        portrait: './assets/images/portrait_general_scipio.jpg',
       },
       posture: 'ofensiva',
       movementPoints: 1,

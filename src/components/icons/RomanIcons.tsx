@@ -264,11 +264,68 @@ export function BuildingIcon({ id, size = 18 }: { id: string; size?: number }) {
   }
 }
 
+export function HeavyArmorIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M7 5l5-2 5 2 2 4-2 2v8H7v-8L5 9l2-4z" fill="currentColor" opacity={0.22} />
+      <path d="M7 5l5-2 5 2 2 4-2 2v8H7v-8L5 9l2-4z" />
+      <path d="M7 10h10M7 14h10M12 3v16" />
+    </svg>
+  );
+}
+
+export function CrossedSwordsIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M4 20l5-5M5 4l14 14M19 4L5 18M20 20l-5-5" />
+      <path d="M14 4h5v5M5 9V4h5" opacity={0.65} />
+    </svg>
+  );
+}
+
+export function PeaceOliveIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M5 19c4-6 8-10 14-14" />
+      <path d="M11 13c-1-3 1-5 4-5-1 3-2 4-4 5zM14 10c3-1 5 1 5 4-3-1-4-2-5-4zM8 16c-1-2.5.5-4.5 3-4.5-.5 2.5-1.5 3.5-3 4.5z" fill="currentColor" opacity={0.28} />
+    </svg>
+  );
+}
+
+export function HandshakeIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M3 12l4-4 4 2 4-2 6 5-3 4-4-2-3 3-3-3-2 2-3-5z" fill="currentColor" opacity={0.18} />
+      <path d="M3 12l4-4 4 2 4-2 6 5-3 4-4-2-3 3-3-3-2 2-3-5z" />
+    </svg>
+  );
+}
+
+export function TributeCoinIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <ellipse cx="12" cy="8" rx="7" ry="3" fill="currentColor" opacity={0.22} />
+      <ellipse cx="12" cy="8" rx="7" ry="3" />
+      <path d="M5 8v4c0 1.7 3.1 3 7 3s7-1.3 7-3V8M5 12v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4" />
+    </svg>
+  );
+}
+
+export function TorchIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M12 3c2 2.5 3 4.5 1.8 6.5-.8 1.3-2.8 1.3-3.6 0C9 7.5 10 5.5 12 3z" fill="currentColor" opacity={0.45} />
+      <path d="M9 11h6l-1.5 4h-3L9 11zM12 15v6M9.5 21h5" />
+    </svg>
+  );
+}
+
 export function UnitIcon({ typeId, size = 18 }: { typeId: string; size?: number }) {
   switch (typeId) {
     case 'legionarios':
-    case 'infantaria_pesada':
       return <ScutumIcon size={size} />;
+    case 'infantaria_pesada':
+      return <HeavyArmorIcon size={size} />;
     case 'infantaria_leve':
     case 'auxiliares':
       return <GladiusIcon size={size} />;
@@ -305,10 +362,14 @@ export function PlayIcon({ size = 18, ...props }: IconProps) {
 }
 
 export function SaveIcon({ size = 18, ...props }: IconProps) {
+  // Códice / pergaminho selado com lacre imperial (substitui o ícone anacrônico de disquete)
   return (
     <svg {...base(size)} {...props}>
-      <path d="M5 3h11l3 3v15H5V3z" />
-      <path d="M8 3v6h7V3M8 21v-7h8v7" />
+      <path d="M6 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor" opacity={0.14} />
+      <path d="M6 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+      <path d="M8 8.5h6M8 12h4.5" />
+      <circle cx="15.5" cy="15.5" r="3" fill="currentColor" opacity={0.85} />
+      <path d="M14.5 18.2l-1 2.8 2-1.2 2 1.2-1-2.8" />
     </svg>
   );
 }

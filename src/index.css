@@ -89,45 +89,153 @@
   /* Superfícies texturizadas da sala de comando romana */
   .surface-marble {
     background:
-      radial-gradient(circle at 18% 20%, rgba(255, 250, 238, 0.72), transparent 55%),
-      radial-gradient(circle at 82% 76%, rgba(205, 188, 160, 0.35), transparent 60%),
-      linear-gradient(150deg, #f3ecdd 0%, #e5daca 52%, #d8cbb5 100%);
+      linear-gradient(150deg, rgba(246, 240, 228, 0.90) 0%, rgba(232, 220, 200, 0.92) 52%, rgba(218, 204, 180, 0.94) 100%),
+      url("./assets/tex_parchment_grain.jpg") center / cover no-repeat;
+    background-blend-mode: multiply, normal;
     color: #261b12;
     border: 2px solid #8c6239;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.75),
-      inset 0 -2px 6px rgba(58, 37, 19, 0.25),
-      0 12px 32px rgba(0, 0, 0, 0.55);
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -3px 10px rgba(58, 37, 19, 0.25),
+      0 14px 36px rgba(0, 0, 0, 0.62);
   }
 
   .surface-parchment {
     background:
-      radial-gradient(circle at 12% 14%, rgba(255, 248, 224, 0.55), transparent 50%),
-      radial-gradient(circle at 88% 85%, rgba(164, 132, 78, 0.28), transparent 55%),
-      linear-gradient(160deg, #f3e6c8 0%, #e7d5ad 48%, #d7bf8e 100%);
+      radial-gradient(circle at 14% 12%, rgba(255, 250, 232, 0.56), transparent 52%),
+      radial-gradient(circle at 86% 88%, rgba(164, 130, 74, 0.26), transparent 58%),
+      linear-gradient(160deg, rgba(243, 230, 200, 0.86) 0%, rgba(231, 213, 173, 0.88) 50%, rgba(215, 191, 142, 0.9) 100%),
+      url("./assets/tex_parchment_grain.jpg") center / cover no-repeat;
     color: #2a1d11;
     border: 1.5px solid #8c6239;
     box-shadow:
-      inset 0 1px 0 rgba(255, 251, 234, 0.65),
-      inset 0 0 24px rgba(94, 62, 34, 0.2),
-      0 8px 24px rgba(0, 0, 0, 0.45);
+      inset 0 1px 0 rgba(255, 251, 234, 0.72),
+      inset 0 0 22px rgba(94, 62, 34, 0.2),
+      0 8px 24px rgba(0, 0, 0, 0.44);
   }
 
   .surface-warroom {
     background:
-      linear-gradient(180deg, rgba(44, 35, 27, 0.96) 0%, rgba(26, 20, 15, 0.97) 100%);
+      linear-gradient(180deg, rgba(42, 32, 24, 0.97) 0%, rgba(23, 17, 12, 0.98) 100%);
     color: #f7f2e7;
     border: 1.5px solid #8c6239;
     box-shadow:
-      inset 0 1px 0 rgba(216, 180, 75, 0.28),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.65),
-      0 10px 30px rgba(0, 0, 0, 0.6);
+      inset 0 1px 0 rgba(216, 180, 75, 0.34),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.68),
+      0 12px 34px rgba(0, 0, 0, 0.65);
   }
 
   .surface-bronze-frame {
     border: 2px solid #8c6239;
-    outline: 1px solid rgba(216, 180, 75, 0.35);
+    outline: 1px solid rgba(216, 180, 75, 0.42);
     outline-offset: -4px;
+  }
+
+  .roman-ornate-frame {
+    position: relative;
+  }
+
+  .roman-ornate-frame::before,
+  .roman-ornate-frame::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .roman-ornate-frame::before {
+    background:
+      linear-gradient(#e7c96e, #e7c96e) top left / 18px 2px no-repeat,
+      linear-gradient(#e7c96e, #e7c96e) top left / 2px 18px no-repeat,
+      linear-gradient(#e7c96e, #e7c96e) top right / 18px 2px no-repeat,
+      linear-gradient(#e7c96e, #e7c96e) top right / 2px 18px no-repeat,
+      linear-gradient(#e7c96e, #e7c96e) bottom left / 18px 2px no-repeat,
+      linear-gradient(#e7c96e, #e7c96e) bottom left / 2px 18px no-repeat,
+      linear-gradient(#e7c96e, #e7c96e) bottom right / 18px 2px no-repeat,
+      linear-gradient(#e7c96e, #e7c96e) bottom right / 2px 18px no-repeat;
+    opacity: 0.8;
+  }
+
+  .roman-ornate-frame::after {
+    border: 1px solid rgba(216, 180, 75, 0.16);
+    inset: 8px;
+  }
+
+  .roman-input {
+    background: linear-gradient(180deg, #faf4e6 0%, #f0e4c8 100%);
+    border: 1.5px solid #8c6239;
+    box-shadow: inset 0 2px 5px rgba(58, 37, 19, 0.18);
+    color: #20160d;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .roman-input:focus {
+    outline: none;
+    border-color: #8b1e1e;
+    box-shadow:
+      inset 0 2px 4px rgba(58, 37, 19, 0.15),
+      0 0 0 2px rgba(216, 180, 75, 0.4);
+  }
+
+  .roman-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #3a2717 0%, #5e3e22 100%);
+    border: 1px solid #8c6239;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+
+  .roman-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 32%, #f4dc8a 0%, #c9a227 58%, #7d5d14 100%);
+    border: 1.5px solid #3a2513;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+  }
+
+  .roman-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 32%, #f4dc8a 0%, #c9a227 58%, #7d5d14 100%);
+    border: 1.5px solid #3a2513;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+  }
+
+  .sun-dust-layer {
+    background-image:
+      radial-gradient(2px 2px at 18% 28%, rgba(255, 232, 168, 0.45), transparent 60%),
+      radial-gradient(1.5px 1.5px at 42% 64%, rgba(255, 224, 148, 0.35), transparent 60%),
+      radial-gradient(2.2px 2.2px at 66% 36%, rgba(255, 236, 178, 0.4), transparent 60%),
+      radial-gradient(1.6px 1.6px at 78% 72%, rgba(255, 226, 152, 0.32), transparent 60%),
+      radial-gradient(1.8px 1.8px at 28% 82%, rgba(255, 238, 190, 0.28), transparent 60%),
+      radial-gradient(2px 2px at 88% 22%, rgba(255, 230, 160, 0.36), transparent 60%);
+    animation: dustDrift 16s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes dustDrift {
+    0% {
+      transform: translate3d(0, 0, 0);
+      opacity: 0.55;
+    }
+    50% {
+      transform: translate3d(-12px, -18px, 0);
+      opacity: 0.85;
+    }
+    100% {
+      transform: translate3d(0, -34px, 0);
+      opacity: 0.55;
+    }
   }
 
   .btn-imperial {

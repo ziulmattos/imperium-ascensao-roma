@@ -12,6 +12,9 @@ export function getFormationDefinition(id: FormationId): FormationDefinition {
 export function getFormationOffsets(formationId: FormationId, count: number): Vec2[] {
   const def = FORMATION_BY_ID[formationId];
   const n = Math.max(1, count);
+  const densityScale = n > 26 ? Math.max(0.66, Math.sqrt(24 / n)) : 1;
+  const ws = def.widthSpacing * densityScale;
+  const ds = def.depthSpacing * densityScale;
   const offsets: Vec2[] = [];
 
   if (formationId === 'cunha') {
@@ -20,8 +23,8 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
     while (placed < n) {
       const rowSize = row + 1;
       for (let i = 0; i < rowSize && placed < n; i++) {
-        const y = (i - (rowSize - 1) / 2) * def.widthSpacing;
-        const x = (2 - row) * def.depthSpacing * 0.9;
+        const y = (i - (rowSize - 1) / 2) * ws;
+        const x = (2 - row) * ds * 0.9;
         offsets.push({ x, y });
         placed++;
       }
@@ -42,26 +45,26 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
       const col = i % cCols;
       const inRow = Math.min(cCols, centerCount - row * cCols);
       offsets.push({
-        x: -row * def.depthSpacing * 0.85,
-        y: (col - (inRow - 1) / 2) * def.widthSpacing * 0.9,
+        x: -row * ds * 0.85,
+        y: (col - (inRow - 1) / 2) * ws * 0.9,
       });
     }
 
-    const baseHalfWidth = (cCols / 2) * def.widthSpacing + 14;
+    const baseHalfWidth = (cCols / 2) * ws + 12 * densityScale;
     for (let i = 0; i < leftCount; i++) {
       const row = Math.floor(i / 2);
       const side = i % 2;
       offsets.push({
-        x: 10 - row * def.depthSpacing,
-        y: -baseHalfWidth - side * def.widthSpacing * 0.85,
+        x: 10 * densityScale - row * ds,
+        y: -baseHalfWidth - side * ws * 0.85,
       });
     }
     for (let i = 0; i < rightCount; i++) {
       const row = Math.floor(i / 2);
       const side = i % 2;
       offsets.push({
-        x: 10 - row * def.depthSpacing,
-        y: baseHalfWidth + side * def.widthSpacing * 0.85,
+        x: 10 * densityScale - row * ds,
+        y: baseHalfWidth + side * ws * 0.85,
       });
     }
     return offsets;
@@ -76,8 +79,8 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
       const col = i % frontCols;
       const inRow = Math.min(frontCols, frontCount - row * frontCols);
       offsets.push({
-        x: 14 - row * 12,
-        y: (col - (inRow - 1) / 2) * def.widthSpacing,
+        x: 14 * densityScale - row * 12 * densityScale,
+        y: (col - (inRow - 1) / 2) * ws,
       });
     }
     const backCols = Math.max(1, Math.ceil(backCount / 2));
@@ -86,8 +89,8 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
       const col = i % backCols;
       const inRow = Math.min(backCols, backCount - row * backCols);
       offsets.push({
-        x: -22 - row * 12,
-        y: (col - (inRow - 1) / 2) * def.widthSpacing * 1.1,
+        x: -22 * densityScale - row * 12 * densityScale,
+        y: (col - (inRow - 1) / 2) * ws * 1.1,
       });
     }
     return offsets;
@@ -100,8 +103,8 @@ export function getFormationOffsets(formationId: FormationId, count: number): Ve
     const row = Math.floor(i / cols);
     const col = i % cols;
     const inRow = Math.min(cols, n - row * cols);
-    const x = ((rows - 1) / 2 - row) * def.depthSpacing;
-    const y = (col - (inRow - 1) / 2) * def.widthSpacing;
+    const x = ((rows - 1) / 2 - row) * ds;
+    const y = (col - (inRow - 1) / 2) * ws;
     offsets.push({ x, y });
   }
   return offsets;

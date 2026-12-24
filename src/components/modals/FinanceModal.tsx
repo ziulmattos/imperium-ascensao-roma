@@ -1,4 +1,5 @@
 import { ModalFrame } from './ModalFrame';
+import { DenariusIcon, WheatIcon } from '@/components/icons/RomanIcons';
 import { TAX_POLICY_BY_ID, TERRITORY_BY_ID } from '@/core/dataRegistry';
 import { calculateFactionEconomy, getTerritoryEconomy } from '@/economy/economySystem';
 import type { TaxLevel } from '@/core/types';
@@ -16,6 +17,10 @@ export function FinanceModal() {
   const eco = calculateFactionEconomy(campaign, 'rome');
   const romeTerritories = Object.values(campaign.territories).filter((t) => t.ownerId === 'rome');
 
+  const totalRev = Math.max(0, eco.taxIncome + eco.tradeIncome + Math.max(0, eco.tributeIncome - eco.tributeExpense));
+  const totalExp = Math.max(0, eco.militaryExpense + eco.adminExpense + eco.infraExpense + eco.occupationExpense);
+  const revShare = totalRev + totalExp > 0 ? Math.round((totalRev / (totalRev + totalExp)) * 100) : 50;
+
   return (
     <ModalFrame
       testId="modal-finance"
@@ -23,20 +28,36 @@ export function FinanceModal() {
       subtitle={ptBR.finance.subtitle}
       onClose={() => setActiveModal('none')}
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
         <div className="surface-parchment p-4 rounded-sm flex flex-col gap-2">
           <LedgerRow label={ptBR.finance.taxIncome} value={`+${eco.taxIncome}`} positive />
           <LedgerRow label={ptBR.finance.tradeIncome} value={`+${eco.tradeIncome}`} positive />
-          <LedgerRow label={ptBR.finance.tributeNet} value={`${eco.tributeIncome - eco.tributeExpense >= 0 ? '+' : ''}${eco.tributeIncome - eco.tributeExpense}`} positive={eco.tributeIncome >= eco.tributeExpense} />
+          <LedgerRow
+            label={ptBR.finance.tributeNet}
+            value={`${eco.tributeIncome - eco.tributeExpense >= 0 ? '+' : ''}${eco.tributeIncome - eco.tributeExpense}`}
+            positive={eco.tributeIncome >= eco.tributeExpense}
+          />
           <div className="roman-divider my-1" />
           <LedgerRow label={ptBR.finance.militaryExpense} value={`-${eco.militaryExpense}`} />
           <LedgerRow label={ptBR.finance.adminExpense} value={`-${eco.adminExpense}`} />
           <LedgerRow label={ptBR.finance.infraExpense} value={`-${eco.infraExpense}`} />
           <LedgerRow label={ptBR.finance.occupationExpense} value={`-${eco.occupationExpense}`} />
+
+          {/* Barra proporcional Receitas vs Despesas */}
+          <div className="pt-2 mt-1 border-t border-bronze-500/50">
+            <div className="flex justify-between text-[10px] font-display uppercase font-bold mb-1">
+              <span className="text-olive-700">Receitas (+{totalRev})</span>
+              <span className="text-imperial-800">Despesas (-{totalExp})</span>
+            </div>
+            <div className="h-2.5 rounded-full overflow-hidden border border-bronze-700/70 flex bg-imperial-900">
+              <div className="h-full bg-olive-500" style={{ width: `${revShare}%` }} />
+            </div>
+          </div>
         </div>
 
-        <div className="bg-warroom-900 text-ivory-100 border-2 border-gold-500/70 p-5 rounded-sm flex flex-col justify-center gap-3">
-          <div className="font-display text-xs uppercase tracking-widest text-gold-400">
+        <div className="bg-gradient-to-b from-warroom-800 to-warroom-950 text-ivory-100 border-2 border-gold-500/75 p-5 rounded-sm flex flex-col justify-center gap-3 shadow-lg">
+          <div className="font-display text-xs uppercase tracking-widest text-gold-400 flex items-center gap-2">
+            <DenariusIcon size={16} />
             {ptBR.hud.treasury}
           </div>
           <div className="font-serif text-4xl font-bold text-ivory-100">
@@ -44,7 +65,7 @@ export function FinanceModal() {
           </div>
           <div className="roman-divider" />
           <div className="flex items-baseline justify-between">
-            <span className="font-display text-sm uppercase text-marble-300">
+            <span className="font-display text-sm uppercase text-marble-200">
               {ptBR.finance.netBalance}
             </span>
             <span
@@ -56,8 +77,17 @@ export function FinanceModal() {
               {eco.netBalance} {ptBR.hud.denariiShort}
             </span>
           </div>
-          <div className="text-xs text-marble-300">
-            Alimentos: +{eco.foodProduction} prod. / -{eco.foodConsumption} cons. (Saldo {eco.foodBalance >= 0 ? '+' : ''}{eco.foodBalance})
+          <div className="mt-1 px-3 py-2 bg-warroom-950/75 border border-bronze-700/80 rounded-sm flex items-center justify-between text-xs text-ivory-100">
+            <span className="flex items-center gap-1.5 text-olive-400 font-semibold">
+              <WheatIcon size={14} />
+              Alimentos
+            </span>
+            <span>
+              +{eco.foodProduction} prod. / -{eco.foodConsumption} cons.{' '}
+              <strong className={eco.foodBalance >= 0 ? 'text-olive-400' : 'text-imperial-500'}>
+                ({eco.foodBalance >= 0 ? '+' : ''}{eco.foodBalance})
+              </strong>
+            </span>
           </div>
         </div>
       </div>

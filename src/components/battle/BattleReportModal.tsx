@@ -16,29 +16,37 @@ export function BattleReportModal() {
         ? formatText(ptBR.battle.territoryDefended, { name: result.territoryName })
         : formatText(ptBR.battle.attackRepulsed, { name: result.territoryName });
 
+  const bannerImg = result.playerWon
+    ? './assets/images/victory_triumph.jpg'
+    : './assets/images/defeat_ruins.jpg';
+
   return (
     <div
       data-testid="modal-battle-report"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-warroom-950/80 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-warroom-950/82 backdrop-blur-[2px]"
     >
-      <div className="max-w-2xl w-full surface-marble surface-bronze-frame rounded-sm overflow-hidden">
-        <div
-          className={`px-6 py-5 text-center border-b-2 border-gold-500 ${
-            result.playerWon ? 'bg-imperial-900 text-ivory-100' : 'bg-warroom-900 text-marble-200'
-          }`}
-        >
-          <div className="w-14 h-14 mx-auto rounded-full wax-seal flex items-center justify-center text-gold-300 mb-2">
-            {result.playerWon ? <CrownIcon size={30} /> : <RevoltIcon size={30} />}
+      <div className="max-w-2xl w-full surface-marble surface-bronze-frame roman-ornate-frame rounded-sm overflow-hidden">
+        <div className="relative px-6 py-7 text-center border-b-2 border-gold-500 overflow-hidden bg-warroom-950">
+          <img
+            src={bannerImg}
+            alt={result.playerWon ? 'Triunfo Romano' : 'Ruínas após a batalha'}
+            className="absolute inset-0 w-full h-full object-cover opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-warroom-950/45 via-warroom-950/65 to-warroom-950/85" />
+          <div className="relative z-10">
+            <div className="w-14 h-14 mx-auto rounded-full wax-seal flex items-center justify-center text-gold-300 mb-2">
+              {result.playerWon ? <CrownIcon size={30} /> : <RevoltIcon size={30} />}
+            </div>
+            <h2 className="font-display text-3xl font-black uppercase tracking-widest text-gold-300">
+              {result.playerWon ? ptBR.battle.victory : ptBR.battle.defeat}
+            </h2>
+            <p className="text-sm mt-1 text-ivory-100">{outcomeLine}</p>
           </div>
-          <h2 className="font-display text-3xl font-black uppercase tracking-widest text-gold-300">
-            {result.playerWon ? ptBR.battle.victory : ptBR.battle.defeat}
-          </h2>
-          <p className="text-sm mt-1 text-ivory-100">{outcomeLine}</p>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 relative z-10">
           <div className="grid grid-cols-2 gap-4 mb-5">
-            <div className="surface-parchment p-4 rounded-sm">
+            <div className="surface-parchment p-4 rounded-sm border-t-4 border-t-imperial-700">
               <h3 className="font-display text-xs uppercase font-bold text-imperial-800 mb-2">
                 Legiões de Roma
               </h3>
@@ -50,8 +58,8 @@ export function BattleReportModal() {
               </p>
             </div>
 
-            <div className="surface-parchment p-4 rounded-sm">
-              <h3 className="font-display text-xs uppercase font-bold text-sea-700 mb-2">
+            <div className="surface-parchment p-4 rounded-sm border-t-4 border-t-bronze-700">
+              <h3 className="font-display text-xs uppercase font-bold text-bronze-900 mb-2">
                 Forças Inimigas
               </h3>
               <p className="text-sm text-warroom-950">

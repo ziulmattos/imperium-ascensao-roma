@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArcherIcon,
   FlankIcon,
@@ -8,7 +9,7 @@ import {
   ScutumIcon,
   UnitIcon,
 } from '@/components/icons/RomanIcons';
-import { FORMATION_DEFS } from '@/core/dataRegistry';
+import { FACTION_BY_ID, FORMATION_DEFS } from '@/core/dataRegistry';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
 
@@ -30,14 +31,32 @@ export function BattleHUD() {
   const commandFireVolley = useGameStore((s) => s.commandFireVolley);
   const commandRetreatUnits = useGameStore((s) => s.commandRetreatUnits);
 
+  const [showCombatTip, setShowCombatTip] = useState(true);
+
+  useEffect(() => {
+    if (battle?.phase !== 'active') {
+      setShowCombatTip(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowCombatTip(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [battle?.phase]);
+
   if (!battle) return null;
 
   const playerUnits = battle.units.filter((u) => u.side === 'player');
   const enemyUnits = battle.units.filter((u) => u.side === 'enemy');
+  const enemyFaction = enemyUnits[0] ? FACTION_BY_ID[enemyUnits[0].factionId] : FACTION_BY_ID.carthage;
+
   const playerTotal = Math.round(playerUnits.reduce((s, u) => s + u.soldiers, 0));
   const enemyTotal = Math.round(enemyUnits.reduce((s, u) => s + u.soldiers, 0));
   const sum = Math.max(1, playerTotal + enemyTotal);
   const playerShare = (playerTotal / sum) * 100;
+
+  const hasAliveRanged = playerUnits.some((u) => !u.isDestroyed && !u.isRouting && u.range > 0);
+  const hasAliveCavalry = playerUnits.some(
+    (u) => !u.isDestroyed && !u.isRouting && (u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'),
+  );
 
   return (
     <>
@@ -56,15 +75,23 @@ export function BattleHUD() {
           </div>
         </div>
 
-        {/* Equilíbrio de Forças */}
+        {/* Equilíbrio de Forças com cor REAL da facção inimiga */}
         <div className="flex-1 max-w-md flex flex-col gap-1">
           <div className="flex justify-between text-xs font-display font-bold">
             <span className="text-ivory-100">Roma: {playerTotal}</span>
             <span className="text-gold-300">{Math.round(battle.elapsedTime)}s</span>
-            <span className="text-sea-400">Inimigo: {enemyTotal}</span>
+            <span style={{ color: enemyFaction.secondaryColor }}>
+              {enemyFaction.shortName}: {enemyTotal}
+            </span>
           </div>
-          <div className="h-2.5 w-full bg-sea-700 border border-bronze-500 rounded-sm overflow-hidden flex">
-            <div className="h-full bg-imperial-600 transition-all duration-200" style={{ width: `${playerShare}%` }} />
+          <div
+            className="h-2.5 w-full border border-bronze-500 rounded-sm overflow-hidden flex"
+            style={{ backgroundColor: enemyFaction.color }}
+          >
+            <div
+              className="h-full bg-imperial-600 transition-all duration-200"
+              style={{ width: `${playerShare}%` }}
+            />
           </div>
         </div>
 
@@ -113,10 +140,12 @@ export function BattleHUD() {
         </div>
       </header>
 
-      {/* Dica compacta */}
-      <div className="fixed top-20 left-1/2 -translate-x-1/2 z-20 px-4 py-1 bg-warroom-950/80 border border-bronze-700/70 rounded-sm text-xs text-marble-200 pointer-events-none">
-        {battle.phase === 'deployment' ? ptBR.battle.deploymentTip : ptBR.battle.combatTip}
-      </div>
+      {/* Dica compacta que recolhe após 4s em combate */}
+      {(battle.phase === 'deployment' || showCombatTip) && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-20 px-4 py-1 bg-warroom-950/80 border border-bronze-700/70 rounded-sm text-xs text-marble-200 pointer-events-none transition-opacity duration-300">
+          {battle.phase === 'deployment' ? ptBR.battle.deploymentTip : ptBR.battle.combatTip}
+        </div>
+      )}
 
       {/* Painel Inferior de Unidades, Formações e Ordens */}
       <footer
@@ -196,7 +225,13 @@ export function BattleHUD() {
               type="button"
               data-testid="btn-order-charge"
               onClick={commandChargeUnits}
-              className="btn-gold px-2.5 py-1 text-[10px] font-bold uppercase rounded-sm"
+              disabled={!hasAliveCavalry}
+              className={`px-2.5 py-1 text-[10px] font-bold uppercase rounded-sm transition ${
+                hasAliveCavalry
+                  ? 'btn-bronze border-gold-400/80 text-gold-300 hover:bg-imperial-800'
+                  : 'btn-bronze opacity-45'
+              }`}
+              title={hasAliveCavalry ? 'Lançar carga de cavalaria' : 'Sem cavalaria ativa'}
             >
               {ptBR.battle.orders.charge}
             </button>
@@ -204,7 +239,7 @@ export function BattleHUD() {
               type="button"
               data-testid="btn-order-fire-arrows"
               onClick={commandFireVolley}
-              disabled={!playerUnits.some((u) => !u.isDestroyed && !u.isRouting && u.range > 0)}
+              disabled={!hasAliveRanged}
               className="btn-bronze px-2.5 py-1 text-[10px] uppercase rounded-sm flex items-center gap-1"
             >
               <ArcherIcon size={12} />

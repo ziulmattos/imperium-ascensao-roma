@@ -3,29 +3,69 @@ import { FACTION_BY_ID } from '@/core/dataRegistry';
 import { getFormationOffsets, rotateOffset } from '@/battle/formations';
 import { stepBattleSimulation } from '@/battle/battleEngine';
 import { useGameStore } from '@/store/gameStore';
+import {
+  BATTLE_ATLAS_KEY,
+  getSoldierFrameName,
+  getUnitFrameSize,
+} from './art/battleSpriteFactory';
 import type { BattleState, BattleUnit } from '@/core/types';
 
 function hexToNum(hex: string): number {
   return parseInt(hex.replace('#', ''), 16);
 }
 
+interface VfxParticle {
+  kind: 'dust' | 'spark' | 'leaf';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  alpha: number;
+}
+
+interface TreeSpriteRef {
+  sprite: Phaser.GameObjects.Image;
+  phase: number;
+}
+
 export class BattleScene extends Phaser.Scene {
-  private bgGraphics!: Phaser.GameObjects.Graphics;
   private terrainGraphics!: Phaser.GameObjects.Graphics;
-  private dynamicGraphics!: Phaser.GameObjects.Graphics;
-  private fxGraphics!: Phaser.GameObjects.Graphics;
+  private riverAnimGraphics!: Phaser.GameObjects.Graphics;
+  private decalRT!: Phaser.GameObjects.RenderTexture;
+  private decalStampImg!: Phaser.GameObjects.Image;
+  private overlayGraphics!: Phaser.GameObjects.Graphics;
+  private unitBlitter!: Phaser.GameObjects.Blitter;
+  private fxBlitter!: Phaser.GameObjects.Blitter;
   private weatherGraphics!: Phaser.GameObjects.Graphics;
+  private lightingOverlay!: Phaser.GameObjects.Graphics;
+
   private routingLabels = new Map<string, Phaser.GameObjects.Text>();
   private flashLabels = new Map<string, Phaser.GameObjects.Text>();
+  private treeRefs: TreeSpriteRef[] = [];
   private clouds: Array<{ img: Phaser.GameObjects.Image; speed: number }> = [];
+  private mistBanks: Array<{ img: Phaser.GameObjects.Image; speed: number; baseAlpha: number }> = [];
+  private rainDrops: Array<{ x: number; y: number; len: number; speed: number }> = [];
+  private vfxPool: VfxParticle[] = [];
+  private lastVisualCount = new Map<string, number>();
+  private seenProjectileIds = new Set<string>();
+
   private animTime = 0;
   private snapshotTimer = 0;
+  private dustSpawnTimer = 0;
+  private leafSpawnTimer = 0;
+  private lightningTimer = 7;
+  private lightningFlash = 0;
+  private shakeTimer = 0;
 
   private isMarquee = false;
   private marqueeStart = { x: 0, y: 0 };
   private marqueeEnd = { x: 0, y: 0 };
   private draggingDeployUnitId: string | null = null;
-  private rainDrops: Array<{ x: number; y: number; len: number; speed: number }> = [];
+  private resizeHandler = () => {
+    this.updateCameraFraming();
+  };
 
   constructor() {
     super('BattleScene');
@@ -33,108 +73,204 @@ export class BattleScene extends Phaser.Scene {
 
   create(): void {
     this.clouds = [];
+    this.mistBanks = [];
     this.rainDrops = [];
+    this.treeRefs = [];
+    this.vfxPool = [];
+    this.lastVisualCount.clear();
+    this.seenProjectileIds.clear();
     this.routingLabels.clear();
     this.flashLabels.clear();
     this.isMarquee = false;
     this.draggingDeployUnitId = null;
+    this.lightningFlash = 0;
+    this.shakeTimer = 0;
 
     const battle = useGameStore.getState().battle;
     const fw = battle?.fieldWidth ?? 1600;
     const fh = battle?.fieldHeight ?? 960;
 
     this.cameras.main.setBackgroundColor('#2B261E');
-    this.cameras.main.setBounds(-120, -140, fw + 240, fh + 320);
-    const usableH = Math.max(360, this.scale.height - 64 - 148);
-    const fitZoom = Math.min(this.scale.width / fw, usableH / fh) * 0.96;
-    this.cameras.main.setZoom(Phaser.Math.Clamp(fitZoom, 0.5, 1.35));
-    // Deslocar o centro verticalmente para compensar o rodapé mais alto que o cabeçalho
-    this.cameras.main.centerOn(fw / 2, fh / 2 + 44 / this.cameras.main.zoom);
 
-    this.bgGraphics = this.add.graphics();
-    this.terrainGraphics = this.add.graphics();
-    this.dynamicGraphics = this.add.graphics();
-    this.fxGraphics = this.add.graphics();
-    this.weatherGraphics = this.add.graphics();
+    // 1. Terreno panorâmico pintado à mão estendido além das bordas (zero faixas vazias em Ultrawide 3440x1440!)
+    const terrainKey =
+      battle?.terrain === 'floresta'
+        ? 'battle_terrain_forest'
+        : battle?.terrain === 'colina'
+          ? 'battle_terrain_hills'
+          : 'battle_terrain_plains';
 
+    if (this.textures.exists(terrainKey)) {
+      const bg = this.add.image(fw / 2, fh / 2, terrainKey);
+      bg.setDisplaySize(fw + 1800, fh + 980);
+      bg.setDepth(0);
+    } else {
+      const fb = this.add.graphics().setDepth(0);
+      fb.fillStyle(0x6e6e3f, 1);
+      fb.fillRect(-900, -490, fw + 1800, fh + 980);
+    }
+
+    // 2. Feições topográficas estáticas (colinas suaves, vau, rochedos e moldura da arena)
+    this.terrainGraphics = this.add.graphics().setDepth(1);
+    this.riverAnimGraphics = this.add.graphics().setDepth(2);
+
+    // 3. RenderTexture persistente no solo para baixas, crateras e flechas cravadas
+    this.decalRT = this.add.renderTexture(0, 0, fw, fh).setOrigin(0, 0).setDepth(3);
+    this.decalStampImg = this.make.image({ x: 0, y: 0, key: BATTLE_ATLAS_KEY, add: false });
+
+    // 4. Seleção, linhas de ordem, zona de posicionamento e barras de vida/moral
+    this.overlayGraphics = this.add.graphics().setDepth(4);
+
+    // 5. Árvores detalhadas balançando ao vento (sprite do atlas)
     if (battle) {
       this.drawBattlefieldBase(battle);
+      this.spawnBattleTrees(battle);
     }
 
+    // 6. Blitter em lote único para centenas de soldados e estandartes (1 draw call WebGL!)
+    this.unitBlitter = this.add.blitter(0, 0, BATTLE_ATLAS_KEY).setDepth(6);
+
+    // 7. Blitter de projéteis e VFX (poeira, faíscas, folhas ao vento)
+    this.fxBlitter = this.add.blitter(0, 0, BATTLE_ATLAS_KEY).setDepth(8);
+
+    // 8. Nuvens com sombra e bancos de neblina dinâmicos
     for (let i = 0; i < 4; i++) {
-      const img = this.add.image((i * 420) % fw, 140 + i * 190, 'cloud_shadow');
-      img.setScale(2.1);
-      img.setAlpha(0.28);
-      this.clouds.push({ img, speed: 18 + i * 6 });
+      const img = this.add.image((i * 460) % fw, 140 + i * 200, 'cloud_shadow_soft');
+      img.setScale(2.2);
+      img.setAlpha(0.32);
+      img.setDepth(9);
+      this.clouds.push({ img, speed: 20 + i * 6 });
     }
 
-    for (let i = 0; i < 95; i++) {
-      this.rainDrops.push({
-        x: Math.random() * fw,
-        y: Math.random() * fh,
-        len: 14 + Math.random() * 14,
-        speed: 480 + Math.random() * 200,
+    for (let i = 0; i < 5; i++) {
+      const mist = this.add.image((i * 420) - 100, 120 + (i * 195) % (fh - 140), 'cloud_volumetric');
+      mist.setScale(3.1, 2.2);
+      mist.setAlpha(0);
+      mist.setDepth(10);
+      this.mistBanks.push({
+        img: mist,
+        speed: 14 + (i % 3) * 8,
+        baseAlpha: 0.30 + (i % 2) * 0.14,
       });
     }
 
+    this.weatherGraphics = this.add.graphics().setDepth(11);
+    this.lightingOverlay = this.add.graphics().setScrollFactor(0).setDepth(12);
+
+    for (let i = 0; i < 120; i++) {
+      this.rainDrops.push({
+        x: Math.random() * fw,
+        y: Math.random() * fh,
+        len: 16 + Math.random() * 14,
+        speed: 520 + Math.random() * 200,
+      });
+    }
+
+    this.updateCameraFraming();
     this.setupInputs();
+
+    this.scale.on('resize', this.resizeHandler);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.resizeHandler);
+    });
+  }
+
+  private updateCameraFraming(): void {
+    const battle = useGameStore.getState().battle;
+    const fw = battle?.fieldWidth ?? 1600;
+    const fh = battle?.fieldHeight ?? 960;
+    const cam = this.cameras.main;
+
+    cam.setBounds(-900, -450, fw + 1800, fh + 900);
+    const usableH = Math.max(360, this.scale.height - 64 - 156);
+    const usableW = Math.max(640, this.scale.width - 36);
+    const fitZoom = Math.min(usableW / fw, usableH / fh) * 0.98;
+    const zoom = Phaser.Math.Clamp(fitZoom, 0.56, 1.38);
+    cam.setZoom(zoom);
+    // Centro exato horizontal + leve compensação para rodapé mais alto que cabeçalho
+    cam.centerOn(fw / 2, fh / 2 + 44 / zoom);
   }
 
   private drawBattlefieldBase(battle: BattleState): void {
     const fw = battle.fieldWidth;
     const fh = battle.fieldHeight;
-    const g = this.bgGraphics;
-    g.clear();
-
-    // Base campestre mediterrânea quente
-    const baseTop = battle.terrain === 'floresta' ? 0x4f6134 : battle.terrain === 'colina' ? 0x8d814b : 0x7c8647;
-    const baseBot = battle.terrain === 'floresta' ? 0x3b4926 : battle.terrain === 'colina' ? 0x6f6336 : 0x5d6a33;
-    g.fillGradientStyle(baseTop, baseTop, baseBot, baseBot, 1);
-    g.fillRect(0, 0, fw, fh);
-
-    // Moldura de campo em perspectiva 2.5D
-    g.lineStyle(4, 0x8c6239, 0.75);
-    g.strokeRect(2, 2, fw - 4, fh - 4);
-
-    // Manchas orgânicas de solo/grama dourada
-    for (let i = 0; i < 36; i++) {
-      const px = ((i * 257) % (fw - 120)) + 60;
-      const py = ((i * 193) % (fh - 120)) + 60;
-      g.fillStyle(i % 2 === 0 ? 0x9b8e57 : 0x46582a, 0.16);
-      g.fillEllipse(px, py, 140 + (i % 4) * 35, 65 + (i % 3) * 20);
-    }
-
-    // Feições estáticas: colinas e rios
     const tg = this.terrainGraphics;
     tg.clear();
+
+    // Moldura topográfica discreta da zona de combate (sem tampar o panorama estendido)
+    tg.lineStyle(3, 0xc9a227, 0.34);
+    tg.strokeRect(0, 0, fw, fh);
+    tg.lineStyle(1, 0x3b2814, 0.48);
+    tg.strokeRect(-4, -4, fw + 8, fh + 8);
+
+    // Feições de terreno naturais (estritamente dentro da arena)
     for (const f of battle.features) {
       if (f.type === 'colina') {
-        tg.fillStyle(0x4b4125, 0.28);
-        tg.fillEllipse(f.x + 8, f.y + 10, f.radiusX * 2, f.radiusY * 2);
-        tg.fillStyle(0x9a8f58, 0.78);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 1.9, f.radiusY * 1.9);
-        tg.lineStyle(2, 0xcab87e, 0.42);
-        tg.strokeEllipse(f.x, f.y, f.radiusX * 1.45, f.radiusY * 1.45);
-        tg.fillStyle(0xb6a96e, 0.65);
-        tg.fillEllipse(f.x - 8, f.y - 6, f.radiusX * 1.0, f.radiusY * 0.9);
+        tg.fillStyle(0x3a2e1a, 0.12);
+        tg.fillEllipse(f.x + 16, f.y + 18, f.radiusX * 1.95, f.radiusY * 1.85);
+        tg.fillStyle(0xcab47c, 0.16);
+        tg.fillEllipse(f.x - 4, f.y - 4, f.radiusX * 1.75, f.radiusY * 1.62);
+        tg.fillStyle(0xe6d4a0, 0.14);
+        tg.fillEllipse(f.x - 10, f.y - 8, f.radiusX * 1.18, f.radiusY * 1.05);
+        tg.lineStyle(1.4, 0xead8a4, 0.18);
+        tg.strokeEllipse(f.x - 8, f.y - 6, f.radiusX * 1.38, f.radiusY * 1.24);
       } else if (f.type === 'rio') {
-        tg.fillStyle(0x3a6445, 0.5);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 2.4, f.radiusY * 2.1);
-        tg.fillStyle(0x286187, 0.92);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 1.9, f.radiusY * 1.95);
+        tg.fillStyle(0x3a4d2c, 0.55);
+        tg.fillEllipse(f.x, f.y, f.radiusX * 2.6, f.radiusY * 2.1);
+        tg.fillStyle(0x1e4e6e, 0.9);
+        tg.fillEllipse(f.x, f.y, f.radiusX * 2.0, f.radiusY * 1.98);
+        tg.fillStyle(0x3b7da6, 0.65);
+        tg.fillEllipse(f.x - 3, f.y, f.radiusX * 1.35, f.radiusY * 1.9);
       } else if (f.type === 'vau') {
-        tg.fillStyle(0x9c8e64, 0.85);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 2.1, f.radiusY * 1.5);
-        tg.lineStyle(1.5, 0xd8c89e, 0.55);
+        tg.fillStyle(0x9a8960, 0.88);
+        tg.fillEllipse(f.x, f.y, f.radiusX * 2.1, f.radiusY * 1.55);
+        tg.lineStyle(2, 0xdfd0a6, 0.55);
         tg.strokeEllipse(f.x, f.y, f.radiusX * 1.85, f.radiusY * 1.3);
+        // Pedras de travessia
+        tg.fillStyle(0xbdb095, 0.85);
+        for (let i = -2; i <= 2; i++) {
+          tg.fillEllipse(f.x + i * 16, f.y + (i % 2) * 10, 12, 7);
+        }
       } else if (f.type === 'rochedo') {
-        tg.fillStyle(0x2b251e, 0.45);
-        tg.fillEllipse(f.x + 5, f.y + 8, f.radiusX * 2.1, f.radiusY * 1.8);
-        tg.fillStyle(0x787166, 1);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 1.8, f.radiusY * 1.5);
-        tg.fillStyle(0x9e9588, 0.8);
-        tg.fillEllipse(f.x - 6, f.y - 5, f.radiusX * 1.1, f.radiusY * 0.8);
+        tg.fillStyle(0x1d1812, 0.44);
+        tg.fillEllipse(f.x + 8, f.y + 9, f.radiusX * 2.1, f.radiusY * 1.7);
+        tg.fillStyle(0x6e675d, 1);
+        tg.fillEllipse(f.x, f.y, f.radiusX * 1.75, f.radiusY * 1.45);
+        tg.fillStyle(0x9c9282, 0.85);
+        tg.fillEllipse(f.x - 8, f.y - 6, f.radiusX * 1.05, f.radiusY * 0.78);
       }
+    }
+  }
+
+  private spawnBattleTrees(battle: BattleState): void {
+    const offsets = [
+      [-0.55, -0.35, 'pine'],
+      [0.48, -0.38, 'oak'],
+      [-0.45, 0.32, 'oak'],
+      [0.52, 0.28, 'cypress'],
+      [0.02, -0.45, 'cypress'],
+      [-0.18, 0.08, 'pine'],
+      [0.24, 0.05, 'oak'],
+      [0.0, 0.42, 'pine'],
+      [-0.72, 0.02, 'cypress'],
+      [0.74, -0.04, 'cypress'],
+    ] as const;
+
+    for (const f of battle.features) {
+      if (f.type !== 'floresta') continue;
+      offsets.forEach(([ox, oy, kind], idx) => {
+        const tx = f.x + ox * f.radiusX * 0.92;
+        const ty = f.y + oy * f.radiusY * 0.92;
+        const frame =
+          battle.terrain === 'floresta' && kind === 'cypress'
+            ? 'battle_tree_pine'
+            : `battle_tree_${kind}`;
+        const img = this.add.image(tx, ty, BATTLE_ATLAS_KEY, frame);
+        img.setOrigin(0.5, 0.82);
+        img.setScale(0.68 + (idx % 3) * 0.14);
+        img.setDepth(5);
+        this.treeRefs.push({ sprite: img, phase: tx * 0.03 + ty * 0.02 });
+      });
     }
   }
 
@@ -153,7 +289,6 @@ export class BattleScene extends Phaser.Scene {
 
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
 
-      // Botão direito em combate emite ordem de movimento ou ataque
       if (pointer.rightButtonDown() && battle.phase === 'active') {
         const hitEnemy = this.findUnitAt(battle, world.x, world.y, 'enemy');
         if (hitEnemy) {
@@ -173,7 +308,6 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
 
-      // Em combate: iniciar seleção múltipla (marquee) ou selecionar unidade
       this.isMarquee = true;
       this.marqueeStart = { x: world.x, y: world.y };
       this.marqueeEnd = { x: world.x, y: world.y };
@@ -242,7 +376,7 @@ export class BattleScene extends Phaser.Scene {
       'wheel',
       (_p: Phaser.Input.Pointer, _gos: unknown[], _dx: number, dy: number) => {
         const cam = this.cameras.main;
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.92 : 1.08), 0.55, 1.8));
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.92 : 1.08), 0.52, 2.0));
       },
     );
   }
@@ -255,9 +389,14 @@ export class BattleScene extends Phaser.Scene {
   ): BattleUnit | null {
     for (const u of battle.units) {
       if (u.side !== side || u.isDestroyed) continue;
-      if (Math.hypot(u.x - x, u.y - y) <= 44) return u;
+      if (Math.hypot(u.x - x, u.y - y) <= 46) return u;
     }
     return null;
+  }
+
+  private pushVfx(p: VfxParticle): void {
+    if (this.vfxPool.length >= 160) return;
+    this.vfxPool.push(p);
   }
 
   update(_time: number, delta: number): void {
@@ -282,217 +421,323 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    this.renderBattleFrame(battle, store.selectedBattleUnitIds, store.settings.atmosphereEnabled);
+    this.renderBattleFrame(battle, store.selectedBattleUnitIds, store.settings.atmosphereEnabled, dt);
   }
 
   private renderBattleFrame(
     battle: BattleState,
     selectedIds: string[],
     atmosphere: boolean,
+    dt: number,
   ): void {
-    const g = this.dynamicGraphics;
-    const fx = this.fxGraphics;
+    const og = this.overlayGraphics;
+    const rg = this.riverAnimGraphics;
     const wg = this.weatherGraphics;
-    g.clear();
-    fx.clear();
+    const lo = this.lightingOverlay;
+    og.clear();
+    rg.clear();
     wg.clear();
+    lo.clear();
+    this.unitBlitter.clear();
+    this.fxBlitter.clear();
 
     for (const lbl of this.routingLabels.values()) lbl.setVisible(false);
     for (const lbl of this.flashLabels.values()) lbl.setVisible(false);
 
-    // Zona de posicionamento pré-batalha (acima do rodapé tático)
-    if (battle.phase === 'deployment') {
-      g.fillStyle(0xc9a227, 0.12);
-      g.lineStyle(2.5, 0xd8b44b, 0.65);
-      g.fillRect(60, 95, 520, battle.fieldHeight - 285);
-      g.strokeRect(60, 95, 520, battle.fieldHeight - 285);
-    }
-
-    // Bosques orgânicos animados com sombra densa e copas sobrepostas
-    const sway = Math.sin(this.animTime * 2.1) * 2.0;
-    const forestOffsets = [
-      [0, 0, 22],
-      [-0.45, -0.35, 18],
-      [0.42, -0.3, 19],
-      [-0.5, 0.25, 17],
-      [0.38, 0.35, 20],
-      [-0.12, -0.52, 16],
-      [0.14, 0.48, 17],
-      [0.62, 0.02, 15],
-      [-0.68, -0.05, 16],
-      [0.05, -0.18, 21],
-      [-0.26, 0.12, 19],
-    ];
+    // Corrente animada nos rios
+    rg.lineStyle(2, 0xbfe4f7, 0.36);
     for (const f of battle.features) {
-      if (f.type !== 'floresta') continue;
-      // Sombra de bosque no solo
-      g.fillStyle(0x1f2814, 0.32);
-      g.fillEllipse(f.x + 8, f.y + 10, f.radiusX * 1.8, f.radiusY * 1.5);
-      for (let i = 0; i < forestOffsets.length; i++) {
-        const [ox, oy, r] = forestOffsets[i];
-        const tx = f.x + ox * f.radiusX * 0.9;
-        const ty = f.y + oy * f.radiusY * 0.9;
-        g.fillStyle(0x213217, 0.48);
-        g.fillEllipse(tx + 4, ty + 7, r * 2, r * 1.1);
-        g.fillStyle(i % 2 === 0 ? 0x2c441e : 0x365225, 0.96);
-        g.fillCircle(tx + sway * (0.6 + (i % 3) * 0.2), ty - 3, r);
-        g.fillStyle(0x4c6e34, 0.78);
-        g.fillCircle(tx - r * 0.22 + sway, ty - r * 0.28, r * 0.62);
+      if (f.type !== 'rio') continue;
+      for (let i = 0; i < 6; i++) {
+        const oy = -f.radiusY + ((i * 68 + this.animTime * 42) % (f.radiusY * 2));
+        rg.beginPath();
+        rg.moveTo(f.x - 10, f.y + oy);
+        rg.lineTo(f.x + 8, f.y + oy + 18);
+        rg.strokePath();
       }
     }
 
-    // Ordenar unidades por Y (perspectiva 2.5D)
+    // Zona de posicionamento pré-batalha (acima do rodapé tático)
+    if (battle.phase === 'deployment') {
+      og.fillStyle(0xc9a227, 0.11);
+      og.lineStyle(2.5, 0xe7c96e, 0.72);
+      og.fillRect(60, 95, 520, battle.fieldHeight - 285);
+      og.strokeRect(60, 95, 520, battle.fieldHeight - 285);
+    }
+
+    // Balanço sutil das árvores ao vento
+    for (const tr of this.treeRefs) {
+      tr.sprite.rotation = Math.sin(this.animTime * 1.7 + tr.phase) * 0.032;
+    }
+
+    // Gerar partículas periódicas de poeira de marcha/choque e folhas ao vento
+    this.dustSpawnTimer += dt;
+    const spawnDust = atmosphere && battle.phase === 'active' && !battle.paused && this.dustSpawnTimer > 0.14;
+    if (spawnDust) this.dustSpawnTimer = 0;
+
+    this.leafSpawnTimer += dt;
+    if (atmosphere && this.leafSpawnTimer > 0.38) {
+      this.leafSpawnTimer = 0;
+      this.pushVfx({
+        kind: 'leaf',
+        x: Math.random() * battle.fieldWidth,
+        y: Math.random() * battle.fieldHeight,
+        vx: 42 + Math.random() * 28,
+        vy: 14 + Math.random() * 14,
+        life: 0,
+        maxLife: 2.2,
+        alpha: 0.72,
+      });
+    }
+
+    // Ordenar e preparar todos os soldados em lote único para Blitter (meta 60 FPS)
     const visibleUnits = battle.units
       .filter((u) => !u.isDestroyed)
       .sort((a, b) => a.y - b.y);
 
+    interface DrawItem {
+      y: number;
+      x: number;
+      frame: string;
+      ox: number;
+      oy: number;
+    }
+    const drawQueue: DrawItem[] = [];
+
     for (const unit of visibleUnits) {
       const faction = FACTION_BY_ID[unit.factionId];
-      const primary = hexToNum(faction.color);
-      const secondary = hexToNum(faction.secondaryColor);
+      const facColor = hexToNum(faction.color);
       const isSelected = selectedIds.includes(unit.id);
+      const ratio = unit.initialSoldiers > 0 ? unit.soldiers / unit.initialSoldiers : 0;
+      const aliveVisualCount = Math.max(1, Math.round(unit.visualSoldiers * ratio));
+
+      // Carimbar soldados caídos no RenderTexture persistente quando houver baixas
+      const prevCount = this.lastVisualCount.get(unit.id);
+      if (prevCount !== undefined && aliveVisualCount < prevCount) {
+        const diff = Math.min(4, prevCount - aliveVisualCount);
+        const facingRight = Math.cos(unit.facing) >= 0;
+        const fallenFrame = getSoldierFrameName(unit.factionId, unit.typeId, 'fallen', facingRight);
+        this.decalStampImg.setFrame(fallenFrame);
+        this.decalStampImg.setOrigin(0.5, 0.75);
+        this.decalStampImg.setAlpha(0.88);
+        for (let k = 0; k < diff; k++) {
+          const sx = unit.x + (Math.random() - 0.5) * 44;
+          const sy = unit.y + (Math.random() - 0.5) * 28;
+          this.decalRT.draw(this.decalStampImg, sx, sy);
+        }
+      }
+      this.lastVisualCount.set(unit.id, aliveVisualCount);
 
       // Linha de destino tático
       if (isSelected && unit.waypoints.length > 0 && battle.phase === 'active') {
-        g.lineStyle(1.8, 0xe7c96e, 0.55);
-        g.beginPath();
-        g.moveTo(unit.x, unit.y);
-        for (const wp of unit.waypoints) g.lineTo(wp.x, wp.y);
-        g.strokePath();
+        og.lineStyle(2, 0xf2d06b, 0.62);
+        og.beginPath();
+        og.moveTo(unit.x, unit.y);
+        for (const wp of unit.waypoints) og.lineTo(wp.x, wp.y);
+        og.strokePath();
       }
 
       // Anel de seleção dourado sob a unidade
       if (isSelected) {
-        g.lineStyle(3, 0xf2d06b, 0.95);
-        g.strokeEllipse(unit.x, unit.y + 4, 78, 42);
+        og.lineStyle(3, 0xf2d06b, 0.95);
+        og.strokeEllipse(unit.x, unit.y + 4, 86, 46);
       }
 
-      // Soldados individuais organizados conforme formação
-      const ratio = unit.initialSoldiers > 0 ? unit.soldiers / unit.initialSoldiers : 0;
-      const aliveVisualCount = Math.max(1, Math.round(unit.visualSoldiers * ratio));
-      const offsets = getFormationOffsets(unit.formation, aliveVisualCount);
-
-      for (let i = 0; i < offsets.length; i++) {
-        const rot = rotateOffset(offsets[i], unit.facing);
-        const bob = Math.sin(unit.animPhase + i * 0.9) * (unit.isEngaged ? 2.5 : 1.1);
-        const sx = unit.x + rot.x;
-        const sy = unit.y + rot.y * 0.65 + bob;
-
-        // Sombra do soldado
-        g.fillStyle(0x000000, 0.35);
-        g.fillEllipse(sx, sy + 6, unit.typeId === 'elefantes_guerra' ? 22 : 10, 5);
-
-        if (unit.typeId === 'elefantes_guerra') {
-          g.fillStyle(0x6e6a63, 1);
-          g.fillEllipse(sx, sy - 4, 22, 14);
-          g.fillStyle(primary, 1);
-          g.fillRect(sx - 6, sy - 12, 12, 9);
-          g.fillStyle(0xf5eedb, 1);
-          g.fillRect(sx + (unit.facing > 1 ? -11 : 8), sy - 2, 5, 2);
-        } else if (unit.typeId === 'cavalaria') {
-          g.fillStyle(0x6d4a2d, 1);
-          g.fillEllipse(sx, sy, 14, 7);
-          g.fillStyle(primary, 1);
-          g.fillCircle(sx, sy - 6, 4);
-          g.fillStyle(secondary, 1);
-          g.fillCircle(sx, sy - 10, 2.5);
-        } else if (unit.typeId === 'maquinas_cerco') {
-          g.fillStyle(0x6f4a24, 1);
-          g.fillRect(sx - 9, sy - 6, 18, 9);
-          g.lineStyle(2, 0xd8c392, 1);
-          g.beginPath();
-          g.moveTo(sx - 10, sy - 2);
-          g.lineTo(sx + 10, sy - 2);
-          g.strokePath();
-        } else {
-          // Infantaria / Legionários / Lanceiros / Arqueiros
-          g.fillStyle(primary, 1);
-          g.fillCircle(sx, sy - 2, 4.2);
-          // Escudo scutum (fechado por cima se em Testudo)
-          if (unit.formation === 'testudo') {
-            g.fillStyle(primary, 0.95);
-            g.lineStyle(1, secondary, 0.95);
-            g.fillRect(sx - 5, sy - 9, 10, 7);
-            g.strokeRect(sx - 5, sy - 9, 10, 7);
-          } else {
-            g.fillStyle(primary, 1);
-            g.lineStyle(0.8, secondary, 0.9);
-            g.fillRect(sx + (unit.side === 'player' ? 2 : -6), sy - 5, 4.5, 8);
-            g.strokeRect(sx + (unit.side === 'player' ? 2 : -6), sy - 5, 4.5, 8);
-          }
-          // Elmo / cabeça
-          g.fillStyle(0xcbb283, 1);
-          g.fillCircle(sx, sy - 6.5, 2.6);
+      // Poeira e faíscas no choque corpo a corpo ou em carga
+      if (spawnDust) {
+        if (unit.isCharging || unit.waypoints.length > 0) {
+          this.pushVfx({
+            kind: 'dust',
+            x: unit.x + (Math.random() - 0.5) * 42,
+            y: unit.y + (Math.random() - 0.5) * 22,
+            vx: -Math.cos(unit.facing) * 18 + (Math.random() - 0.5) * 14,
+            vy: -14 - Math.random() * 10,
+            life: 0,
+            maxLife: unit.isCharging ? 0.95 : 0.72,
+            alpha: unit.isCharging ? 0.68 : 0.42,
+          });
+        }
+        if (unit.isEngaged) {
+          this.pushVfx({
+            kind: 'spark',
+            x: unit.x + Math.cos(unit.facing) * 16 + (Math.random() - 0.5) * 26,
+            y: unit.y + (Math.random() - 0.5) * 22 - 8,
+            vx: (Math.random() - 0.5) * 60,
+            vy: -32 - Math.random() * 35,
+            life: 0,
+            maxLife: 0.35,
+            alpha: 0.95,
+          });
+          this.pushVfx({
+            kind: 'dust',
+            x: unit.x + (Math.random() - 0.5) * 34,
+            y: unit.y + (Math.random() - 0.5) * 18,
+            vx: (Math.random() - 0.5) * 24,
+            vy: -18 - Math.random() * 12,
+            life: 0,
+            maxLife: 0.85,
+            alpha: 0.55,
+          });
         }
       }
 
-      // Estandarte / bandeira animada da unidade
-      const flagWave = Math.sin(this.animTime * 5 + unit.x * 0.05) * 3;
-      g.lineStyle(2, 0xd8b44b, 1);
-      g.beginPath();
-      g.moveTo(unit.x, unit.y - 2);
-      g.lineTo(unit.x, unit.y - 34);
-      g.strokePath();
-      g.fillStyle(unit.isRouting ? 0x6e665e : primary, 1);
-      g.fillRect(unit.x, unit.y - 33, 15, 10 + flagWave * 0.25);
+      // Soldados individuais na formação
+      const offsets = getFormationOffsets(unit.formation, aliveVisualCount);
+      const facingRight = Math.cos(unit.facing) >= 0;
+      const fSize = getUnitFrameSize(unit.typeId);
+      const isMoving = unit.waypoints.length > 0 && !unit.isEngaged;
+      const canTestudo =
+        unit.formation === 'testudo' &&
+        unit.typeId !== 'cavalaria' &&
+        unit.typeId !== 'elefantes_guerra' &&
+        unit.typeId !== 'maquinas_cerco' &&
+        unit.typeId !== 'arqueiros';
 
-      // Barras compactas de efetivo e moral
-      const barW = 46;
+      for (let i = 0; i < offsets.length; i++) {
+        const rot = rotateOffset(offsets[i], unit.facing);
+        // Micro-jitter determinístico por soldado para aspecto orgânico realista
+        const jx = Math.sin(i * 12.9898 + unit.id.length) * 1.6;
+        const jy = Math.cos(i * 78.233 + unit.id.length) * 1.1;
+        const bob = Math.sin(unit.animPhase + i * 0.85) * (unit.isEngaged ? 1.8 : isMoving ? 1.4 : 0.4);
+        const sx = unit.x + rot.x + jx;
+        const sy = unit.y + rot.y * 0.65 + jy + bob;
+
+        const pose = canTestudo
+          ? 'testudo'
+          : unit.isEngaged
+            ? (Math.floor(this.animTime * 4.5 + i) % 2 === 0 ? 'fight' : 'march0')
+            : isMoving
+              ? (Math.floor(this.animTime * 4.2 + i * 0.7) % 2 === 0 ? 'march0' : 'march1')
+              : 'march0';
+
+        const frame = getSoldierFrameName(unit.factionId, unit.typeId, pose, facingRight);
+        drawQueue.push({
+          x: sx,
+          y: sy,
+          frame,
+          ox: fSize.w / 2,
+          oy: fSize.h - 7,
+        });
+      }
+
+      // Estandarte animado no centro da coorte
+      const bannerFrame = `banner_${unit.factionId}_${Math.floor(this.animTime * 3.5 + unit.x * 0.02) % 2}`;
+      drawQueue.push({
+        x: unit.x,
+        y: unit.y - 2,
+        frame: bannerFrame,
+        ox: 10,
+        oy: 54,
+      });
+
+      // Barras compactas de efetivo/moral com a COR REAL DA FACÇÃO
+      const barW = 50;
       const barX = unit.x - barW / 2;
-      const barY = unit.y + 24;
-      g.fillStyle(0x140e0a, 0.85);
-      g.fillRect(barX - 1, barY - 1, barW + 2, 10);
-      g.fillStyle(unit.side === 'player' ? 0xb83030 : 0x2c78a0, 1);
-      g.fillRect(barX, barY, barW * Math.max(0, ratio), 4);
+      const barY = unit.y + 28;
+      og.fillStyle(0x140e0a, 0.88);
+      og.fillRect(barX - 1, barY - 1, barW + 2, 10);
+      og.fillStyle(facColor, 1);
+      og.fillRect(barX, barY, barW * Math.max(0, ratio), 4);
       const moraleRatio = unit.maxMorale > 0 ? unit.morale / unit.maxMorale : 0;
-      g.fillStyle(unit.isRouting ? 0xa3a3a3 : 0xd8b44b, 1);
-      g.fillRect(barX, barY + 5, barW * Math.max(0, moraleRatio), 3);
+      og.fillStyle(unit.isRouting ? 0xa3a3a3 : 0xe7c96e, 1);
+      og.fillRect(barX, barY + 5, barW * Math.max(0, moraleRatio), 3);
 
       if (unit.isRouting) {
         let rt = this.routingLabels.get(unit.id);
         if (!rt) {
           rt = this.add
-            .text(unit.x, unit.y - 44, 'EM FUGA', {
+            .text(unit.x, unit.y - 54, 'EM FUGA', {
               fontFamily: 'Cinzel, Georgia, serif',
               fontSize: '11px',
               color: '#F5E6C4',
               backgroundColor: '#5A1111',
               padding: { x: 4, y: 1 },
             })
-            .setOrigin(0.5);
+            .setOrigin(0.5)
+            .setDepth(13);
           this.routingLabels.set(unit.id, rt);
         }
-        rt.setPosition(unit.x, unit.y - 44).setVisible(true);
+        rt.setPosition(unit.x, unit.y - 54).setVisible(true);
       }
     }
 
-    // Projéteis em arco parabólico
+    // Ordenar globalmente por Y para profundidade 2.5D perfeita entre coortes engajadas
+    drawQueue.sort((a, b) => a.y - b.y);
+    for (const item of drawQueue) {
+      this.unitBlitter.create(item.x - item.ox, item.y - item.oy, item.frame);
+    }
+
+    // Projéteis em salva múltipla (3 flechas por salva) + crateras de pedra persistentes
     for (const p of battle.projectiles) {
       const arcOffset = Math.sin(p.progress * Math.PI) * p.arcHeight;
+      const goingRight = p.targetX >= p.startX;
+
       // Sombra no solo
-      fx.fillStyle(0x000000, 0.25);
-      fx.fillEllipse(p.x, p.y, p.kind === 'stone' ? 8 : 5, 3);
-      // Projétil elevado
+      og.fillStyle(0x000000, 0.24);
+      og.fillEllipse(p.x, p.y, p.kind === 'stone' ? 9 : 14, 4);
+
       if (p.kind === 'stone') {
-        fx.fillStyle(0xd8c9a8, 1);
-        fx.fillCircle(p.x, p.y - arcOffset, 4.5);
+        this.fxBlitter.create(p.x - 7, p.y - arcOffset - 7, 'stone');
+        if (p.progress > 0.88 && !this.seenProjectileIds.has(p.id)) {
+          this.seenProjectileIds.add(p.id);
+          this.decalStampImg.setFrame('crater').setOrigin(0.5, 0.5).setAlpha(0.7);
+          this.decalRT.draw(this.decalStampImg, p.targetX, p.targetY);
+          if (this.shakeTimer <= 0) this.shakeTimer = 0.14;
+        }
       } else {
-        fx.lineStyle(2, 0xf2e3c2, 0.95);
-        fx.beginPath();
-        fx.moveTo(p.x - 6, p.y - arcOffset);
-        fx.lineTo(p.x + 6, p.y - arcOffset);
-        fx.strokePath();
+        const frame = goingRight ? 'arrow_R' : 'arrow_L';
+        for (const [ox, oy] of [
+          [0, 0],
+          [-10, -7],
+          [8, 6],
+        ] as const) {
+          this.fxBlitter.create(p.x + ox - 11, p.y + oy - arcOffset - 4, frame);
+        }
+        if (p.progress > 0.9 && !this.seenProjectileIds.has(p.id)) {
+          this.seenProjectileIds.add(p.id);
+          this.decalStampImg.setFrame(frame).setOrigin(0.5, 0.5).setAlpha(0.55);
+          this.decalRT.draw(
+            this.decalStampImg,
+            p.targetX + (Math.random() - 0.5) * 20,
+            p.targetY + (Math.random() - 0.5) * 14,
+          );
+        }
       }
     }
+    if (this.seenProjectileIds.size > 120) {
+      this.seenProjectileIds.clear();
+    }
 
-    // Flashes e avisos de combate (CARGA!, FLANCO, RETAGUARDA) sem sobreposição
+    // Atualizar e desenhar pool de VFX
+    for (let i = this.vfxPool.length - 1; i >= 0; i--) {
+      const vp = this.vfxPool[i];
+      vp.life += dt;
+      if (vp.life >= vp.maxLife) {
+        this.vfxPool.splice(i, 1);
+        continue;
+      }
+      vp.x += vp.vx * dt;
+      vp.y += vp.vy * dt;
+      const t = 1 - vp.life / vp.maxLife;
+      const bob = this.fxBlitter.create(
+        vp.x - (vp.kind === 'dust' ? 12 : 7),
+        vp.y - (vp.kind === 'dust' ? 12 : 7),
+        vp.kind,
+      );
+      bob.setAlpha(vp.alpha * t);
+    }
+
+    // Flashes e avisos de combate (pooled)
     const shownLabels = new Set<string>();
     for (const fl of battle.flashes) {
-      fx.fillStyle(hexToNum(fl.color), Math.min(1, fl.timer * 2));
-      fx.fillCircle(fl.x, fl.y, 9 * (1 - Math.min(0.6, fl.timer * 0.4)));
+      if (fl.label === 'CARGA!' && this.shakeTimer <= 0 && fl.timer > 0.55) {
+        this.shakeTimer = 0.18;
+      }
+      og.fillStyle(hexToNum(fl.color), Math.min(0.85, fl.timer * 1.8));
+      og.fillCircle(fl.x, fl.y, 11 * (1 - Math.min(0.65, fl.timer * 0.4)));
       if (fl.label && !shownLabels.has(fl.label)) {
         shownLabels.add(fl.label);
-        const floatY = fl.y - 46 - shownLabels.size * 14 - (0.6 - Math.min(0.6, fl.timer)) * 18;
+        const floatY = fl.y - 54 - shownLabels.size * 14 - (0.6 - Math.min(0.6, fl.timer)) * 18;
         let t = this.flashLabels.get(fl.label);
         if (!t) {
           t = this.add
@@ -504,7 +749,8 @@ export class BattleScene extends Phaser.Scene {
               stroke: '#140E09',
               strokeThickness: 3,
             })
-            .setOrigin(0.5);
+            .setOrigin(0.5)
+            .setDepth(13);
           this.flashLabels.set(fl.label, t);
         }
         t.setPosition(fl.x, floatY).setColor(fl.color).setVisible(true);
@@ -517,37 +763,71 @@ export class BattleScene extends Phaser.Scene {
       const y = Math.min(this.marqueeStart.y, this.marqueeEnd.y);
       const w = Math.abs(this.marqueeEnd.x - this.marqueeStart.x);
       const h = Math.abs(this.marqueeEnd.y - this.marqueeStart.y);
-      fx.fillStyle(0xd8b44b, 0.14);
-      fx.lineStyle(2, 0xe7c96e, 0.9);
-      fx.fillRect(x, y, w, h);
-      fx.strokeRect(x, y, w, h);
+      og.fillStyle(0xd8b44b, 0.14);
+      og.lineStyle(2, 0xe7c96e, 0.9);
+      og.fillRect(x, y, w, h);
+      og.strokeRect(x, y, w, h);
     }
 
-    // Nuvens e clima (Chuva / Neblina)
+    // Micro-shake sutil de impacto (usando shake nativo em vez de followOffset)
+    if (this.shakeTimer > 0) {
+      this.shakeTimer -= dt;
+      if (this.shakeTimer > 0.1 && this.shakeTimer < 0.18) {
+        this.cameras.main.shake(90, 0.0022);
+      }
+    }
+
+    // Nuvens em movimento
     for (const c of this.clouds) {
       c.img.setVisible(atmosphere);
       if (!atmosphere) continue;
-      c.img.x += c.speed * 0.016;
-      if (c.img.x > battle.fieldWidth + 200) c.img.x = -200;
+      c.img.x += c.speed * dt;
+      if (c.img.x > battle.fieldWidth + 320) c.img.x = -320;
     }
 
+    // Bancos visíveis de neblina móvel quando clima === 'neblina'
+    const isFog = atmosphere && battle.weather === 'neblina';
+    for (const m of this.mistBanks) {
+      m.img.setVisible(isFog);
+      if (!isFog) continue;
+      m.img.setAlpha(m.baseAlpha);
+      m.img.x += m.speed * dt;
+      if (m.img.x > battle.fieldWidth + 460) m.img.x = -460;
+    }
+
+    // Clima e iluminação dinâmica
     if (atmosphere && battle.weather === 'chuva') {
-      wg.lineStyle(1.2, 0xbcd8ee, 0.42);
+      wg.lineStyle(1.3, 0xc8e2f6, 0.48);
       for (const r of this.rainDrops) {
-        r.y += r.speed * 0.016;
-        r.x -= r.speed * 0.004;
+        r.y += r.speed * dt;
+        r.x -= r.speed * 0.24 * dt;
         if (r.y > battle.fieldHeight) {
-          r.y = -20;
+          r.y = -24;
           r.x = Math.random() * battle.fieldWidth;
         }
         wg.beginPath();
         wg.moveTo(r.x, r.y);
-        wg.lineTo(r.x - 4, r.y + r.len);
+        wg.lineTo(r.x - 5, r.y + r.len);
         wg.strokePath();
       }
-    } else if (atmosphere && battle.weather === 'neblina') {
-      wg.fillStyle(0xeae2d3, 0.14);
-      wg.fillRect(0, 0, battle.fieldWidth, battle.fieldHeight);
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 8 + Math.random() * 6;
+        this.lightningFlash = 0.28;
+      }
+      if (this.lightningFlash > 0) {
+        this.lightningFlash -= dt * 1.4;
+        lo.fillStyle(0xe8f2ff, Math.max(0, this.lightningFlash));
+        lo.fillRect(0, 0, this.scale.width, this.scale.height);
+      }
+    } else if (isFog) {
+      lo.fillStyle(0xe6dfd0, 0.14);
+      lo.fillRect(0, 0, this.scale.width, this.scale.height);
+    } else if (atmosphere) {
+      // Leve oscilação solar dourada em dias ensolarados
+      const pulse = 0.035 + Math.sin(this.animTime * 0.5) * 0.015;
+      lo.fillStyle(0xffdfb0, pulse);
+      lo.fillCircle(this.scale.width * 0.16, this.scale.height * 0.12, Math.max(this.scale.width, this.scale.height) * 0.55);
     }
   }
 }

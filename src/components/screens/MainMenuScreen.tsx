@@ -24,12 +24,13 @@ export function MainMenuScreen() {
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(95deg, rgba(18,12,8,0.92) 0%, rgba(24,16,11,0.78) 42%, rgba(20,14,9,0.22) 78%, rgba(16,11,7,0.45) 100%)',
+            'linear-gradient(96deg, rgba(16,10,6,0.92) 0%, rgba(22,14,9,0.72) 38%, rgba(20,14,9,0.16) 76%, rgba(14,9,5,0.42) 100%)',
         }}
       />
+      <div className="sun-dust-layer absolute inset-0" />
 
-      <div className="relative z-10 max-w-xl w-full ml-10 md:ml-20 p-10 surface-warroom surface-bronze-frame rounded-sm">
-        <div className="flex items-center gap-4 mb-5">
+      <div className="relative z-10 max-w-xl w-full ml-8 md:ml-16 xl:ml-24 p-9 md:p-10 surface-warroom surface-bronze-frame roman-ornate-frame rounded-sm">
+        <div className="flex items-center gap-4 mb-5 relative z-10">
           <div className="w-14 h-14 wax-seal rounded-full flex items-center justify-center text-gold-300 shrink-0">
             <AquilaIcon size={32} />
           </div>
@@ -43,15 +44,15 @@ export function MainMenuScreen() {
           </div>
         </div>
 
-        <h2 className="font-display text-lg md:text-xl text-gold-300 tracking-[0.18em] uppercase mb-3">
+        <h2 className="font-display text-lg md:text-xl text-gold-300 tracking-[0.18em] uppercase mb-3 relative z-10">
           {ptBR.app.subtitle}
         </h2>
-        <div className="roman-divider mb-5" />
-        <p className="text-lg text-marble-200/90 leading-relaxed mb-8">
+        <div className="roman-divider mb-5 relative z-10" />
+        <p className="text-lg text-marble-200/95 leading-relaxed mb-8 relative z-10">
           {ptBR.app.tagline}. Comande províncias, gerencie tributos, negocie com potências rivais e lidere suas legiões em batalhas táticas em tempo real.
         </p>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 relative z-10">
           {latestSave && (
             <button
               type="button"
@@ -100,9 +101,9 @@ export function MainMenuScreen() {
           </button>
         </div>
 
-        <div className="mt-8 pt-4 border-t border-bronze-700/60 flex items-center justify-between text-xs text-marble-400">
+        <div className="mt-8 pt-4 border-t border-bronze-700/60 flex items-center justify-between text-xs text-marble-300 relative z-10">
           <span>{ptBR.app.version}</span>
-          <span>Responsivo: 1280×720 até 4K UHD</span>
+          <span>Full HD • Ultrawide 21:9 • 4K UHD</span>
         </div>
       </div>
     </div>

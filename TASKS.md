@@ -48,7 +48,17 @@
 - [x] Aplicar correções de QA `v0.1.1` (P0: múltiplos exércitos defensores/recuo e `WarConfirmModal`; P1: `TopCommandBar` e `EXTORSIVA` em `1280×712`, rodapé fixo em `TurnReportModal`, enquadramento HUD-safe e ritmo `1x` na batalha; P2: `ArmyPanel` recolhível com prévia inimiga, poeira de marcha, textos e *pooling* de labels + reset de estado em `BattleScene`)
 - [x] Validar `npx tsc --noEmit` e `npm run build`
 
-## Pós-MVP (Fases 7, 8 e 9)
+## FASE 7 — Elevação Artística AAA (`v0.2.0`)
+- [x] Auditar visualmente todas as telas no navegador e congelar 13 screenshots **ANTES** (`1920×1080` e `3440×1440`)
+- [x] Criar catálogo completo `ART_ASSET_CATALOG.md` (ativos integrados, derivados prontos para *drop-in*, atlas procedurais e expansões futuras com prompts individuais)
+- [x] Preparar 11 novos ativos HD (`tex_ocean_mediterranean`, `tex_land_*`, `battle_terrain_*`, `tex_parchment_grain`, `portrait_general_scipio`, `victory_triumph`, `defeat_ruins`)
+- [x] Reconstruir mapa estratégico como maquete 3D viva (`mapDioramaBuilder.ts`, `mapSpriteFactory.ts`, `StrategicMapScene.ts`) com litoral orgânico, biomas pintados, cidades arquitetônicas, faróis, navios com esteira em V, bosques animados e nuvens em 2 camadas
+- [x] Reconstruir batalha tática em lote único `Blitter` (`battleSpriteFactory.ts`, `BattleScene.ts`) com ~450–600 soldados, estandartes, `RenderTexture` persistente de baixas/flechas/crateras, terreno panorâmico `1920×1080`/`3440×1440`, poeira, faíscas, vento, neblina móvel e chuva com relâmpagos
+- [x] Elevar todas as telas e modais React (`tex_parchment_grain`, `.roman-ornate-frame`, `.roman-range`, `SaveIcon` códice selado, `HeavyArmorIcon`, medidores diplomáticos/financeiros, botões políticos simétricos, retratos distintos, banners de vitória/derrota)
+- [x] Capturar 13 screenshots **DEPOIS**, validar `tsc`, `build`, Vitest (`22/22`) e Playwright E2E (`1280×712` a `3840×2160`) com 0 erros
+
+## Pós-MVP (Fases 8 e 9)
+- [ ] Substituir os 7 ativos derivados HD por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Expandir mapa de 8 para as 14 regiões históricas do Mediterrâneo Antigo
 - [ ] Batalhas navais e administração de frotas
 - [ ] Corridas de bigas e arenas de gladiadores

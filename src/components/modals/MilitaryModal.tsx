@@ -53,14 +53,14 @@ export function MilitaryModal() {
                   <img
                     src={army.general.portrait}
                     alt={army.general.name}
-                    className="w-14 h-14 object-cover rounded-sm border-2 border-bronze-700"
+                    className="w-16 h-16 object-cover rounded-sm border-2 border-gold-600 shadow-md"
                   />
                   <div>
                     <h3 className="font-display text-lg font-bold text-imperial-800">
                       {army.name}
                     </h3>
                     <div className="text-xs text-bronze-800">
-                      Posição: {TERRITORY_BY_ID[army.territoryId]?.name ?? army.territoryId} • {getArmyTotalSoldiers(army)} soldados • Soldo: {upkeep} den.
+                      Posição: <strong>{TERRITORY_BY_ID[army.territoryId]?.name ?? army.territoryId}</strong> • {getArmyTotalSoldiers(army)} soldados • Soldo: {upkeep} den.
                     </div>
                   </div>
                 </div>
@@ -85,7 +85,7 @@ export function MilitaryModal() {
                   type="text"
                   value={draft}
                   onChange={(e) => setDraftNames((d) => ({ ...d, [army.id]: e.target.value }))}
-                  className="px-2.5 py-1 bg-ivory-100 border border-bronze-500 rounded-sm text-sm text-warroom-950"
+                  className="roman-input px-2.5 py-1 rounded-sm text-sm"
                 />
                 <button
                   type="button"
@@ -116,16 +116,30 @@ export function MilitaryModal() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {army.units.map((u) => {
                   const def = UNIT_BY_ID[u.typeId];
+                  const hpPct = u.maxSoldiers > 0 ? Math.min(100, (u.soldiers / u.maxSoldiers) * 100) : 0;
+                  const morPct = Math.min(100, Math.max(0, u.morale));
                   return (
                     <div
                       key={u.id}
-                      className="p-2 bg-ivory-100/90 border border-bronze-400 rounded-sm flex items-center gap-2 text-xs"
+                      className="p-2.5 bg-ivory-100/90 border border-bronze-500/80 rounded-sm flex items-start gap-2.5 text-xs"
                     >
-                      <UnitIcon typeId={u.typeId} size={15} />
+                      <span className="w-7 h-7 rounded-sm bg-warroom-900 text-gold-300 border border-gold-600/60 flex items-center justify-center shrink-0 mt-0.5">
+                        <UnitIcon typeId={u.typeId} size={15} />
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <div className="font-display font-bold text-warroom-950 truncate">{def.name}</div>
-                        <div className="text-bronze-800">
-                          {u.soldiers}/{u.maxSoldiers} • XP {u.experience} • Moral {u.morale}
+                        <div className="flex justify-between gap-1">
+                          <span className="font-display font-bold text-warroom-950 truncate">{def.name}</span>
+                          <span className="text-[10px] font-bold text-bronze-800 shrink-0">XP {u.experience}</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-marble-300 rounded-full overflow-hidden mt-1">
+                          <div className="h-full bg-imperial-700" style={{ width: `${hpPct}%` }} />
+                        </div>
+                        <div className="h-1 w-full bg-marble-300 rounded-full overflow-hidden mt-0.5">
+                          <div className="h-full bg-gold-500" style={{ width: `${morPct}%` }} />
+                        </div>
+                        <div className="text-[10px] text-bronze-800 flex justify-between mt-1">
+                          <span>{u.soldiers}/{u.maxSoldiers}</span>
+                          <span>Moral {u.morale}</span>
                         </div>
                       </div>
                     </div>
@@ -142,7 +156,7 @@ export function MilitaryModal() {
 
 function SummaryTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-warroom-900 text-ivory-100 border border-bronze-600 rounded-sm p-3 text-center">
+    <div className="bg-gradient-to-b from-warroom-800 to-warroom-950 text-ivory-100 border border-bronze-600 rounded-sm p-3 text-center shadow-md">
       <div className="font-display text-[10px] uppercase text-gold-400 tracking-wider">{label}</div>
       <div className="font-serif text-2xl font-bold mt-0.5">{value}</div>
     </div>

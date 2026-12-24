@@ -34,39 +34,40 @@ Toda a experiência visual evoca uma **sala de comando militar romana ao entarde
 
 ---
 
-## 4. Diretrizes de Renderização 2.5D
+## 4. Diretrizes de Renderização 2.5D (v0.2.0 — Maquete Viva)
 
-### 4.1 Mapa Estratégico
-- Mar com gradiente radial profundo, ondas procedurais contínuas, linhas náuticas sutis e rosa dos ventos clássica.
-- Territórios com chanfro litorâneo 2.5D, sombra projetada sobre a água, fronteiras políticas dinâmicas e textura cartográfica sutil.
-- Cadeias montanhosas sombreadas, grupos de pinheiros/ciprestes balançando ao vento, rios sinuosos com brilho, estradas romanas em pedra e rotas comerciais animadas.
+### 4.1 Mapa Estratégico (Maquete Tridimensional Viva)
+- Mar com textura cartográfica pintada à mão (`tex_ocean_mediterranean.jpg`), batimetria turquesa costeira, espuma animada, linhas náuticas douradas e rosa dos ventos clássica.
+- Territórios com **contornos costeiros orgânicos subdivididos deterministicamente** (sem frestas nas fronteiras internas), texturas de relevo pintadas por bioma (`tex_land_mediterranean.jpg`, `tex_land_forest_north.jpg`, `tex_land_arid_africa.jpg`), sombra 2.5D profunda e falésia/bevel tridimensional de maquete.
+- Cordilheiras multi-picos esculpidas com face solar quente/fria e cumes nevados, bosques mediterrâneos em sprites com balanço ao vento, rios sinuosos estendidos até a foz, estradas romanas em curva pavimentadas com pontes, miniaturas arquitetônicas de cidades que evoluem com construções (muralhas, aqueduto, anfiteatro), portos com farol e **embarcações animadas com esteira em V**.
+- Nuvens volumétricas em 2 camadas (sombra paralaxe deslocada + nuvem luminosa) e brilho solar mediterrâneo sutil.
 - Névoa de guerra suave em tom sépia/pergaminho envelhecido (sem escurecer totalmente a geografia).
 
-### 4.2 Campo de Batalha Tático
-- Perspectiva 2.5D inclinada com profundidade (`y` ordena desenho).
-- Colinas com anéis topográficos sombreados indicando vantagem de elevação.
-- Soldados desenhados individualmente (14–28 por unidade) com sombra oval, animação de marcha/ataque/defesa/retirada, escudos na cor da facção, bandeira tremulando e formação `Testudo` claramente reconhecível com teto de escudos fechados.
-- Partículas douradas de poeira, projéteis em arco parabólico com sombra no solo, chuva/neblina dinâmica conforme o clima.
+### 4.2 Campo de Batalha Tático (60 FPS em Lote `Blitter`)
+- Terreno panorâmico pintado à mão (`battle_terrain_plains.jpg`, `battle_terrain_hills.jpg`, `battle_terrain_forest.jpg`) estendido além das bordas da arena para eliminar faixas vazias em Full HD e **Ultrawide `3440×1440`**.
+- **Centenas de soldados (~450–600 figuras simultâneas)** renderizados a partir de atlas único `CanvasTexture` (`battle_sprites_atlas`) via `Phaser.GameObjects.Blitter` (1 draw call WebGL), com frames direcionais `_R`/`_L`, escudos históricos diferenciados (`scutum`, redondo púnico, oval celta), lanças, arcos, cavalos em galope, elefantes blindados, balistas e teto fechado em `Testudo`.
+- `RenderTexture` persistente carimba soldados caídos, flechas cravadas e crateras de impacto no solo.
+- Efeitos atmosféricos e VFX: poeira de marcha/carga, faíscas metálicas douradas nos choques, salvas múltiplas de flechas com rastro e sombra, vento com pólen/folhas, bancos móveis de **neblina translúcida**, chuva inclinada com relâmpagos sutis e iluminação solar dinâmica.
+- Cores reais da facção inimiga aplicadas tanto nos estandartes/escudos quanto na barra superior de equilíbrio de forças (`BattleHUD`).
 
 ---
 
-## 5. Assets Originais e Organização para Substituição Futura
+## 5. Assets Originais e Catálogo Completo
 
-Os recursos gráficos ficam centralizados em `public/assets/images/`:
-- `hero_command_room.jpg` — Pintura clássica da sala de comando romana (Menu Principal / Nova Campanha).
-- `portrait_commander_rome.jpg` — Retrato do comandante romano.
-- `portrait_ruler_carthage.jpg` — Retrato de Amílcar Barca (Cartago).
-- `portrait_ruler_gaul.jpg` — Retrato de Breno dos Arvernos (Gália).
-- `portrait_senator_rome.jpg` — Retrato do senador da Cúria Romana.
+Todos os recursos gráficos residem em `public/assets/images/` e são catalogados integralmente (com dimensões, formatos, nomes de arquivo, status e prompts individuais) em [`ART_ASSET_CATALOG.md`](ART_ASSET_CATALOG.md):
+- **Key Art & Cenas:** `hero_command_room.jpg`, `victory_triumph.jpg`, `defeat_ruins.jpg`.
+- **Retratos:** `portrait_commander_rome.jpg`, `portrait_general_scipio.jpg`, `portrait_ruler_carthage.jpg`, `portrait_ruler_gaul.jpg`, `portrait_senator_rome.jpg`.
+- **Texturas Cartográficas e Terrenos de Batalha:** `tex_ocean_mediterranean.jpg`, `tex_land_mediterranean.jpg`, `tex_land_forest_north.jpg`, `tex_land_arid_africa.jpg`, `battle_terrain_plains.jpg`, `battle_terrain_hills.jpg`, `battle_terrain_forest.jpg`, `tex_parchment_grain.jpg`.
 
-Todos os ícones de HUD são componentes SVG originais em `src/components/icons/RomanIcons.tsx`, facilmente substituíveis por ícones ilustrados em fases futuras sem alterar os componentes de negócio.
+Todos os ícones de HUD são componentes SVG originais em `src/components/icons/RomanIcons.tsx` (incluindo `SaveIcon` remodelado como códice/pergaminho selado e `HeavyArmorIcon` distinto para infantaria pesada), com molduras arquitetônicas `.roman-ornate-frame` e zero emojis.
 
 ---
 
 ## 6. Resoluções Suportadas
 
-Layout fluido de tela cheia (`100vw × 100vh`) com `Phaser.Scale.RESIZE`:
-- `1920x1080` (Full HD — referência principal)
-- `2560x1440` (QHD)
-- `3440x1440` (Ultrawide 21:9)
-- `3840x2160` (4K UHD)
+Layout fluido de tela cheia (`100vw × 100vh`) com `Phaser.Scale.RESIZE` e reenquadramento automático:
+- `1280×720` (Notebooks compactos)
+- `1920×1080` (Full HD — referência principal)
+- `2560×1440` (QHD)
+- `3440×1440` (Ultrawide 21:9 — prioridade visual)
+- `3840×2160` (4K UHD)

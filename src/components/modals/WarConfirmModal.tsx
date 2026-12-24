@@ -1,5 +1,5 @@
 import { ModalFrame } from './ModalFrame';
-import { GladiusIcon, RevoltIcon } from '@/components/icons/RomanIcons';
+import { CrossedSwordsIcon, GladiusIcon } from '@/components/icons/RomanIcons';
 import { FACTION_BY_ID, TERRITORY_BY_ID } from '@/core/dataRegistry';
 import { computeVisibilityMap } from '@/campaign/fogOfWar';
 import { getArmiesInTerritory, getArmyTotalSoldiers } from '@/military/militarySystem';
@@ -29,12 +29,13 @@ export function WarConfirmModal() {
   const enemyArmySoldiers = enemyArmies.reduce((sum, a) => sum + getArmyTotalSoldiers(a), 0);
   const estGarrison = Math.max(60, Math.min(150, Math.round(targetState.garrisonPower * 0.65)));
   const totalEnemyEst = enemyArmySoldiers + estGarrison;
+  const armyLabel = enemyArmies.length === 1 ? '1 exército' : `${enemyArmies.length} exércitos`;
 
   return (
     <ModalFrame
       testId="modal-war-confirm"
-      title="Declaração de Guerra"
-      subtitle={`Invasão de ${targetDef.name} (${rivalDef.name})`}
+      title="Ultimato de Guerra"
+      subtitle={`Invasão de ${targetDef.name} — ${rivalDef.name}`}
       onClose={cancelWarConfirmation}
       maxWidthClass="max-w-xl"
       footer={
@@ -59,41 +60,50 @@ export function WarConfirmModal() {
         </div>
       }
     >
-      <div className="flex items-center gap-4 surface-parchment p-4 rounded-sm mb-4">
+      <div
+        className="flex items-center gap-4 p-4 rounded-sm mb-4 text-ivory-100 border-2 border-gold-500/70"
+        style={{ background: `linear-gradient(135deg, ${rivalDef.color} 0%, #1C140E 100%)` }}
+      >
         <img
           src={rivalDef.ruler.portrait}
           alt={rivalDef.ruler.name}
-          className="w-16 h-16 object-cover rounded-sm border-2 border-bronze-700 shrink-0"
+          className="w-16 h-16 object-cover rounded-sm border-2 border-gold-400 shrink-0 shadow-md"
         />
         <div className="min-w-0">
-          <div className="font-display text-base font-bold text-imperial-800">
+          <div className="font-display text-base font-bold text-gold-300">
             {rivalDef.name}
           </div>
-          <div className="text-sm text-warroom-950 font-semibold">
+          <div className="text-sm text-ivory-100 font-semibold">
             {rivalDef.ruler.name} — {rivalDef.ruler.title}
           </div>
-          <div className="text-xs text-bronze-800 mt-0.5">
-            Estado atual: <strong>{rel.status === 'alianca' ? 'Aliança' : 'Paz'}</strong> (Relação {rel.score}/100)
+          <div className="text-xs text-marble-200 mt-0.5">
+            Estado atual: <strong>{rel.status === 'alianca' ? 'Aliança' : 'Paz'}</strong> (Relação {rel.score > 0 ? `+${rel.score}` : rel.score})
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="surface-parchment p-3 rounded-sm text-center">
-          <div className="font-display text-[10px] uppercase text-bronze-700">Sua Legião</div>
+        <div className="surface-parchment p-3.5 rounded-sm text-center border-t-4 border-t-imperial-700">
+          <div className="font-display text-[10px] uppercase text-bronze-700 font-bold">Sua Legião</div>
           <div className="font-serif text-2xl font-bold text-imperial-800 mt-0.5">
             {playerSoldiers} sold.
           </div>
           <div className="text-[11px] text-bronze-800 truncate">{army.name}</div>
         </div>
-        <div className="surface-parchment p-3 rounded-sm text-center">
-          <div className="font-display text-[10px] uppercase text-bronze-700">Força Estimada Rival</div>
-          <div className="font-serif text-2xl font-bold text-sea-700 mt-0.5">
+        <div
+          className="surface-parchment p-3.5 rounded-sm text-center border-t-4"
+          style={{ borderTopColor: rivalDef.color }}
+        >
+          <div className="font-display text-[10px] uppercase text-bronze-700 font-bold">Força Estimada Rival</div>
+          <div
+            className="font-serif text-2xl font-bold mt-0.5"
+            style={{ color: rivalDef.color }}
+          >
             {visible ? `~${totalEnemyEst} sold.` : 'Desconhecida'}
           </div>
           <div className="text-[11px] text-bronze-800">
             {visible
-              ? `${enemyArmies.length} exército(s) + guarnição`
+              ? `${armyLabel} + guarnição`
               : 'Sob névoa de guerra'}
           </div>
         </div>
@@ -101,8 +111,8 @@ export function WarConfirmModal() {
 
       <div className="p-3.5 bg-imperial-900/12 border-2 border-imperial-700 rounded-sm text-sm text-warroom-950 space-y-1.5">
         <div className="flex items-center gap-2 font-display text-xs uppercase font-bold text-imperial-800">
-          <RevoltIcon size={15} />
-          Consequências Diplomáticas
+          <CrossedSwordsIcon size={15} />
+          Consequências do Ultimato
         </div>
         <ul className="text-xs list-disc pl-5 space-y-1">
           <li>

@@ -31,7 +31,7 @@ export function ArmyPanel() {
     <aside
       data-testid="army-panel"
       className={`fixed right-4 bottom-4 z-20 ${
-        collapsed ? 'w-[280px]' : 'w-[350px]'
+        collapsed ? 'w-[315px]' : 'w-[350px]'
       } max-w-[92vw] surface-warroom surface-bronze-frame rounded-sm p-3.5 flex flex-col gap-2.5 transition-[width] duration-150`}
     >
       <div className="flex items-center gap-3">

@@ -1,33 +1,29 @@
 import Phaser from 'phaser';
+import { registerMapSprites } from './art/mapSpriteFactory';
+import { registerBattleSprites } from './art/battleSpriteFactory';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('BootScene');
   }
 
+  preload(): void {
+    // Texturas cartográficas e terrenos panorâmicos de batalha (caminhos relativos para GitHub Pages)
+    this.load.image('tex_ocean_mediterranean', './assets/images/tex_ocean_mediterranean.jpg');
+    this.load.image('tex_land_mediterranean', './assets/images/tex_land_mediterranean.jpg');
+    this.load.image('tex_land_forest_north', './assets/images/tex_land_forest_north.jpg');
+    this.load.image('tex_land_arid_africa', './assets/images/tex_land_arid_africa.jpg');
+    this.load.image('battle_terrain_plains', './assets/images/battle_terrain_plains.jpg');
+    this.load.image('battle_terrain_hills', './assets/images/battle_terrain_hills.jpg');
+    this.load.image('battle_terrain_forest', './assets/images/battle_terrain_forest.jpg');
+  }
+
   create(): void {
-    // Textura suave de poeira dourada para marchas e batalhas
-    if (!this.textures.exists('dust_particle')) {
-      const g = this.make.graphics({ x: 0, y: 0 });
-      g.fillStyle(0xd8c399, 0.7);
-      g.fillCircle(8, 8, 7);
-      g.fillStyle(0xf5ead2, 0.45);
-      g.fillCircle(7, 7, 4);
-      g.generateTexture('dust_particle', 16, 16);
-      g.destroy();
-    }
+    registerMapSprites(this);
+    registerBattleSprites(this);
 
-    // Textura de nuvem suave
-    if (!this.textures.exists('cloud_shadow')) {
-      const g = this.make.graphics({ x: 0, y: 0 });
-      g.fillStyle(0x1e1812, 0.16);
-      g.fillEllipse(110, 62, 160, 74);
-      g.fillEllipse(70, 56, 98, 56);
-      g.fillEllipse(152, 68, 108, 54);
-      g.generateTexture('cloud_shadow', 220, 124);
-      g.destroy();
-    }
-
-    this.scene.start('StrategicMapScene');
+    this.registry.set('bootDone', true);
+    const desired = (this.registry.get('desiredScene') as string | undefined) || 'StrategicMapScene';
+    this.scene.start(desired);
   }
 }

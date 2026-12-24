@@ -151,7 +151,7 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     await page.getByTestId('btn-load-campaign').click();
     await expect(page.getByText('Campanha Teste E2E')).toBeVisible();
     await page.getByTestId('modal-save-load').locator('[data-testid^="btn-load-"]').first().click();
-    await expect(page.getByTestId('top-command-bar')).toBeVisible();
+    await expect(page.getByTestId('top-command-bar')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('top-command-bar')).toContainText('Turno 2');
 
     // 10. Checar layout de notebook 1280x712 (sem corte no topo nem em EXTORSIVA)

@@ -19,33 +19,34 @@ export function EndGameScreen() {
       className="relative w-full h-full flex items-center justify-center p-6 overflow-hidden"
     >
       <img
-        src="./assets/images/hero_command_room.jpg"
-        alt="Sala de comando romana"
-        className="absolute inset-0 w-full h-full object-cover opacity-35"
+        src={isVictory ? './assets/images/victory_triumph.jpg' : './assets/images/defeat_ruins.jpg'}
+        alt={isVictory ? 'Triunfo de Roma' : 'Derrota de Roma'}
+        className="absolute inset-0 w-full h-full object-cover opacity-55"
       />
-      <div className="absolute inset-0 bg-warroom-950/75" />
+      <div className="absolute inset-0 bg-warroom-950/65" />
+      <div className="sun-dust-layer absolute inset-0" />
 
-      <div className="relative z-10 max-w-2xl w-full surface-warroom surface-bronze-frame rounded-sm p-10 text-center">
+      <div className="relative z-10 max-w-2xl w-full surface-warroom surface-bronze-frame roman-ornate-frame rounded-sm p-10 text-center">
         <div
-          className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-5 ${
+          className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-5 relative z-10 ${
             isVictory ? 'bg-gold-500 text-warroom-950 border-2 border-ivory-100' : 'wax-seal text-ivory-100'
           }`}
         >
           {isVictory ? <CrownIcon size={40} /> : <RevoltIcon size={40} />}
         </div>
 
-        <h1 className="font-display text-4xl font-black uppercase tracking-[0.14em] text-gold-300 mb-2">
+        <h1 className="font-display text-4xl font-black uppercase tracking-[0.14em] text-gold-300 mb-2 relative z-10">
           {isVictory ? ptBR.endgame.victoryTitle : ptBR.endgame.defeatTitle}
         </h1>
-        <p className="font-display text-sm uppercase tracking-[0.18em] text-marble-300 mb-4">
+        <p className="font-display text-sm uppercase tracking-[0.18em] text-marble-300 mb-4 relative z-10">
           {isVictory ? ptBR.endgame.victorySubtitle : ptBR.endgame.defeatSubtitle}
         </p>
-        <div className="roman-divider mb-5" />
-        <p className="text-lg text-marble-200 leading-relaxed mb-7">
+        <div className="roman-divider mb-5 relative z-10" />
+        <p className="text-lg text-marble-200 leading-relaxed mb-7 relative z-10">
           {campaign.outcome.summary}
         </p>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8 text-left">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8 text-left relative z-10">
           <StatBox label={ptBR.endgame.stats.turns} value={String(campaign.turn)} />
           <StatBox label={ptBR.endgame.stats.territories} value={`${romeCount}/8`} />
           <StatBox label={ptBR.endgame.stats.rank} value={rank.label} />
@@ -54,7 +55,7 @@ export function EndGameScreen() {
           <StatBox label={ptBR.endgame.stats.treasury} value={`${campaign.factions.rome.treasury} den.`} />
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-4 relative z-10">
           <button
             type="button"
             data-testid="btn-endgame-new"
