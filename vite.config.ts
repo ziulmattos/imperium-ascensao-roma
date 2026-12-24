@@ -19,6 +19,21 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 2000,
+    chunkSizeWarningLimit: 1600,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/phaser')) return 'vendor-phaser';
+          if (
+            id.includes('node_modules/react') ||
+            id.includes('node_modules/react-dom') ||
+            id.includes('node_modules/zustand')
+          ) {
+            return 'vendor-react';
+          }
+          if (id.includes('src/data/territories.json')) return 'data-map';
+        },
+      },
+    },
   },
 });

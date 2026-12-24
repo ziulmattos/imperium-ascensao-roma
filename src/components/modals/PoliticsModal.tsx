@@ -1,4 +1,5 @@
 import { ModalFrame } from './ModalFrame';
+import { PortraitImage } from '@/components/icons/PortraitImage';
 import { LaurelIcon, ScutumIcon, SenateIcon, TorchIcon } from '@/components/icons/RomanIcons';
 import { RANKS, SENATE_MISSION_DEFS } from '@/core/dataRegistry';
 import { getNextRank } from '@/politics/politicsSystem';
@@ -33,7 +34,7 @@ export function PoliticsModal() {
     >
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 mb-6">
         <div className="md:col-span-5 surface-parchment p-4 rounded-sm flex items-center gap-4">
-          <img
+          <PortraitImage
             src="./assets/images/portrait_senator_rome.jpg"
             alt="Senador da Cúria Romana"
             className="w-24 h-24 object-cover rounded-sm border-2 border-gold-600 shadow-md shrink-0"

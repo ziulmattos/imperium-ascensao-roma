@@ -231,6 +231,8 @@ export const ptBR = {
     morale: 'Moral',
     fatigue: 'Fadiga',
     routing: 'EM FUGA',
+    retreating: 'Recuando',
+    retreated: 'RETIRADA',
     destroyed: 'DESTRUÍDA',
     reportTitle: 'Relatório de Batalha',
     victory: 'Vitória Romana',

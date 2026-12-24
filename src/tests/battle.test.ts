@@ -5,6 +5,7 @@ import {
   createBattleState,
   finishBattle,
   issueAttackNearestOrder,
+  issueRetreatOrder,
   setUnitsFormation,
   startBattleCombat,
   stepBattleSimulation,
@@ -12,7 +13,8 @@ import {
 import { getFormationOffsets } from '@/battle/formations';
 import { findBattlePath } from '@/battle/battlePathfinding';
 import { calculateMeleeDamage, computeAttackAngle } from '@/battle/combatResolver';
-import { moveArmyToTerritory } from '@/military/militarySystem';
+import { mergeArmiesInTerritory, moveArmyToTerritory } from '@/military/militarySystem';
+import { makeUnit } from '@/core/createInitialState';
 import type { FormationId } from '@/core/types';
 
 describe('Motor de Batalha Tática', () => {
@@ -131,5 +133,71 @@ describe('Motor de Batalha Tática', () => {
       (a) => a.territoryId === 'galia' && a.factionId !== 'rome',
     );
     expect(strandedEnemies).toHaveLength(0);
+  });
+
+  it('preserva todas as unidades ao reunir legiões (9 unidades) e reservas acima do limite de 12', () => {
+    const camp = createInitialCampaignState('legado');
+    const merged = mergeArmiesInTerritory(camp, 'army_rome_1', 'army_rome_2');
+    expect(merged.ok).toBe(true);
+    expect(merged.state.armies.army_rome_1.units).toHaveLength(9);
+
+    const atk9 = moveArmyToTerritory(merged.state, 'army_rome_1', 'macedonia', true);
+    const battle9 = createBattleState(atk9.state, atk9.state.pendingBattle!);
+    expect(battle9.units.filter((u) => u.side === 'player')).toHaveLength(9);
+    const res9 = finishBattle(battle9, 'player');
+    const after9 = applyBattleOutcome(atk9.state, res9);
+    expect(after9.armies.army_rome_1.units).toHaveLength(9);
+
+    // Adiciona mais 4 unidades (total 13 > limite 12) para validar preservação de reserva intacta
+    const reserveUnit = makeUnit('auxiliares', 'reserve_test', 0);
+    const army13 = structuredClone(merged.state);
+    army13.armies.army_rome_1.units.push(
+      makeUnit('infantaria_leve', 'r1', 0),
+      makeUnit('arqueiros', 'r2', 0),
+      makeUnit('lanceiros', 'r3', 0),
+      reserveUnit,
+    );
+    expect(army13.armies.army_rome_1.units).toHaveLength(13);
+
+    const atk13 = moveArmyToTerritory(army13, 'army_rome_1', 'macedonia', true);
+    const battle13 = createBattleState(atk13.state, atk13.state.pendingBattle!);
+    expect(battle13.units.filter((u) => u.side === 'player')).toHaveLength(12);
+    const res13 = finishBattle(battle13, 'player');
+    const after13 = applyBattleOutcome(atk13.state, res13);
+    expect(after13.armies.army_rome_1.units).toHaveLength(13);
+    expect(after13.armies.army_rome_1.units.some((u) => u.id === reserveUnit.id)).toBe(true);
+  });
+
+  it('preserva sobreviventes na retirada ordenada e permite cancelar antes da borda', () => {
+    const camp = createInitialCampaignState('legado');
+    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'macedonia', true);
+    const battle = createBattleState(atk.state, atk.state.pendingBattle!);
+    const playerUnits = battle.units.filter((u) => u.side === 'player');
+    const retreating = playerUnits[0];
+    const cancelTarget = playerUnits[1];
+    const startSoldiers = retreating.soldiers;
+
+    startBattleCombat(battle);
+    issueRetreatOrder(battle, [retreating.id, cancelTarget.id]);
+    expect(retreating.order).toBe('retreat');
+    expect(retreating.isRouting).toBe(false);
+
+    // Cancela retirada da segunda unidade com nova ordem de ataque
+    issueAttackNearestOrder(battle, [cancelTarget.id]);
+    expect(cancelTarget.order).toBe('attack');
+    expect(cancelTarget.isRetreated).toBe(false);
+
+    // Posiciona a primeira próxima à borda oeste e avança simulação até cruzar x <= 12
+    retreating.x = 20;
+    for (let i = 0; i < 6 && !retreating.isRetreated; i++) {
+      stepBattleSimulation(battle, 0.05);
+    }
+    expect(retreating.isRetreated).toBe(true);
+    expect(retreating.isDestroyed).toBe(false);
+    expect(retreating.soldiers).toBe(startSoldiers);
+
+    const res = finishBattle(battle, 'player');
+    expect(res.playerRetreatedCount).toBe(1);
+    expect(res.survivingPlayerUnits.some((u) => u.sourceUnitId === retreating.sourceUnitId)).toBe(true);
   });
 });

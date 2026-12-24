@@ -352,6 +352,7 @@ export class BattleScene extends Phaser.Scene {
             (u) =>
               u.side === 'player' &&
               !u.isDestroyed &&
+              !u.isRetreated &&
               u.x >= minX &&
               u.x <= maxX &&
               u.y >= minY &&
@@ -388,7 +389,7 @@ export class BattleScene extends Phaser.Scene {
     side: 'player' | 'enemy',
   ): BattleUnit | null {
     for (const u of battle.units) {
-      if (u.side !== side || u.isDestroyed) continue;
+      if (u.side !== side || u.isDestroyed || u.isRetreated) continue;
       if (Math.hypot(u.x - x, u.y - y) <= 46) return u;
     }
     return null;
@@ -492,7 +493,7 @@ export class BattleScene extends Phaser.Scene {
 
     // Ordenar e preparar todos os soldados em lote único para Blitter (meta 60 FPS)
     const visibleUnits = battle.units
-      .filter((u) => !u.isDestroyed)
+      .filter((u) => !u.isDestroyed && !u.isRetreated)
       .sort((a, b) => a.y - b.y);
 
     interface DrawItem {
@@ -642,20 +643,25 @@ export class BattleScene extends Phaser.Scene {
       og.fillStyle(unit.isRouting ? 0xa3a3a3 : 0xe7c96e, 1);
       og.fillRect(barX, barY + 5, barW * Math.max(0, moraleRatio), 3);
 
-      if (unit.isRouting) {
+      if (unit.isRouting || unit.order === 'retreat') {
+        const labelText = unit.isRouting ? 'EM FUGA' : 'RECUANDO';
+        const labelBg = unit.isRouting ? '#5A1111' : '#5C431B';
         let rt = this.routingLabels.get(unit.id);
         if (!rt) {
           rt = this.add
-            .text(unit.x, unit.y - 54, 'EM FUGA', {
+            .text(unit.x, unit.y - 54, labelText, {
               fontFamily: 'Cinzel, Georgia, serif',
               fontSize: '11px',
               color: '#F5E6C4',
-              backgroundColor: '#5A1111',
+              backgroundColor: labelBg,
               padding: { x: 4, y: 1 },
             })
             .setOrigin(0.5)
             .setDepth(13);
           this.routingLabels.set(unit.id, rt);
+        } else {
+          rt.setText(labelText);
+          rt.setBackgroundColor(labelBg);
         }
         rt.setPosition(unit.x, unit.y - 54).setVisible(true);
       }

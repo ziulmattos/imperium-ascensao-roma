@@ -469,6 +469,7 @@ export interface BattleUnit {
   targetUnitId: string | null;
   attackCooldown: number;
   isRouting: boolean;
+  isRetreated?: boolean;
   isDestroyed: boolean;
   isEngaged: boolean;
   isCharging: boolean;
@@ -524,7 +525,10 @@ export interface BattleResult {
   context: PendingBattleContext;
   durationSeconds: number;
   playerRoutedCount: number;
+  playerRetreatedCount?: number;
   enemyRoutedCount: number;
+  deployedPlayerUnitIds?: string[];
+  deployedEnemyUnitIds?: string[];
 }
 
 export interface BattleState {

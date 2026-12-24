@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BuildingIcon,
   CloseIcon,
@@ -8,6 +8,7 @@ import {
   UnitIcon,
   UsersIcon,
 } from '@/components/icons/RomanIcons';
+import { computeVisibilityMap } from '@/campaign/fogOfWar';
 import {
   BUILDING_DEFS,
   FACTION_BY_ID,
@@ -41,20 +42,31 @@ export function TerritoryDrawer() {
   const buildInTerritory = useGameStore((s) => s.buildInTerritory);
   const recruitInTerritory = useGameStore((s) => s.recruitInTerritory);
 
+  const selectedState = campaign && selectedTerritoryId ? campaign.territories[selectedTerritoryId] : null;
+  const isSelectedPlayerOwned = selectedState?.ownerId === 'rome';
+
+  useEffect(() => {
+    if (!isSelectedPlayerOwned && tab !== 'overview') {
+      setTab('overview');
+    }
+  }, [selectedTerritoryId, isSelectedPlayerOwned, tab]);
+
   if (!campaign || !selectedTerritoryId) return null;
   const def = TERRITORY_BY_ID[selectedTerritoryId];
-  const state = campaign.territories[selectedTerritoryId];
+  const state = selectedState;
   if (!def || !state) return null;
 
   const owner = FACTION_BY_ID[state.ownerId];
   const isPlayerOwned = state.ownerId === 'rome';
+  const visibility = computeVisibilityMap(campaign, 'rome')[state.id];
+  const isShrouded = visibility === 'shrouded' && !isPlayerOwned;
   const eco = getTerritoryEconomy(campaign, state);
   const armiesHere = getArmiesInTerritory(campaign, state.id);
 
   return (
     <aside
       data-testid="territory-drawer"
-      className="fixed left-4 top-20 bottom-4 z-20 w-[360px] max-w-[92vw] surface-marble surface-bronze-frame rounded-sm flex flex-col overflow-hidden"
+      className="fixed left-4 top-20 max-h-[calc(100vh-6rem)] z-20 w-[320px] xl:w-[360px] max-w-[92vw] surface-marble surface-bronze-frame rounded-sm flex flex-col overflow-hidden"
     >
       {/* Cabeçalho da Província */}
       <div
@@ -65,7 +77,9 @@ export function TerritoryDrawer() {
           <div className="flex items-center gap-2 text-[11px] font-display uppercase tracking-widest text-gold-300">
             <span>{def.regionLabel}</span>
             {def.isRome && <span>• {ptBR.territory.romeBadge}</span>}
-            {!def.isRome && def.isCapital && <span>• {ptBR.territory.capitalBadge}</span>}
+            {!def.isRome && def.isCapital && state.ownerId === def.initialOwner && (
+              <span>• {ptBR.territory.capitalBadge}</span>
+            )}
           </div>
           <h2 className="font-display text-2xl font-bold leading-tight mt-0.5">
             {def.name}
@@ -112,8 +126,27 @@ export function TerritoryDrawer() {
       </div>
 
       {/* Conteúdo */}
-      <div className="flex-1 overflow-y-auto roman-scroll p-4 flex flex-col gap-3">
-        {tab === 'overview' && (
+      <div className="flex-1 overflow-y-auto roman-scroll p-3.5 xl:p-4 flex flex-col gap-3">
+        {tab === 'overview' && isShrouded && (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <AttrCard label={ptBR.territory.culture} value={ptBR.cultures[state.culture]} />
+              <AttrCard label={ptBR.territory.terrainLabel} value={ptBR.terrains[def.terrain]} />
+              <AttrCard label="Acesso Marítimo" value={def.isCoastal ? ptBR.territory.coastalBadge : 'Interior'} />
+              <AttrCard label={ptBR.territory.ownerLabel} value={owner.shortName} />
+            </div>
+            <div className="surface-parchment p-3.5 rounded-sm border-l-4 border-l-bronze-700" data-testid="territory-fog-notice">
+              <div className="font-display text-xs uppercase font-bold text-bronze-900 mb-1.5">
+                Sob Névoa de Guerra
+              </div>
+              <p className="text-xs italic text-bronze-800 leading-relaxed">
+                População exata, riqueza, fortificações, obras e tropas estacionadas nesta província estão ocultas. Aproxime uma legião ou conquiste uma província vizinha para revelar informações militares.
+              </p>
+            </div>
+          </>
+        )}
+
+        {tab === 'overview' && !isShrouded && (
           <>
             <div className="grid grid-cols-2 gap-2">
               <AttrCard label={ptBR.territory.population} value={state.population.toLocaleString('pt-BR')} />
@@ -144,7 +177,7 @@ export function TerritoryDrawer() {
                     {ptBR.territory.incomeEstimate}: +{eco.taxIncome + eco.tradeIncome - eco.buildingUpkeep - eco.occupationCost}
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-4 gap-1">
                   {TAX_LEVELS.map((lvl) => {
                     const active = state.taxLevel === lvl;
                     return (
@@ -153,7 +186,7 @@ export function TerritoryDrawer() {
                         type="button"
                         data-testid={`btn-tax-${lvl}`}
                         onClick={() => changeTaxLevel(state.id, lvl)}
-                        className={`px-1 py-1.5 text-[10px] font-display font-bold tracking-normal whitespace-nowrap rounded-sm border transition ${
+                        className={`px-0.5 py-1.5 text-[9.5px] xl:text-[10px] font-display font-bold tracking-normal whitespace-nowrap rounded-sm border transition ${
                           active
                             ? 'bg-imperial-800 text-gold-300 border-gold-400'
                             : 'bg-ivory-100 text-bronze-900 border-bronze-500 hover:border-imperial-700'

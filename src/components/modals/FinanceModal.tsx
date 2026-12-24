@@ -38,16 +38,16 @@ export function FinanceModal() {
             positive={eco.tributeIncome >= eco.tributeExpense}
           />
           <div className="roman-divider my-1" />
-          <LedgerRow label={ptBR.finance.militaryExpense} value={`-${eco.militaryExpense}`} />
-          <LedgerRow label={ptBR.finance.adminExpense} value={`-${eco.adminExpense}`} />
-          <LedgerRow label={ptBR.finance.infraExpense} value={`-${eco.infraExpense}`} />
-          <LedgerRow label={ptBR.finance.occupationExpense} value={`-${eco.occupationExpense}`} />
+          <LedgerRow label={ptBR.finance.militaryExpense} value={fmtExpense(eco.militaryExpense)} neutral={eco.militaryExpense === 0} />
+          <LedgerRow label={ptBR.finance.adminExpense} value={fmtExpense(eco.adminExpense)} neutral={eco.adminExpense === 0} />
+          <LedgerRow label={ptBR.finance.infraExpense} value={fmtExpense(eco.infraExpense)} neutral={eco.infraExpense === 0} />
+          <LedgerRow label={ptBR.finance.occupationExpense} value={fmtExpense(eco.occupationExpense)} neutral={eco.occupationExpense === 0} />
 
           {/* Barra proporcional Receitas vs Despesas */}
           <div className="pt-2 mt-1 border-t border-bronze-500/50">
             <div className="flex justify-between text-[10px] font-display uppercase font-bold mb-1">
               <span className="text-olive-700">Receitas (+{totalRev})</span>
-              <span className="text-imperial-800">Despesas (-{totalExp})</span>
+              <span className="text-imperial-800">Despesas ({fmtExpense(totalExp)})</span>
             </div>
             <div className="h-2.5 rounded-full overflow-hidden border border-bronze-700/70 flex bg-imperial-900">
               <div className="h-full bg-olive-500" style={{ width: `${revShare}%` }} />
@@ -111,6 +111,7 @@ export function FinanceModal() {
           <tbody>
             {romeTerritories.map((t) => {
               const tEco = getTerritoryEconomy(campaign, t);
+              const maint = tEco.buildingUpkeep + tEco.occupationCost;
               return (
                 <tr key={t.id} className="border-b border-bronze-400/40 last:border-none">
                   <td className="py-2.5 px-3 font-display font-bold text-warroom-950">
@@ -118,7 +119,9 @@ export function FinanceModal() {
                   </td>
                   <td className="py-2.5 px-3 text-olive-700 font-semibold">+{tEco.taxIncome}</td>
                   <td className="py-2.5 px-3 text-olive-700 font-semibold">+{tEco.tradeIncome}</td>
-                  <td className="py-2.5 px-3 text-imperial-800">-{tEco.buildingUpkeep + tEco.occupationCost}</td>
+                  <td className={`py-2.5 px-3 ${maint === 0 ? 'text-bronze-700' : 'text-imperial-800'}`}>
+                    {fmtExpense(maint)}
+                  </td>
                   <td className="py-2.5 px-3">{t.happiness}%</td>
                   <td className={`py-2.5 px-3 font-semibold ${t.revoltRisk >= 60 ? 'text-imperial-800' : ''}`}>
                     {t.revoltRisk}%
@@ -151,11 +154,29 @@ export function FinanceModal() {
   );
 }
 
-function LedgerRow({ label, value, positive = false }: { label: string; value: string; positive?: boolean }) {
+function fmtExpense(v: number): string {
+  return v > 0 ? `-${v}` : '0';
+}
+
+function LedgerRow({
+  label,
+  value,
+  positive = false,
+  neutral = false,
+}: {
+  label: string;
+  value: string;
+  positive?: boolean;
+  neutral?: boolean;
+}) {
   return (
     <div className="flex items-center justify-between text-sm">
       <span className="text-warroom-900">{label}</span>
-      <span className={`font-bold ${positive ? 'text-olive-700' : 'text-imperial-800'}`}>
+      <span
+        className={`font-bold ${
+          neutral ? 'text-bronze-700' : positive ? 'text-olive-700' : 'text-imperial-800'
+        }`}
+      >
         {value} den.
       </span>
     </div>

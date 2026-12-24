@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ModalFrame } from './ModalFrame';
+import { PortraitImage } from '@/components/icons/PortraitImage';
 import { UnitIcon } from '@/components/icons/RomanIcons';
 import { TERRITORY_BY_ID, UNIT_BY_ID } from '@/core/dataRegistry';
 import { getArmyTotalSoldiers } from '@/military/militarySystem';
@@ -50,10 +51,10 @@ export function MilitaryModal() {
             <div key={army.id} className="surface-parchment p-4 rounded-sm flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <img
+                  <PortraitImage
                     src={army.general.portrait}
                     alt={army.general.name}
-                    className="w-16 h-16 object-cover rounded-sm border-2 border-gold-600 shadow-md"
+                    className="w-16 h-16 object-cover rounded-sm border-2 border-gold-600 shadow-md shrink-0"
                   />
                   <div>
                     <h3 className="font-display text-lg font-bold text-imperial-800">

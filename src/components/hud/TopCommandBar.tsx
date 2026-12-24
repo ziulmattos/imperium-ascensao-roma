@@ -85,7 +85,8 @@ export function TopCommandBar() {
         />
         <div
           data-testid="hud-victory-progress"
-          className="px-2.5 py-1 bg-warroom-900/90 border border-bronze-700 rounded-sm flex items-center gap-2.5 shrink-0"
+          title={`Controle ${BALANCE.victory.territoriesRequired} de ${BALANCE.victory.totalTerritories} províncias e mantenha Roma por ${BALANCE.victory.romeHoldTurnsRequired} turnos consecutivos. A contagem de Manter Roma inicia ao alcançar ${BALANCE.victory.territoriesRequired} províncias.`}
+          className="px-2.5 py-1 bg-warroom-900/90 border border-bronze-700 rounded-sm flex items-center gap-2.5 shrink-0 cursor-help"
         >
           <div>
             <div className="font-display text-[9px] uppercase text-gold-400 tracking-wider leading-none">

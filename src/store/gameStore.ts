@@ -281,10 +281,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
-  setScreen: (screen) => set({ screen, activeModal: 'none' }),
+  setScreen: (screen) => set({ screen, activeModal: 'none', hoveredTerritoryId: null }),
   setActiveModal: (activeModal) => {
     soundSystem.play('click');
-    set({ activeModal });
+    set({ activeModal, hoveredTerritoryId: null });
   },
 
   pushToast: (text, kind = 'info') => {
@@ -307,6 +307,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       activeModal: 'none',
       selectedTerritoryId: 'roma',
       selectedArmyId: 'army_rome_1',
+      hoveredTerritoryId: null,
       battle: null,
       lastBattleResult: null,
       cameraCommand: { type: 'center_rome', seq: camSeq++ },
@@ -317,7 +318,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   selectTerritory: (territoryId) => {
     const { campaign } = get();
     if (!campaign || !territoryId) {
-      set({ selectedTerritoryId: territoryId });
+      set({ selectedTerritoryId: territoryId, hoveredTerritoryId: null });
       return;
     }
     const armiesHere = Object.values(campaign.armies).filter(
@@ -326,6 +327,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({
       selectedTerritoryId: territoryId,
       selectedArmyId: armiesHere[0]?.id ?? get().selectedArmyId,
+      hoveredTerritoryId: null,
     });
   },
 
@@ -397,6 +399,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       if (rel?.status !== 'guerra' && !hasAccess) {
         soundSystem.play('click');
         set({
+          hoveredTerritoryId: null,
           pendingWarConfirmation: {
             armyId,
             targetTerritoryId,
@@ -608,7 +611,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const ids =
       selectedBattleUnitIds.length > 0
         ? selectedBattleUnitIds
-        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed).map((u) => u.id);
+        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated).map((u) => u.id);
     setUnitsFormation(battle, ids, formation);
     soundSystem.play('click');
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
@@ -636,7 +639,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const ids =
       selectedBattleUnitIds.length > 0
         ? selectedBattleUnitIds
-        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed).map((u) => u.id);
+        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated).map((u) => u.id);
     if (battle.phase === 'deployment') startBattleCombat(battle);
     issueAttackNearestOrder(battle, ids);
     soundSystem.play('clash');
@@ -649,7 +652,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const ids =
       selectedBattleUnitIds.length > 0
         ? selectedBattleUnitIds
-        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed).map((u) => u.id);
+        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated).map((u) => u.id);
     issueDefendOrder(battle, ids);
     soundSystem.play('click');
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
@@ -661,7 +664,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const ids =
       selectedBattleUnitIds.length > 0
         ? selectedBattleUnitIds
-        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed).map((u) => u.id);
+        : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated).map((u) => u.id);
     if (battle.phase === 'deployment') startBattleCombat(battle);
     issueFlankOrder(battle, ids);
     soundSystem.play('march');
@@ -672,7 +675,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const { battle, selectedBattleUnitIds } = get();
     if (!battle) return;
     const cavIds = battle.units
-      .filter((u) => u.side === 'player' && !u.isDestroyed && u.typeId === 'cavalaria')
+      .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && u.typeId === 'cavalaria')
       .map((u) => u.id);
     const ids = cavIds.length > 0 ? cavIds : selectedBattleUnitIds;
     if (ids.length === 0) return;
@@ -697,12 +700,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         (u) =>
           u.side === 'player' &&
           !u.isDestroyed &&
+          !u.isRetreated &&
           u.range > 0 &&
           selectedBattleUnitIds.includes(u.id),
       )
       .map((u) => u.id);
     const allRanged = battle.units
-      .filter((u) => u.side === 'player' && !u.isDestroyed && u.range > 0)
+      .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && u.range > 0)
       .map((u) => u.id);
     const ids = selectedRanged.length > 0 ? selectedRanged : allRanged;
     if (ids.length === 0) return;
@@ -720,8 +724,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   commandRetreatUnits: () => {
     const { battle, selectedBattleUnitIds } = get();
     if (!battle) return;
-    const playerAlive = battle.units.filter((u) => u.side === 'player' && !u.isDestroyed);
-    if (selectedBattleUnitIds.length >= playerAlive.length || selectedBattleUnitIds.length === 0) {
+    const playerAlive = battle.units.filter(
+      (u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && u.order !== 'retreat',
+    );
+    const selectedActiveCount = playerAlive.filter((u) => selectedBattleUnitIds.includes(u.id)).length;
+    if (selectedBattleUnitIds.length === 0 || selectedActiveCount >= playerAlive.length) {
       const res = finishBattle(battle, 'enemy');
       soundSystem.play('defeat');
       set({

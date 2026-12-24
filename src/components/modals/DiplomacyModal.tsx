@@ -1,4 +1,5 @@
 import { ModalFrame } from './ModalFrame';
+import { PortraitImage } from '@/components/icons/PortraitImage';
 import {
   CrossedSwordsIcon,
   FlagIcon,
@@ -48,8 +49,8 @@ export function DiplomacyModal() {
       onClose={() => setActiveModal('none')}
       maxWidthClass="max-w-6xl"
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-        {RIVAL_FACTION_IDS.map((fId) => {
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3.5">
+        {RIVAL_FACTION_IDS.map((fId, idx) => {
           const def = FACTION_BY_ID[fId];
           const rel = campaign.factions.rome.relations[fId];
           const rivalPower = Math.max(1, getFactionTotalPower(campaign, fId));
@@ -71,15 +72,18 @@ export function DiplomacyModal() {
             <div
               key={fId}
               data-testid={`diplomacy-card-${fId}`}
-              className="surface-parchment rounded-sm overflow-hidden flex flex-col border-2 border-bronze-700"
+              className={`surface-parchment rounded-sm overflow-hidden flex flex-col border-2 border-bronze-700 xl:col-span-2 ${
+                idx === 3 ? 'xl:col-start-2' : ''
+              }`}
             >
               <div
-                className="p-4 text-ivory-100 flex items-center gap-4 border-b border-gold-500/70"
+                className="p-4 min-h-[110px] text-ivory-100 flex items-center gap-4 border-b border-gold-500/70"
                 style={{ background: `linear-gradient(135deg, ${def.color} 0%, #1B140E 100%)` }}
               >
-                <img
+                <PortraitImage
                   src={def.ruler.portrait}
                   alt={def.ruler.name}
+                  fallbackBg={`linear-gradient(135deg, ${def.color} 0%, #1B140E 100%)`}
                   className="w-20 h-20 object-cover rounded-sm border-2 border-gold-400 shadow-md shrink-0"
                 />
                 <div className="min-w-0 flex-1">
@@ -174,15 +178,35 @@ export function DiplomacyModal() {
 
                 <div className="grid grid-cols-2 gap-1.5 mt-auto pt-2.5 border-t border-bronze-500/50">
                   {ACTION_LIST.map((act) => {
-                    const disabled =
-                      (act.warOnly && rel.status !== 'guerra') ||
-                      (act.peaceOnly && rel.status === 'guerra');
+                    let disabledReason: string | undefined;
+                    if (act.warOnly && rel.status !== 'guerra') {
+                      disabledReason = 'Disponível apenas em estado de guerra';
+                    } else if (act.peaceOnly && rel.status === 'guerra') {
+                      disabledReason = 'Indisponível durante uma guerra';
+                    } else if (act.id === 'tradeAgreement' && rel.tradeAgreement) {
+                      disabledReason = 'Acordo comercial já ativo';
+                    } else if (act.id === 'militaryAccess' && rel.militaryAccess) {
+                      disabledReason = 'Passagem militar já ativa';
+                    } else if (act.id === 'formAlliance' && rel.status === 'alianca') {
+                      disabledReason = 'Aliança já firmada';
+                    } else if (act.id === 'demandTribute' && rel.tributeFromTarget > 0) {
+                      disabledReason = 'Tributo já em vigor';
+                    } else if (
+                      act.id === 'proposeVassal' &&
+                      campaign.factions[fId]?.relations?.rome?.vassalOf === 'rome'
+                    ) {
+                      disabledReason = 'Já é estado vassalo';
+                    } else if (act.id === 'sendGift' && campaign.factions.rome.treasury < 200) {
+                      disabledReason = 'Requer 200 denários no tesouro';
+                    }
+                    const disabled = Boolean(disabledReason);
                     return (
                       <button
                         key={act.id}
                         type="button"
                         data-testid={`btn-diplo-${fId}-${act.id}`}
                         disabled={disabled}
+                        title={disabledReason}
                         onClick={() => diplomacyAction(fId, act.id)}
                         className={`px-2.5 py-2 text-[10px] font-display font-bold rounded-sm border flex items-center justify-center gap-1.5 transition ${
                           disabled

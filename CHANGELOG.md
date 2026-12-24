@@ -1,5 +1,30 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.3.1] — 2026-12-24 — Correções de QA da v0.3.0 (Reservas, Retirada, Tooltip, Ultrawide, Névoa e UI)
+### Corrigido e Aprimorado
+- **Batalha tática — reservas e retirada ordenada (`types.ts`, `battleEngine.ts`, `BattleScene.ts`, `BattleHUD.tsx`, `gameStore.ts`, `pt-BR.ts`)**:
+  - Limite de unidades desdobradas ampliado de `8` para `12` por lado, com rastreamento explícito (`deployedPlayerUnitIds` / `deployedEnemyUnitIds`) para que unidades excedentes em reserva (incluindo fusões de legiões como `9+` ou `13+` unidades) sejam preservadas intactas após o combate em vez de perdidas silenciosamente.
+  - Distinção entre fuga por moral (`isRouting` / `EM FUGA`) e retirada tática ordenada (`order === 'retreat'` / `RECUANDO`, cancelável por nova ordem antes de cruzar a borda); unidades que deixam a arena pela borda agora recebem `isRetreated = true` mantendo todos os sobreviventes intactos (`RETIRADA`) no relatório de batalha.
+  - Zona inicial de posicionamento ajustada (`safeTop = 160`, `safeBottom = fieldH - 215`, `moveDeploymentUnit` `y >= 145`) para manter a unidade superior dentro da caixa dourada.
+- **Tooltip preso e Ultrawide 21:9 sem faixas (`StrategicMapScene.ts`, `MapTooltip.tsx`, `gameStore.ts`)**:
+  - `hoveredTerritoryId` limpo imediatamente ao mover o cursor para a `TopCommandBar` (`y < 64`) ou qualquer elemento do HUD fora do `<canvas>`, em `pointerleave`/`gameout`, ao iniciar clique/arrasto/zoom, ao abrir modais/ultimato de guerra e em eventos `resize`/`blur`; tooltip desloca-se automaticamente para a esquerda próximo ao `ArmyPanel`.
+  - Zoom mínimo e limites de câmera adaptativos à proporção do viewport (`getMinZoom`, `getMaxZoom`, `applyCameraBounds`), eliminando faixas laterais escuras em `3440×1440` Ultrawide e `1280×712`.
+  - Nuvens volumétricas confinadas aos limites do mapa via `GeometryMask` (sem vazar fora da moldura cartográfica).
+- **Privacidade de Névoa de Guerra e subtítulos geográficos (`TerritoryDrawer.tsx`, `territories.json`, `generate-historical-map.py`)**:
+  - Províncias sob névoa de guerra agora exibem apenas dados públicos (cultura, terreno, acesso marítimo e domínio) com aviso de inteligência militar, ocultando população, riqueza, guarnição, construções e forças estacionadas.
+  - Rótulos `regionLabel` tornados puramente geográficos (`Península Itálica`, `Balcãs Setentrionais`, `Vale e Delta do Nilo`, `Magrebe e Golfo de Cartago`) e selo `Capital` exibido apenas enquanto o território pertence ao dono inicial; abas resetam para `Visão Geral` ao selecionar província rival.
+- **Responsividade e polimento de modais (`TerritoryDrawer.tsx`, `ArmyPanel.tsx`, `TopCommandBar.tsx`, `DiplomacyModal.tsx`, `FinanceModal.tsx`)**:
+  - `TerritoryDrawer` limitado a `max-h-[calc(100vh-6rem)]` (`w-[320px] xl:w-[360px]`); `ArmyPanel` com rolagem interna (`max-h-44`) nos destinos e rótulo `• Declarar Guerra` distinto de `• Atacar`.
+  - `TopCommandBar`: tooltip explicativo no progresso `Meta` / `Manter Roma 0/3`.
+  - `DiplomacyModal`: botões de tratados já ativos (`Acordo Comercial`, `Passagem Militar`, `Aliança`, `Tributo`, `Vassalagem`) e `Presente (200 den.)` sem saldo agora ficam desabilitados com `title`; grade `xl:grid-cols-6` centraliza os 5 cards (3 no topo + 2 centralizados abaixo) com cabeçalhos alinhados (`min-h-[110px]`).
+  - `FinanceModal`: valores zerados de despesa exibidos como `0 den.` (em vez de `-0 den.`).
+- **Fallback de retratos e code-splitting (`PortraitImage.tsx`, `vite.config.ts`)**:
+  - Novo componente `PortraitImage` com medalhão romano monograma em caso de erro de carga (evitando texto `alt` estourado).
+  - `manualChunks` no Vite separando `vendor-phaser` (`1.48 MB`), `vendor-react` (`224 kB`), `data-map` (`91 kB`) e `index` (`267 kB`), eliminando o aviso de chunk único `> 2000 kB`.
+
+### Testes
+- `npx tsc --noEmit`: 0 erros • Vitest: **6/6 arquivos, 26/26 testes passando** (incluindo preservação de 9/13 unidades e retirada ordenada/cancelável) • Playwright E2E: **1/1 passando em 2.1m** (com checagens de `map-tooltip`, sem `-0 den.`, botão de acordo comercial do Egito desabilitado, `1280×712` e captura `13_ultrawide_3440x1440.png`; 0 erros de console, página ou HTTP).
+
 ## [0.3.0] — 2026-12-24 — Mapa Histórico Real do Mediterrâneo (14 Regiões e 6 Potências de 264 a.C.)
 ### Geografia Histórica Real (`Natural Earth 50m`)
 - **`scripts/generate-historical-map.py` e `src/data/territories.json` (`3200×2000`)**: substituído o mapa simplificado de 8 territórios pelas **14 regiões históricas reais** (`Itália`, `Gália`, `Hispânia`, `Britânia`, `Germânia`, `Dácia`, `Macedônia`, `Grécia`, `Ásia Menor`, `Síria`, `Judeia`, `Mesopotâmia`, `Egito`, `Norte da África`) recortadas diretamente da base pública **Natural Earth 50m** (`ne_50m_land.geojson` e `ne_50m_rivers_lake_centerlines.geojson`), com partição topológica exata (zero frestas e zero sobreposições), ilhas reais (Sicília, Sardenha, Córsega, Baleares, Creta, Rodes, Chipre) e continentes envoltórios (*Terra Incognita*: Caledônia, Hibérnia, Escandinávia, Sarmácia, Cáucaso/Pártia, Arábia e Saara).

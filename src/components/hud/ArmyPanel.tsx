@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PortraitImage } from '@/components/icons/PortraitImage';
 import { FlagIcon, GladiusIcon, UnitIcon } from '@/components/icons/RomanIcons';
 import { computeVisibilityMap } from '@/campaign/fogOfWar';
 import { getReachableDestinations } from '@/campaign/strategicPathfinding';
@@ -31,11 +32,11 @@ export function ArmyPanel() {
     <aside
       data-testid="army-panel"
       className={`fixed right-4 bottom-4 z-20 ${
-        collapsed ? 'w-[315px]' : 'w-[350px]'
-      } max-w-[92vw] surface-warroom surface-bronze-frame rounded-sm p-3.5 flex flex-col gap-2.5 transition-[width] duration-150`}
+        collapsed ? 'w-[300px]' : 'w-[320px] xl:w-[350px]'
+      } max-w-[92vw] max-h-[calc(100vh-5.5rem)] overflow-y-auto roman-scroll surface-warroom surface-bronze-frame rounded-sm p-3.5 flex flex-col gap-2.5 transition-[width] duration-150`}
     >
       <div className="flex items-center gap-3">
-        <img
+        <PortraitImage
           src={army.general.portrait}
           alt={army.general.name}
           className="w-12 h-12 object-cover rounded-sm border-2 border-gold-400 shrink-0"
@@ -88,7 +89,7 @@ export function ArmyPanel() {
             {destinations.length === 0 ? (
               <p className="text-xs text-marble-400 italic">{ptBR.army.noMovementLeft}</p>
             ) : (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5 max-h-44 overflow-y-auto roman-scroll pr-0.5">
                 {destinations.map((dest) => {
                   const tDef = TERRITORY_BY_ID[dest.territoryId];
                   const tState = campaign.territories[dest.territoryId];
@@ -125,7 +126,7 @@ export function ArmyPanel() {
                           ? 'Reforçar'
                           : dest.isEnemyAtWar
                             ? `${owner.shortName}${showEst ? ` (~${estEnemy})` : ''} • Atacar`
-                            : `${owner.shortName}${showEst ? ` (~${estEnemy})` : ''} • Guerra`}
+                            : `${owner.shortName}${showEst ? ` (~${estEnemy})` : ''} • Declarar Guerra`}
                       </span>
                     </button>
                   );

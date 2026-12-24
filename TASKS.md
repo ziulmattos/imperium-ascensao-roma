@@ -65,6 +65,13 @@
 - [x] Adicionar miniaturas arquitetônicas (`city_macedon`, `city_egypt`, `city_seleucid`), navios das 6 facções, palmeiras, texturas espelhadas 2×2 sem emendas, enquadramento Ultrawide `3440×1440` e grade diplomática 3 colunas
 - [x] Atualizar testes Vitest (`24/24`), E2E Playwright (`1280×712` a `3840×2160`) e documentação
 
+### Correções de QA `v0.3.1`
+- [x] Preservar reservas acima do limite de batalha (cap `8 → 12` + `deployed*UnitIds`) e diferenciar retirada ordenada (`RECUANDO` / `RETIRADA`) de fuga (`EM FUGA`) mantendo sobreviventes
+- [x] Corrigir tooltip preso sobre HUD/resize, ajustar zoom mínimo/limites adaptativos para Ultrawide `3440×1440` sem faixas e confinar nuvens com `GeometryMask`
+- [x] Bloquear vazamento de Névoa de Guerra no `TerritoryDrawer`, atualizar `regionLabel`/selo `Capital`, melhorar rolagem de `ArmyPanel` (`• Declarar Guerra`) e tooltip de `Manter Roma`
+- [x] Desabilitar tratados já ativos e centralizar 5 cards em `DiplomacyModal`, eliminar `-0 den.` em `FinanceModal`, adicionar `PortraitImage` e configurar `manualChunks` no Vite
+- [x] Validar `tsc`, `build`, Vitest (`26/26`), Playwright E2E (`1280×712` a `3840×2160`, 0 erros) e publicar no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

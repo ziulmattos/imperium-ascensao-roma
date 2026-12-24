@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PortraitImage } from '@/components/icons/PortraitImage';
 import { AquilaIcon, CrownIcon, LaurelIcon, ScutumIcon } from '@/components/icons/RomanIcons';
 import { DIFFICULTY_BY_ID } from '@/core/dataRegistry';
 import type { DifficultyId } from '@/core/types';
@@ -72,7 +73,7 @@ export function NewCampaignScreen() {
           {/* Identidade da Facção */}
           <div className="md:col-span-5 flex flex-col gap-4">
             <div className="surface-parchment p-4 rounded-sm flex items-center gap-4">
-              <img
+              <PortraitImage
                 src="./assets/images/portrait_commander_rome.jpg"
                 alt="Comandante Romano"
                 className="w-24 h-24 object-cover rounded-sm border-2 border-gold-600 shadow-md shrink-0"

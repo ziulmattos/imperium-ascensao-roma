@@ -1,4 +1,5 @@
 import { ModalFrame } from './ModalFrame';
+import { PortraitImage } from '@/components/icons/PortraitImage';
 import { CrossedSwordsIcon, GladiusIcon } from '@/components/icons/RomanIcons';
 import { FACTION_BY_ID, TERRITORY_BY_ID } from '@/core/dataRegistry';
 import { computeVisibilityMap } from '@/campaign/fogOfWar';
@@ -64,9 +65,10 @@ export function WarConfirmModal() {
         className="flex items-center gap-4 p-4 rounded-sm mb-4 text-ivory-100 border-2 border-gold-500/70"
         style={{ background: `linear-gradient(135deg, ${rivalDef.color} 0%, #1C140E 100%)` }}
       >
-        <img
+        <PortraitImage
           src={rivalDef.ruler.portrait}
           alt={rivalDef.ruler.name}
+          fallbackBg={`linear-gradient(135deg, ${rivalDef.color} 0%, #1C140E 100%)`}
           className="w-16 h-16 object-cover rounded-sm border-2 border-gold-400 shrink-0 shadow-md"
         />
         <div className="min-w-0">

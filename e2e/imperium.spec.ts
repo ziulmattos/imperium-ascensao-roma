@@ -72,9 +72,17 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     await page.getByTestId('btn-recruit-infantaria_leve').click();
     await page.waitForTimeout(200);
 
+    // Checar que passar o mouse na TopBar não mantém tooltip preso
+    await page.mouse.move(960, 400);
+    await page.waitForTimeout(150);
+    await page.mouse.move(960, 24);
+    await page.waitForTimeout(150);
+    await expect(page.getByTestId('map-tooltip')).toHaveCount(0);
+
     // 4. Finanças e Diplomacia
     await page.getByTestId('btn-nav-finance').click();
     await expect(page.getByTestId('modal-finance')).toBeVisible();
+    await expect(page.getByTestId('modal-finance')).not.toContainText('-0 den.');
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SHOTS_DIR, '06_financas.png') });
     await page.getByTestId('btn-close-modal-finance').click();
@@ -84,6 +92,7 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     for (const rId of ['carthage', 'gaul', 'macedon', 'egypt', 'seleucid']) {
       await expect(page.getByTestId(`diplomacy-card-${rId}`)).toBeVisible();
     }
+    await expect(page.getByTestId('btn-diplo-egypt-tradeAgreement')).toBeDisabled();
     await page.getByTestId('btn-diplo-gaul-sendGift').click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SHOTS_DIR, '05_diplomacia.png') });
@@ -183,11 +192,14 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
       { width: 3840, height: 2160 },
     ]) {
       await page.setViewportSize(vp);
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(250);
       const hasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1,
       );
       expect(hasOverflow).toBe(false);
+      if (vp.width === 3440 && vp.height === 1440) {
+        await page.screenshot({ path: path.join(SHOTS_DIR, '13_ultrawide_3440x1440.png') });
+      }
     }
 
     expect(pageErrors, `Page errors: ${pageErrors.join('\n')}`).toHaveLength(0);

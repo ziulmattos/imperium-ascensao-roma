@@ -53,9 +53,9 @@ export function BattleHUD() {
   const sum = Math.max(1, playerTotal + enemyTotal);
   const playerShare = (playerTotal / sum) * 100;
 
-  const hasAliveRanged = playerUnits.some((u) => !u.isDestroyed && !u.isRouting && u.range > 0);
+  const hasAliveRanged = playerUnits.some((u) => !u.isDestroyed && !u.isRetreated && !u.isRouting && u.range > 0);
   const hasAliveCavalry = playerUnits.some(
-    (u) => !u.isDestroyed && !u.isRouting && (u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'),
+    (u) => !u.isDestroyed && !u.isRetreated && !u.isRouting && (u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'),
   );
 
   return (
@@ -187,7 +187,7 @@ export function BattleHUD() {
               data-testid="btn-order-select-all"
               onClick={() =>
                 setSelectedBattleUnits(
-                  playerUnits.filter((u) => !u.isDestroyed).map((u) => u.id),
+                  playerUnits.filter((u) => !u.isDestroyed && !u.isRetreated).map((u) => u.id),
                 )
               }
               className="btn-bronze px-2.5 py-1 text-[10px] uppercase rounded-sm"
@@ -263,16 +263,17 @@ export function BattleHUD() {
             const selected = selectedIds.includes(u.id);
             const hpPct = u.initialSoldiers > 0 ? Math.max(0, (u.soldiers / u.initialSoldiers) * 100) : 0;
             const moralePct = u.maxMorale > 0 ? Math.max(0, (u.morale / u.maxMorale) * 100) : 0;
+            const inactive = u.isDestroyed || u.isRetreated;
             return (
               <button
                 key={u.id}
                 type="button"
                 data-testid={`battle-unit-card-${u.id}`}
-                disabled={u.isDestroyed}
+                disabled={inactive}
                 onClick={() => setSelectedBattleUnits([u.id])}
                 className={`min-w-[148px] px-2.5 py-1.5 rounded-sm border text-left transition shrink-0 ${
-                  u.isDestroyed
-                    ? 'bg-warroom-950/60 border-bronze-900 opacity-45'
+                  inactive
+                    ? 'bg-warroom-950/60 border-bronze-900 opacity-55'
                     : selected
                       ? 'bg-imperial-900 border-gold-400 text-ivory-100 shadow-lg'
                       : 'bg-warroom-900 border-bronze-700 text-marble-200 hover:border-gold-400'
@@ -299,9 +300,13 @@ export function BattleHUD() {
                   <span>
                     {u.isDestroyed
                       ? ptBR.battle.destroyed
-                      : u.isRouting
-                        ? ptBR.battle.routing
-                        : `${ptBR.battle.fatigue} ${Math.round(u.fatigue)}%`}
+                      : u.isRetreated
+                        ? ptBR.battle.retreated
+                        : u.isRouting
+                          ? ptBR.battle.routing
+                          : u.order === 'retreat'
+                            ? ptBR.battle.retreating
+                            : `${ptBR.battle.fatigue} ${Math.round(u.fatigue)}%`}
                   </span>
                 </div>
               </button>

@@ -128,8 +128,13 @@ export class StrategicMapScene extends Phaser.Scene {
     D: Phaser.Input.Keyboard.Key;
   };
   private resizeHandler = () => {
+    useGameStore.getState().setHoveredTerritory(null);
     this.updateSunOverlay();
     this.centerOnRome(true);
+  };
+
+  private pointerLeaveHandler = () => {
+    useGameStore.getState().setHoveredTerritory(null);
   };
 
   constructor() {
@@ -147,45 +152,37 @@ export class StrategicMapScene extends Phaser.Scene {
     ensureMapDioramaTexture(this);
 
     this.cameras.main.setBackgroundColor('#0B2234');
-    this.cameras.main.setBounds(-1300, -400, WORLD_WIDTH + 2600, WORLD_HEIGHT + 800);
 
     this.mapLayer = this.add.container(0, 0);
 
-    // 1. Mar pintado sutil estendido além das bordas (zero faixas lisas em Ultrawide 3440x1440)
-    if (this.textures.exists('tex_ocean_mediterranean')) {
-      const seaBg = this.add.image(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 'tex_ocean_mediterranean');
-      seaBg.setDisplaySize(WORLD_WIDTH + 3200, WORLD_HEIGHT + 1600);
-      seaBg.setAlpha(0.32);
-      this.mapLayer.add(seaBg);
-    }
-
-    // 2. Base completa do mapa real do Mediterrâneo (1 draw call)
+    // 1. Base completa do mapa real do Mediterrâneo (1 draw call)
     const diorama = this.add.image(0, 0, MAP_DIORAMA_KEY).setOrigin(0, 0);
     this.mapLayer.add(diorama);
 
-    // 3. Reflexos solares, ondas abertas e esteiras náuticas
+    // 2. Reflexos solares, ondas abertas e esteiras náuticas
     this.seaAnimGraphics = this.add.graphics();
     this.mapLayer.add(this.seaAnimGraphics);
 
-    // 4. Esmalte político translúcido, fronteiras e alcance militar
+    // 3. Esmalte político translúcido, fronteiras e alcance militar
     this.dynamicGraphics = this.add.graphics();
     this.mapLayer.add(this.dynamicGraphics);
 
-    // 5. Bosques mediterrâneos animados (criados 1 vez)
+    // 4. Bosques mediterrâneos animados (criados 1 vez)
     this.createForestSprites();
 
-    // 6. Embarcações navegando nas rotas marítimas reais
+    // 5. Embarcações navegando nas rotas marítimas reais
     this.createShipSprites();
 
-    // 7. Caravanas douradas em movimento nas estradas terrestres
+    // 6. Caravanas douradas em movimento nas estradas terrestres
     this.routeAnimGraphics = this.add.graphics();
     this.mapLayer.add(this.routeAnimGraphics);
 
-    // 8. Névoa de guerra suave em tom sépia
+    // 7. Névoa de guerra suave em tom sépia
     this.fogGraphics = this.add.graphics();
     this.mapLayer.add(this.fogGraphics);
 
-    // 9. Nuvens volumétricas em 2 camadas (sombra paralaxe + nuvem luminosa)
+    // 8. Nuvens volumétricas confinadas aos limites do mapa
+    const cloudContainer = this.add.container(0, 0);
     for (let i = 0; i < 6; i++) {
       const startX = (i * 560) % WORLD_WIDTH;
       const startY = 200 + ((i * 270) % (WORLD_HEIGHT - 380));
@@ -196,9 +193,15 @@ export class StrategicMapScene extends Phaser.Scene {
       const cloud = this.add.image(startX, startY, 'cloud_volumetric');
       cloud.setScale(scale);
       cloud.setAlpha(0.38);
-      this.mapLayer.add([shadow, cloud]);
+      cloudContainer.add([shadow, cloud]);
       this.clouds.push({ shadow, cloud, speed: 12 + (i % 4) * 4.5 });
     }
+    const cloudMaskGfx = this.make.graphics({ x: 0, y: 0 });
+    cloudMaskGfx.fillStyle(0xffffff);
+    cloudMaskGfx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    const cloudMask = cloudMaskGfx.createGeometryMask();
+    cloudContainer.setMask(cloudMask);
+    this.mapLayer.add(cloudContainer);
 
     // Iluminação solar quente mediterrânea fixa na câmera
     this.sunOverlay = this.add.graphics().setScrollFactor(0).setDepth(50);
@@ -208,9 +211,15 @@ export class StrategicMapScene extends Phaser.Scene {
     this.setupInputs();
     this.rebuildDynamicMap();
 
+    const canvas = this.game.canvas;
+    canvas?.addEventListener('pointerleave', this.pointerLeaveHandler);
     this.scale.on('resize', this.resizeHandler);
     this.events.once('shutdown', () => {
+      canvas?.removeEventListener('pointerleave', this.pointerLeaveHandler);
       this.scale.off('resize', this.resizeHandler);
+      cloudContainer.clearMask();
+      cloudMask.destroy();
+      cloudMaskGfx.destroy();
     });
   }
 
@@ -279,9 +288,14 @@ export class StrategicMapScene extends Phaser.Scene {
       };
     }
 
+    this.input.on('gameout', () => {
+      useGameStore.getState().setHoveredTerritory(null);
+    });
+
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       const store = useGameStore.getState();
       if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null) return;
+      if (store.hoveredTerritoryId) store.setHoveredTerritory(null);
       this.isDragging = true;
       this.dragMoved = false;
       this.dragStartX = pointer.x;
@@ -290,12 +304,19 @@ export class StrategicMapScene extends Phaser.Scene {
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       const store = useGameStore.getState();
-      if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null) {
+      const target = pointer.event?.target;
+      if (
+        store.activeModal !== 'none' ||
+        store.pendingWarConfirmation !== null ||
+        (target && target !== this.game.canvas) ||
+        pointer.y < 64
+      ) {
         if (store.hoveredTerritoryId) store.setHoveredTerritory(null);
         return;
       }
 
       if (this.isDragging) {
+        if (store.hoveredTerritoryId) store.setHoveredTerritory(null);
         const dx = pointer.x - this.dragStartX;
         const dy = pointer.y - this.dragStartY;
         if (Math.hypot(dx, dy) > 6) this.dragMoved = true;
@@ -346,11 +367,27 @@ export class StrategicMapScene extends Phaser.Scene {
       (_p: Phaser.Input.Pointer, _gos: unknown[], _dx: number, dy: number) => {
         const store = useGameStore.getState();
         if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null) return;
+        if (store.hoveredTerritoryId) store.setHoveredTerritory(null);
         const cam = this.cameras.main;
         const factor = dy > 0 ? 0.88 : 1.12;
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, 0.34, 2.1));
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, this.getMinZoom(), this.getMaxZoom()));
+        this.applyCameraBounds();
       },
     );
+  }
+
+  private getMinZoom(): number {
+    return Math.max(0.36, this.scale.width / WORLD_WIDTH, Math.max(420, this.scale.height - 64) / WORLD_HEIGHT);
+  }
+
+  private getMaxZoom(): number {
+    return Math.max(2.1, this.getMinZoom() * 2.2);
+  }
+
+  private applyCameraBounds(): void {
+    const cam = this.cameras.main;
+    const topPad = Math.ceil(64 / Math.max(0.25, cam.zoom));
+    cam.setBounds(0, -topPad, WORLD_WIDTH, WORLD_HEIGHT + topPad);
   }
 
   private findTerritoryAt(x: number, y: number): string | null {
@@ -378,20 +415,20 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private centerOnRome(instant = false): void {
     const cam = this.cameras.main;
-    const vw = this.scale.width;
-    const vh = this.scale.height;
-    const usableH = Math.max(420, vh - 64);
-    const fitZoom = Math.min(vw / 3160, usableH / 1980) * 0.95;
-    const overviewZoom = Phaser.Math.Clamp(fitZoom, 0.34, 1.05);
+    const minZ = this.getMinZoom();
+    const maxZ = this.getMaxZoom();
 
     if (instant) {
-      cam.setZoom(overviewZoom);
-      cam.centerOn(1600, 1000 - 44 / overviewZoom);
+      cam.setZoom(minZ);
+      this.applyCameraBounds();
+      cam.centerOn(WORLD_WIDTH / 2, WORLD_HEIGHT / 2 - 32 / minZ);
     } else {
-      const focusZoom = Phaser.Math.Clamp(Math.max(fitZoom * 1.25, 0.72), 0.55, 1.25);
+      const focusZoom = Phaser.Math.Clamp(Math.max(minZ * 1.18, 0.72), minZ, maxZ);
       const romeDef = TERRITORY_BY_ID.roma;
       const targetX = romeDef ? romeDef.cityPos.x + 80 : 1320;
       const targetY = romeDef ? romeDef.cityPos.y + 30 : 920;
+      const topPad = Math.ceil(64 / Math.max(0.25, focusZoom));
+      cam.setBounds(0, -topPad, WORLD_WIDTH, WORLD_HEIGHT + topPad);
       cam.zoomTo(focusZoom, 450, 'Sine.easeInOut');
       cam.pan(targetX, targetY - 24 / focusZoom, 450, 'Sine.easeInOut');
     }
@@ -615,9 +652,13 @@ export class StrategicMapScene extends Phaser.Scene {
       this.lastCamSeq = store.cameraCommand.seq;
       const cam = this.cameras.main;
       if (store.cameraCommand.type === 'zoom_in') {
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 1.18, 0.34, 2.1));
+        if (store.hoveredTerritoryId) store.setHoveredTerritory(null);
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 1.18, this.getMinZoom(), this.getMaxZoom()));
+        this.applyCameraBounds();
       } else if (store.cameraCommand.type === 'zoom_out') {
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 0.85, 0.34, 2.1));
+        if (store.hoveredTerritoryId) store.setHoveredTerritory(null);
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * 0.85, this.getMinZoom(), this.getMaxZoom()));
+        this.applyCameraBounds();
       } else if (store.cameraCommand.type === 'center_rome') {
         this.centerOnRome(false);
       } else if (store.cameraCommand.type === 'focus_territory' && store.cameraCommand.territoryId) {
@@ -780,8 +821,8 @@ export class StrategicMapScene extends Phaser.Scene {
       if (!atmos) continue;
       c.cloud.x += c.speed * dt;
       c.shadow.x = c.cloud.x + 46;
-      if (c.cloud.x > WORLD_WIDTH + 340) {
-        c.cloud.x = -340;
+      if (c.cloud.x > WORLD_WIDTH + 220) {
+        c.cloud.x = -220;
         c.shadow.x = c.cloud.x + 46;
       }
     }

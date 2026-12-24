@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { computeVisibilityMap } from '@/campaign/fogOfWar';
 import { FACTION_BY_ID, TERRITORY_BY_ID } from '@/core/dataRegistry';
 import { getArmiesInTerritory, getArmyTotalSoldiers } from '@/military/militarySystem';
@@ -9,8 +10,29 @@ export function MapTooltip() {
   const hoveredTerritoryId = useGameStore((s) => s.hoveredTerritoryId);
   const hoverScreenPos = useGameStore((s) => s.hoverScreenPos);
   const activeModal = useGameStore((s) => s.activeModal);
+  const pendingWarConfirmation = useGameStore((s) => s.pendingWarConfirmation);
+  const setHoveredTerritory = useGameStore((s) => s.setHoveredTerritory);
 
-  if (!campaign || !hoveredTerritoryId || activeModal !== 'none') return null;
+  useEffect(() => {
+    const clearHover = () => setHoveredTerritory(null);
+    window.addEventListener('resize', clearHover);
+    window.addEventListener('blur', clearHover);
+    return () => {
+      window.removeEventListener('resize', clearHover);
+      window.removeEventListener('blur', clearHover);
+    };
+  }, [setHoveredTerritory]);
+
+  if (
+    !campaign ||
+    !hoveredTerritoryId ||
+    activeModal !== 'none' ||
+    pendingWarConfirmation !== null ||
+    hoverScreenPos.y < 64
+  ) {
+    return null;
+  }
+
   const def = TERRITORY_BY_ID[hoveredTerritoryId];
   const state = campaign.territories[hoveredTerritoryId];
   if (!def || !state) return null;
@@ -20,11 +42,14 @@ export function MapTooltip() {
   const armies = getArmiesInTerritory(campaign, hoveredTerritoryId);
   const totalSoldiers = armies.reduce((sum, a) => sum + getArmyTotalSoldiers(a), 0);
 
-  const left = Math.min(window.innerWidth - 260, Math.max(16, hoverScreenPos.x + 18));
+  const flipLeft = hoverScreenPos.x > window.innerWidth - 380;
+  const rawLeft = flipLeft ? hoverScreenPos.x - 258 : hoverScreenPos.x + 18;
+  const left = Math.min(window.innerWidth - 260, Math.max(16, rawLeft));
   const top = Math.min(window.innerHeight - 150, Math.max(76, hoverScreenPos.y + 18));
 
   return (
     <div
+      data-testid="map-tooltip"
       className="fixed z-30 pointer-events-none w-60 surface-parchment rounded-sm p-3 text-xs"
       style={{ left, top }}
     >
