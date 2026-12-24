@@ -106,4 +106,30 @@ describe('Motor de Batalha Tática', () => {
     }
     expect(after.pendingBattle).toBeNull();
   });
+
+  it('engaja e remove ou recua todos os exércitos inimigos ao conquistar província com 2 defensores', () => {
+    const camp = createInitialCampaignState('recruta');
+    // Move segundo exército gaulês para reforçar Gália Cisalpina
+    camp.armies.army_gaul_3.territoryId = 'cisalpina';
+
+    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'cisalpina', true);
+    expect(atk.battleTriggered).toBe(true);
+    expect(atk.state.pendingBattle?.defenderArmyIds).toContain('army_gaul_1');
+    expect(atk.state.pendingBattle?.defenderArmyIds).toContain('army_gaul_3');
+
+    const battle = createBattleState(atk.state, atk.state.pendingBattle!, 3);
+    const enemyUnits = battle.units.filter((u) => u.side === 'enemy' && !u.isGarrison);
+    const sourceArmyIds = new Set(enemyUnits.map((u) => u.sourceArmyId));
+    expect(sourceArmyIds.has('army_gaul_1')).toBe(true);
+    expect(sourceArmyIds.has('army_gaul_3')).toBe(true);
+
+    const res = finishBattle(battle, 'player');
+    const after = applyBattleOutcome(atk.state, res);
+
+    expect(after.territories.cisalpina.ownerId).toBe('rome');
+    const strandedEnemies = Object.values(after.armies).filter(
+      (a) => a.territoryId === 'cisalpina' && a.factionId !== 'rome',
+    );
+    expect(strandedEnemies).toHaveLength(0);
+  });
 });

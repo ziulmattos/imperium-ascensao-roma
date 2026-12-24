@@ -16,6 +16,7 @@ import { TurnReportModal } from '@/components/modals/TurnReportModal';
 import { EventModal } from '@/components/modals/EventModal';
 import { SaveLoadModal } from '@/components/modals/SaveLoadModal';
 import { SettingsModal } from '@/components/modals/SettingsModal';
+import { WarConfirmModal } from '@/components/modals/WarConfirmModal';
 import { BattleHUD } from '@/components/battle/BattleHUD';
 import { BattleReportModal } from '@/components/battle/BattleReportModal';
 import { useGameStore } from '@/store/gameStore';
@@ -83,6 +84,7 @@ export function App() {
       {activeModal === 'save_load' && <SaveLoadModal />}
       {activeModal === 'settings' && <SettingsModal />}
       {activeModal === 'battle_report' && <BattleReportModal />}
+      <WarConfirmModal />
 
       <ToastContainer />
     </main>

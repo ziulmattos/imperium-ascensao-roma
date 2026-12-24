@@ -85,6 +85,7 @@ function buildBattleUnit(
   y: number,
   rankMoraleBonus: number,
   isGarrison = false,
+  sourceArmyId?: string,
 ): BattleUnit {
   const def = UNIT_BY_ID[unit.typeId];
   const formation: FormationId =
@@ -97,6 +98,7 @@ function buildBattleUnit(
   return {
     id: `${side}_${unit.id}`,
     sourceUnitId: unit.id,
+    sourceArmyId,
     name: isGarrison ? `Guarnição de ${def.name}` : def.name,
     typeId: unit.typeId,
     factionId,
@@ -147,62 +149,98 @@ export function createBattleState(
   const rank = RANKS.find((r) => r.id === campaign.politics.rankId) ?? RANKS[0];
 
   const attackerArmy = campaign.armies[context.attackerArmyId];
-  const defenderArmy = context.defenderArmyId ? campaign.armies[context.defenderArmyId] : null;
+  const rawDefenderIds =
+    context.defenderArmyIds && context.defenderArmyIds.length > 0
+      ? context.defenderArmyIds
+      : context.defenderArmyId
+        ? [context.defenderArmyId]
+        : [];
+  const defenderArmies = rawDefenderIds
+    .map((id) => campaign.armies[id])
+    .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
-  const playerArmy = context.isPlayerAttacker ? attackerArmy : defenderArmy;
-  const enemyArmy = context.isPlayerAttacker ? defenderArmy : attackerArmy;
+  const playerArmies = context.isPlayerAttacker ? (attackerArmy ? [attackerArmy] : []) : defenderArmies;
+  const enemyArmies = context.isPlayerAttacker ? defenderArmies : (attackerArmy ? [attackerArmy] : []);
   const playerFaction = context.isPlayerAttacker ? context.attackerFactionId : context.defenderFactionId;
   const enemyFaction = context.isPlayerAttacker ? context.defenderFactionId : context.attackerFactionId;
 
   const units: BattleUnit[] = [];
   const fieldW = BALANCE.battle.fieldWidth;
   const fieldH = BALANCE.battle.fieldHeight;
+  const safeTop = 135;
+  const safeBottom = fieldH - 220;
 
-  const pSourceUnits: UnitInstance[] = playerArmy ? [...playerArmy.units] : [];
+  type SourcedUnit = { unit: UnitInstance; armyId?: string; isGarrison?: boolean };
+  let pSourceUnits: SourcedUnit[] = playerArmies.flatMap((a) =>
+    a.units.map((unit) => ({ unit, armyId: a.id })),
+  );
   if (!context.isPlayerAttacker && territoryState && pSourceUnits.length === 0) {
     pSourceUnits.push({
-      id: `garr_rome_${context.territoryId}`,
-      typeId: 'lanceiros',
-      soldiers: Math.max(80, Math.round(territoryState.garrisonPower * 0.8)),
-      maxSoldiers: 140,
-      experience: 1,
-      morale: 76,
-      fatigue: 0,
+      isGarrison: true,
+      unit: {
+        id: `garr_rome_${context.territoryId}`,
+        typeId: 'lanceiros',
+        soldiers: Math.max(80, Math.round(territoryState.garrisonPower * 0.8)),
+        maxSoldiers: 140,
+        experience: 1,
+        morale: 76,
+        fatigue: 0,
+      },
     });
   }
+  if (pSourceUnits.length > 8) {
+    pSourceUnits = [...pSourceUnits].sort((a, b) => b.unit.soldiers - a.unit.soldiers).slice(0, 8);
+  }
 
-  pSourceUnits.forEach((u, idx) => {
+  pSourceUnits.forEach(({ unit: u, armyId, isGarrison }, idx) => {
     const col = u.typeId === 'arqueiros' || u.typeId === 'maquinas_cerco' ? 0 : u.typeId === 'cavalaria' ? 2 : 1;
     const x = 230 + col * 105;
-    const spacing = Math.min(125, (fieldH - 260) / Math.max(1, pSourceUnits.length));
-    const startY = fieldH / 2 - ((pSourceUnits.length - 1) * spacing) / 2;
-    const y = clamp(startY + idx * spacing, 130, fieldH - 130);
-    units.push(buildBattleUnit(u, 'player', playerFaction, x, y, rank.moraleBonus));
+    const spacing = Math.min(115, (safeBottom - safeTop) / Math.max(1, pSourceUnits.length - 1 || 1));
+    const startY =
+      pSourceUnits.length === 1
+        ? (safeTop + safeBottom) / 2
+        : (safeTop + safeBottom) / 2 - ((pSourceUnits.length - 1) * spacing) / 2;
+    const y = clamp(startY + idx * spacing, safeTop, safeBottom);
+    units.push(buildBattleUnit(u, 'player', playerFaction, x, y, rank.moraleBonus, Boolean(isGarrison), armyId));
   });
 
-  const eSourceUnits: UnitInstance[] = enemyArmy ? [...enemyArmy.units] : [];
-  if (context.isPlayerAttacker && territoryState) {
+  let eSourceUnits: SourcedUnit[] = enemyArmies.flatMap((a) =>
+    a.units.map((unit) => ({ unit, armyId: a.id })),
+  );
+  if (eSourceUnits.length > 8) {
+    eSourceUnits = [...eSourceUnits].sort((a, b) => b.unit.soldiers - a.unit.soldiers).slice(0, 8);
+  }
+  if (context.isPlayerAttacker && territoryState && eSourceUnits.length < 8) {
     // Adiciona guarnição local quando o jogador ataca uma província
     eSourceUnits.push({
-      id: `garr_enemy_${context.territoryId}`,
-      typeId: enemyFaction === 'carthage' ? 'lanceiros' : 'infantaria_leve',
-      soldiers: Math.max(60, Math.min(150, Math.round(territoryState.garrisonPower * 0.65))),
-      maxSoldiers: 140,
-      experience: 0,
-      morale: 70,
-      fatigue: 0,
+      isGarrison: true,
+      unit: {
+        id: `garr_enemy_${context.territoryId}`,
+        typeId: enemyFaction === 'carthage' ? 'lanceiros' : 'infantaria_leve',
+        soldiers: Math.max(60, Math.min(150, Math.round(territoryState.garrisonPower * 0.65))),
+        maxSoldiers: 140,
+        experience: 0,
+        morale: 70,
+        fatigue: 0,
+      },
     });
   }
 
-  eSourceUnits.forEach((u, idx) => {
+  eSourceUnits.forEach(({ unit: u, armyId, isGarrison }, idx) => {
     const col = u.typeId === 'arqueiros' || u.typeId === 'maquinas_cerco' ? 0 : u.typeId === 'cavalaria' ? 2 : 1;
     const x = fieldW - (240 + col * 105);
-    const spacing = Math.min(125, (fieldH - 260) / Math.max(1, eSourceUnits.length));
-    const startY = fieldH / 2 - ((eSourceUnits.length - 1) * spacing) / 2;
-    const y = clamp(startY + idx * spacing, 130, fieldH - 130);
-    const isGarr = u.id.startsWith('garr_');
-    units.push(buildBattleUnit(u, 'enemy', enemyFaction, x, y, 0, isGarr));
+    const spacing = Math.min(115, (safeBottom - safeTop) / Math.max(1, eSourceUnits.length - 1 || 1));
+    const startY =
+      eSourceUnits.length === 1
+        ? (safeTop + safeBottom) / 2
+        : (safeTop + safeBottom) / 2 - ((eSourceUnits.length - 1) * spacing) / 2;
+    const y = clamp(startY + idx * spacing, safeTop, safeBottom);
+    const isGarr = Boolean(isGarrison) || u.id.startsWith('garr_');
+    units.push(buildBattleUnit(u, 'enemy', enemyFaction, x, y, 0, isGarr, armyId));
   });
+
+  const bestPlayerSkill = playerArmies.reduce((m, a) => Math.max(m, a.general.commandSkill), 2);
+  const bestEnemySkill = enemyArmies.reduce((m, a) => Math.max(m, a.general.commandSkill), 2);
 
   return {
     id: context.id,
@@ -217,8 +255,8 @@ export function createBattleState(
     fieldWidth: fieldW,
     fieldHeight: fieldH,
     features: createTerrainFeatures(territoryDef?.terrain ?? 'planicie', context.seed),
-    playerCommanderSkill: playerArmy?.general.commandSkill ?? 2,
-    enemyCommanderSkill: enemyArmy?.general.commandSkill ?? 2,
+    playerCommanderSkill: bestPlayerSkill,
+    enemyCommanderSkill: bestEnemySkill,
     playerCombatMod: diff.playerCombatMod,
     enemyCombatMod: diff.aiCombatMod,
     units,
@@ -243,7 +281,7 @@ export function moveDeploymentUnit(battle: BattleState, unitId: string, x: numbe
   const unit = battle.units.find((u) => u.id === unitId && u.side === 'player');
   if (!unit) return;
   unit.x = clamp(x, 80, 560);
-  unit.y = clamp(y, 95, battle.fieldHeight - 95);
+  unit.y = clamp(y, 110, battle.fieldHeight - 210);
   unit.targetX = unit.x;
   unit.targetY = unit.y;
 }
@@ -393,6 +431,7 @@ export function finishBattle(battle: BattleState, forcedWinner?: 'player' | 'ene
       .filter((u) => !u.isDestroyed && u.soldiers >= 1)
       .map((u) => ({
         sourceUnitId: u.sourceUnitId,
+        sourceArmyId: u.sourceArmyId,
         soldiers: Math.max(1, Math.round(u.soldiers)),
         experience: Math.min(5, u.experience + (u.kills >= 20 || playerWon ? 1 : 0)),
         morale: clamp(Math.round(u.morale), 35, 100),
@@ -401,6 +440,7 @@ export function finishBattle(battle: BattleState, forcedWinner?: 'player' | 'ene
       .filter((u) => !u.isGarrison && !u.isDestroyed && u.soldiers >= 1)
       .map((u) => ({
         sourceUnitId: u.sourceUnitId,
+        sourceArmyId: u.sourceArmyId,
         soldiers: Math.max(1, Math.round(u.soldiers)),
         experience: Math.min(5, u.experience + (!playerWon ? 1 : 0)),
         morale: clamp(Math.round(u.morale), 30, 100),
@@ -527,22 +567,27 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
         unit.facing = Math.atan2(target.y - unit.y, target.x - unit.x);
 
         const calc = calculateMeleeDamage(battle, unit, target, dt);
+        const canEmitFlash = target.lastHitTimer <= 0;
         target.soldiers = Math.max(0, target.soldiers - calc.casualties);
         unit.kills += calc.casualties;
         target.lastHitAngle = calc.angle;
-        target.lastHitTimer = 0.45;
+        if (canEmitFlash) {
+          target.lastHitTimer = 0.65;
+        }
         unit.fatigue = clamp(unit.fatigue + 3.2 * weatherFatigue * dt, 0, 100);
 
         if (unit.isCharging) {
           unit.isCharging = false;
-          battle.flashes.push({
-            x: target.x,
-            y: target.y - 16,
-            timer: 0.75,
-            label: 'CARGA!',
-            color: '#E7C96E',
-          });
-        } else if (calc.angle === 'rear' && target.lastHitTimer > 0.42) {
+          if (battle.flashes.length < 16) {
+            battle.flashes.push({
+              x: target.x,
+              y: target.y - 16,
+              timer: 0.75,
+              label: 'CARGA!',
+              color: '#E7C96E',
+            });
+          }
+        } else if (canEmitFlash && calc.angle === 'rear' && battle.flashes.length < 16) {
           battle.flashes.push({
             x: target.x,
             y: target.y - 18,
@@ -550,7 +595,7 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
             label: 'RETAGUARDA',
             color: '#FF7058',
           });
-        } else if (calc.angle === 'flank' && target.lastHitTimer > 0.42) {
+        } else if (canEmitFlash && calc.angle === 'flank' && battle.flashes.length < 16) {
           battle.flashes.push({
             x: target.x,
             y: target.y - 18,
@@ -647,12 +692,14 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
       if (target) {
         target.soldiers = Math.max(0, target.soldiers - proj.damage);
         applyMoraleAndRouting(target, proj.kind === 'stone' ? 5.5 : 2.2, 1);
-        battle.flashes.push({
-          x: target.x,
-          y: target.y,
-          timer: 0.25,
-          color: proj.kind === 'stone' ? '#C9A227' : '#EAE2D3',
-        });
+        if (battle.flashes.length < 16) {
+          battle.flashes.push({
+            x: target.x,
+            y: target.y,
+            timer: 0.25,
+            color: proj.kind === 'stone' ? '#C9A227' : '#EAE2D3',
+          });
+        }
         if (target.soldiers <= 0.5) {
           target.soldiers = 0;
           target.isDestroyed = true;
@@ -684,17 +731,27 @@ export function applyBattleOutcome(
   const nextTerritories = { ...state.territories };
   const ctx = result.context;
 
-  const playerArmyId = ctx.isPlayerAttacker ? ctx.attackerArmyId : ctx.defenderArmyId;
-  const enemyArmyId = ctx.isPlayerAttacker ? ctx.defenderArmyId : ctx.attackerArmyId;
+  const rawDefIds =
+    ctx.defenderArmyIds && ctx.defenderArmyIds.length > 0
+      ? ctx.defenderArmyIds
+      : ctx.defenderArmyId
+        ? [ctx.defenderArmyId]
+        : [];
+  const playerArmyIds = ctx.isPlayerAttacker ? [ctx.attackerArmyId] : rawDefIds;
+  const enemyArmyIds = ctx.isPlayerAttacker ? rawDefIds : [ctx.attackerArmyId];
 
-  // Atualizar unidades sobreviventes do jogador
-  if (playerArmyId && nextArmies[playerArmyId]) {
-    const pArmy = nextArmies[playerArmyId];
-    if (result.survivingPlayerUnits.length === 0) {
-      delete nextArmies[playerArmyId];
+  // Atualizar unidades sobreviventes do jogador (distribuídas por exército de origem)
+  for (const pArmyId of playerArmyIds) {
+    if (!pArmyId || !nextArmies[pArmyId]) continue;
+    const pArmy = nextArmies[pArmyId];
+    const mySurvivors = result.survivingPlayerUnits.filter(
+      (s) => (s.sourceArmyId ?? playerArmyIds[0]) === pArmyId,
+    );
+    if (mySurvivors.length === 0) {
+      delete nextArmies[pArmyId];
     } else {
       const survivingUnits: UnitInstance[] = [];
-      for (const s of result.survivingPlayerUnits) {
+      for (const s of mySurvivors) {
         const orig = pArmy.units.find((u) => u.id === s.sourceUnitId);
         if (orig) {
           survivingUnits.push({
@@ -706,22 +763,30 @@ export function applyBattleOutcome(
           });
         }
       }
-      nextArmies[playerArmyId] = {
-        ...pArmy,
-        units: survivingUnits,
-        territoryId: result.territoryConquered ? ctx.territoryId : pArmy.territoryId,
-      };
+      if (survivingUnits.length === 0) {
+        delete nextArmies[pArmyId];
+      } else {
+        nextArmies[pArmyId] = {
+          ...pArmy,
+          units: survivingUnits,
+          territoryId: result.territoryConquered ? ctx.territoryId : pArmy.territoryId,
+        };
+      }
     }
   }
 
-  // Atualizar unidades sobreviventes inimigas
-  if (enemyArmyId && nextArmies[enemyArmyId]) {
-    const eArmy = nextArmies[enemyArmyId];
-    if (result.survivingEnemyUnits.length === 0 || result.territoryConquered) {
-      delete nextArmies[enemyArmyId];
+  // Atualizar unidades sobreviventes inimigas (distribuídas por exército de origem)
+  for (const eArmyId of enemyArmyIds) {
+    if (!eArmyId || !nextArmies[eArmyId]) continue;
+    const eArmy = nextArmies[eArmyId];
+    const mySurvivors = result.survivingEnemyUnits.filter(
+      (s) => (s.sourceArmyId ?? enemyArmyIds[0]) === eArmyId,
+    );
+    if (mySurvivors.length === 0 || result.territoryConquered) {
+      delete nextArmies[eArmyId];
     } else {
       const survivingUnits: UnitInstance[] = [];
-      for (const s of result.survivingEnemyUnits) {
+      for (const s of mySurvivors) {
         const orig = eArmy.units.find((u) => u.id === s.sourceUnitId);
         if (orig) {
           survivingUnits.push({
@@ -732,17 +797,23 @@ export function applyBattleOutcome(
           });
         }
       }
-      nextArmies[enemyArmyId] = {
-        ...eArmy,
-        units: survivingUnits,
-        territoryId: result.territoryLost ? ctx.territoryId : eArmy.territoryId,
-      };
+      if (survivingUnits.length === 0) {
+        delete nextArmies[eArmyId];
+      } else {
+        nextArmies[eArmyId] = {
+          ...eArmy,
+          units: survivingUnits,
+          territoryId: result.territoryLost ? ctx.territoryId : eArmy.territoryId,
+        };
+      }
     }
   }
 
   // Conquista ou perda territorial
   let conqueredCount = state.stats.territoriesConquered;
   const territory = nextTerritories[ctx.territoryId];
+  const neighbors = TERRITORY_BY_ID[ctx.territoryId]?.neighbors ?? [];
+
   if (territory && result.territoryConquered) {
     nextTerritories[ctx.territoryId] = {
       ...territory,
@@ -755,6 +826,20 @@ export function applyBattleOutcome(
       recruitQueue: [],
     };
     conqueredCount += 1;
+
+    // Garantir que nenhum exército inimigo fique preso dentro da província conquistada
+    for (const [aId, army] of Object.entries(nextArmies)) {
+      if (army.territoryId === ctx.territoryId && army.factionId !== 'rome') {
+        const retreatDest = neighbors.find(
+          (nId) => nextTerritories[nId]?.ownerId === army.factionId,
+        );
+        if (retreatDest && army.units.length > 0) {
+          nextArmies[aId] = { ...army, territoryId: retreatDest };
+        } else {
+          delete nextArmies[aId];
+        }
+      }
+    }
   } else if (territory && result.territoryLost) {
     nextTerritories[ctx.territoryId] = {
       ...territory,
@@ -765,6 +850,20 @@ export function applyBattleOutcome(
       buildingQueue: null,
       recruitQueue: [],
     };
+
+    // Garantir que nenhum exército romano fique preso dentro da província perdida
+    for (const [aId, army] of Object.entries(nextArmies)) {
+      if (army.territoryId === ctx.territoryId && army.factionId === 'rome') {
+        const retreatDest = neighbors.find(
+          (nId) => nextTerritories[nId]?.ownerId === 'rome',
+        );
+        if (retreatDest && army.units.length > 0) {
+          nextArmies[aId] = { ...army, territoryId: retreatDest };
+        } else {
+          delete nextArmies[aId];
+        }
+      }
+    }
   }
 
   let working: CampaignState = {

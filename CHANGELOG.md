@@ -1,5 +1,19 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.1.1] — 2026-12-24 — Correções de QA (P0, P1 e P2)
+### Corrigido e Aprimorado
+- **P0 — Defesa multi-exército e prevenção de exércitos presos (`types.ts`, `militarySystem.ts`, `battleEngine.ts`)**: ao invadir uma província defendida por mais de um exército inimigo, todos os exércitos defensores participam da batalha (`defenderArmyIds`, `sourceArmyId`, até 8 unidades por lado ordenadas por efetivo); após conquista ou perda territorial, sobreviventes retornam ao respectivo exército de origem e qualquer força hostil remanescente recua automaticamente para território aliado adjacente (ou é dispersa caso não haja rota).
+- **P0 — Confirmação de guerra e proteção do mapa (`WarConfirmModal.tsx`, `gameStore.ts`, `StrategicMapScene.ts`)**: antes de atacar uma facção com a qual não há guerra declarada, um modal exibe retrato do governante, prévia de forças e alertas de quebra de paz/comércio/reputação; cliques, zoom por scroll e câmera WASD ficam bloqueados enquanto o modal está aberto.
+- **P1 — Responsividade em notebook `1280×712` (`TopCommandBar.tsx`, `TerritoryDrawer.tsx`)**: compactação dos indicadores e rótulos recolhíveis (`hidden 2xl:inline`) com `title`/`aria-label`, renomeação para `Meta` mantendo o progresso de vitória totalmente visível sem overflow horizontal; ajuste nos botões tributários para exibir `EXTORSIVA` sem corte.
+- **P1 — Rodapé fixo no relatório de turno (`ModalFrame.tsx`, `TurnReportModal.tsx`)**: adicionado suporte a `footer` fixo para manter o botão `Prosseguir Campanha` sempre acessível sem rolagem.
+- **P1 — Enquadramento e ritmo tático (`BattleScene.ts`, `combatResolver.ts`)**: câmera (`fitZoom`) e zona de posicionamento agora reservam espaço para o cabeçalho (`64px`) e rodapé tático (`148px`); ritmo de combate corpo a corpo em `1x` desacelerado para decisões táticas mais legíveis.
+- **P2 — Ergonomia e acabamento (`ArmyPanel.tsx`, `StrategicMapScene.ts`, `SaveLoadModal.tsx`, `MainMenuScreen.tsx`)**: prévia estimada do efetivo inimigo (`~N`) e botão `Recolher`/`Expandir` no painel de exército; rastro de poeira animado durante marchas no mapa estratégico; ajuste textual para `províncias` em `SaveLoadModal` e rodapé responsivo `1280×720 até 4K UHD` em `MainMenuScreen`.
+- **Performance e estabilidade (`battleEngine.ts`, `BattleScene.ts`)**: corrigido o disparo contínuo de flashes (`lastHitTimer` agora é verificado antes da atribuição, com limite de `< 16` flashes simultâneos); aplicado *pooling* de rótulos de texto (`EM FUGA`, `CARGA!`, `FLANCO`, `RETAGUARDA`) e reinicialização de coleções/estado em `BattleScene.create()` para evitar referências antigas entre batalhas.
+
+### Testes
+- Novo teste unitário de regressão multi-exército em `src/tests/battle.test.ts` (**6/6 arquivos, 22/22 testes Vitest passando**).
+- Validação E2E Playwright (`e2e/imperium.spec.ts`) ampliada com modal de guerra, checagens de overflow e captura `screenshots/12_notebook_1280x712.png`, além das resoluções `1920×1080`, `2560×1440`, `3440×1440` e `3840×2160` (0 erros de console, 0 erros de página, 0 HTTP 4xx/5xx).
+
 ## [0.1.0] — 2026-12-24 — Fase 0 + MVP Jogável
 ### Adicionado
 - Arquitetura modular em camadas desacopladas com TypeScript (`strict`), React 19, Phaser 3, Tailwind CSS v4, Zustand, Vite, IndexedDB, Vitest e Playwright.

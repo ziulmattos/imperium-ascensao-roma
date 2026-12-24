@@ -16,6 +16,18 @@ export function TurnReportModal() {
       subtitle={`${ptBR.seasons[report.season]} de ${report.yearBC} ${ptBR.app.yearSuffix}`}
       onClose={() => setActiveModal('none')}
       maxWidthClass="max-w-3xl"
+      footer={
+        <div className="flex justify-end">
+          <button
+            type="button"
+            data-testid="btn-close-turn-report-cta"
+            onClick={() => setActiveModal('none')}
+            className="btn-imperial px-6 py-2.5 text-sm font-bold uppercase rounded-sm"
+          >
+            {ptBR.turnReport.close}
+          </button>
+        </div>
+      }
     >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
         <div className="surface-parchment p-4 rounded-sm">
@@ -58,7 +70,7 @@ export function TurnReportModal() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <ReportList
           title={ptBR.turnReport.completedBuildings}
           items={report.completedBuildings.map((b) => `${b.buildingName} em ${b.territoryName}`)}
@@ -75,17 +87,6 @@ export function TurnReportModal() {
           title={ptBR.turnReport.eventsAndDiplomacy}
           items={[...report.missionsCompleted, ...report.eventsAndDiplomacy, ...report.revolts]}
         />
-      </div>
-
-      <div className="flex justify-end">
-        <button
-          type="button"
-          data-testid="btn-close-turn-report-cta"
-          onClick={() => setActiveModal('none')}
-          className="btn-imperial px-6 py-2.5 text-sm font-bold uppercase rounded-sm"
-        >
-          {ptBR.turnReport.close}
-        </button>
       </div>
     </ModalFrame>
   );

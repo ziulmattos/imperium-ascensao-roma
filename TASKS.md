@@ -43,8 +43,9 @@
 - [x] Implementar `indexedDb.ts` e `saveManager.ts` (auto-save + manual + configurações)
 - [x] Implementar `SaveLoadModal` e `SettingsModal`
 - [x] Implementar `soundSystem.ts` (Web Audio procedural)
-- [x] Escrever e executar testes unitários Vitest (6 arquivos, 21/21 passando)
-- [x] Escrever e executar testes E2E Playwright com captura e inspeção visual de 11 screenshots (0 erros de console, 0 erros de página, 0 HTTP 404, responsividade 1920×1080 a 3840×2160)
+- [x] Escrever e executar testes unitários Vitest (6 arquivos, 22/22 passando, incluindo regressão multi-exército)
+- [x] Escrever e executar testes E2E Playwright com captura e inspeção visual de 12 screenshots (incluindo `1280×712`; 0 erros de console, 0 erros de página, 0 HTTP 404, responsividade `1280×712` a `3840×2160`)
+- [x] Aplicar correções de QA `v0.1.1` (P0: múltiplos exércitos defensores/recuo e `WarConfirmModal`; P1: `TopCommandBar` e `EXTORSIVA` em `1280×712`, rodapé fixo em `TurnReportModal`, enquadramento HUD-safe e ritmo `1x` na batalha; P2: `ArmyPanel` recolhível com prévia inimiga, poeira de marcha, textos e *pooling* de labels + reset de estado em `BattleScene`)
 - [x] Validar `npx tsc --noEmit` e `npm run build`
 
 ## Pós-MVP (Fases 7, 8 e 9)

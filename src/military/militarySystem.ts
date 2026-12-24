@@ -390,10 +390,11 @@ export function moveArmyToTerritory(
     };
   }
 
-  // Verificar exército defensor
-  const defenderArmy = Object.values(working.armies).find(
+  // Verificar todos os exércitos defensores na província
+  const defenderArmies = Object.values(working.armies).filter(
     (a) => a.territoryId === targetTerritoryId && a.factionId === defenderFactionId,
   );
+  const defenderArmy = defenderArmies[0] ?? null;
 
   // Gastar ponto de movimento e preparar batalha tática
   const updatedArmy: ArmyState = {
@@ -417,6 +418,7 @@ export function moveArmyToTerritory(
       defenderFactionId,
       attackerArmyId: armyId,
       defenderArmyId: defenderArmy?.id ?? null,
+      defenderArmyIds: defenderArmies.map((a) => a.id),
       isPlayerAttacker: army.factionId === 'rome',
       weather,
       seed: battleSeed,

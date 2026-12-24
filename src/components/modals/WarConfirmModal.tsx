@@ -1,0 +1,123 @@
+import { ModalFrame } from './ModalFrame';
+import { GladiusIcon, RevoltIcon } from '@/components/icons/RomanIcons';
+import { FACTION_BY_ID, TERRITORY_BY_ID } from '@/core/dataRegistry';
+import { computeVisibilityMap } from '@/campaign/fogOfWar';
+import { getArmiesInTerritory, getArmyTotalSoldiers } from '@/military/militarySystem';
+import { useGameStore } from '@/store/gameStore';
+
+export function WarConfirmModal() {
+  const campaign = useGameStore((s) => s.campaign);
+  const pending = useGameStore((s) => s.pendingWarConfirmation);
+  const confirmWarAndMove = useGameStore((s) => s.confirmWarAndMove);
+  const cancelWarConfirmation = useGameStore((s) => s.cancelWarConfirmation);
+
+  if (!campaign || !pending) return null;
+
+  const army = campaign.armies[pending.armyId];
+  const targetDef = TERRITORY_BY_ID[pending.targetTerritoryId];
+  const targetState = campaign.territories[pending.targetTerritoryId];
+  const rivalDef = FACTION_BY_ID[pending.targetFactionId];
+  const rel = campaign.factions.rome.relations[pending.targetFactionId];
+
+  if (!army || !targetDef || !targetState || !rivalDef || !rel) return null;
+
+  const playerSoldiers = getArmyTotalSoldiers(army);
+  const visible = computeVisibilityMap(campaign, 'rome')[pending.targetTerritoryId] === 'visible';
+  const enemyArmies = getArmiesInTerritory(campaign, pending.targetTerritoryId).filter(
+    (a) => a.factionId === pending.targetFactionId,
+  );
+  const enemyArmySoldiers = enemyArmies.reduce((sum, a) => sum + getArmyTotalSoldiers(a), 0);
+  const estGarrison = Math.max(60, Math.min(150, Math.round(targetState.garrisonPower * 0.65)));
+  const totalEnemyEst = enemyArmySoldiers + estGarrison;
+
+  return (
+    <ModalFrame
+      testId="modal-war-confirm"
+      title="Declaração de Guerra"
+      subtitle={`Invasão de ${targetDef.name} (${rivalDef.name})`}
+      onClose={cancelWarConfirmation}
+      maxWidthClass="max-w-xl"
+      footer={
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            data-testid="btn-cancel-war"
+            onClick={cancelWarConfirmation}
+            className="btn-bronze px-5 py-2 text-xs font-bold uppercase rounded-sm"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            data-testid="btn-confirm-war"
+            onClick={confirmWarAndMove}
+            className="btn-imperial px-6 py-2 text-xs font-bold uppercase rounded-sm flex items-center gap-2"
+          >
+            <GladiusIcon size={15} />
+            Declarar Guerra e Atacar
+          </button>
+        </div>
+      }
+    >
+      <div className="flex items-center gap-4 surface-parchment p-4 rounded-sm mb-4">
+        <img
+          src={rivalDef.ruler.portrait}
+          alt={rivalDef.ruler.name}
+          className="w-16 h-16 object-cover rounded-sm border-2 border-bronze-700 shrink-0"
+        />
+        <div className="min-w-0">
+          <div className="font-display text-base font-bold text-imperial-800">
+            {rivalDef.name}
+          </div>
+          <div className="text-sm text-warroom-950 font-semibold">
+            {rivalDef.ruler.name} — {rivalDef.ruler.title}
+          </div>
+          <div className="text-xs text-bronze-800 mt-0.5">
+            Estado atual: <strong>{rel.status === 'alianca' ? 'Aliança' : 'Paz'}</strong> (Relação {rel.score}/100)
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="surface-parchment p-3 rounded-sm text-center">
+          <div className="font-display text-[10px] uppercase text-bronze-700">Sua Legião</div>
+          <div className="font-serif text-2xl font-bold text-imperial-800 mt-0.5">
+            {playerSoldiers} sold.
+          </div>
+          <div className="text-[11px] text-bronze-800 truncate">{army.name}</div>
+        </div>
+        <div className="surface-parchment p-3 rounded-sm text-center">
+          <div className="font-display text-[10px] uppercase text-bronze-700">Força Estimada Rival</div>
+          <div className="font-serif text-2xl font-bold text-sea-700 mt-0.5">
+            {visible ? `~${totalEnemyEst} sold.` : 'Desconhecida'}
+          </div>
+          <div className="text-[11px] text-bronze-800">
+            {visible
+              ? `${enemyArmies.length} exército(s) + guarnição`
+              : 'Sob névoa de guerra'}
+          </div>
+        </div>
+      </div>
+
+      <div className="p-3.5 bg-imperial-900/12 border-2 border-imperial-700 rounded-sm text-sm text-warroom-950 space-y-1.5">
+        <div className="flex items-center gap-2 font-display text-xs uppercase font-bold text-imperial-800">
+          <RevoltIcon size={15} />
+          Consequências Diplomáticas
+        </div>
+        <ul className="text-xs list-disc pl-5 space-y-1">
+          <li>
+            Esta ação iniciará imediatamente uma <strong>guerra</strong> contra {rivalDef.name}.
+          </li>
+          {rel.tradeAgreement && (
+            <li>
+              O <strong>Acordo Comercial</strong> ativo será cancelado, reduzindo a receita comercial.
+            </li>
+          )}
+          <li>
+            Penalidade de <strong>-8 Reputação Diplomática</strong> por invasão direta sem aviso prévio.
+          </li>
+        </ul>
+      </div>
+    </ModalFrame>
+  );
+}

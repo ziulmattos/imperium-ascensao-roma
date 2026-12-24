@@ -82,10 +82,10 @@ export function calculateMeleeDamage(
     defender.defense * dForm.defenseMod * (1 + defender.experience * 0.04) * (1 - clamp(defender.fatigue / 300, 0, 0.25)),
   );
 
-  const rawRate = (effectiveAttack / (effectiveAttack + effectiveDefense * 0.65)) * (attacker.soldiers * 0.34);
-  const casualties = Math.max(0.9 * dt, rawRate * dt);
+  const rawRate = (effectiveAttack / (effectiveAttack + effectiveDefense * 0.65)) * (attacker.soldiers * 0.22);
+  const casualties = Math.max(0.6 * dt, rawRate * dt);
 
-  let moraleDamage = casualties * 0.62;
+  let moraleDamage = casualties * 0.48;
   if (angle === 'flank') moraleDamage += 6.5 * dt;
   if (angle === 'rear') moraleDamage += 13 * dt;
   if (attacker.typeId === 'elefantes_guerra') moraleDamage += 5.5 * dt;

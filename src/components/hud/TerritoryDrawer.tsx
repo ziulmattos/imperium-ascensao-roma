@@ -152,7 +152,7 @@ export function TerritoryDrawer() {
                         type="button"
                         data-testid={`btn-tax-${lvl}`}
                         onClick={() => changeTaxLevel(state.id, lvl)}
-                        className={`py-1.5 text-xs font-display font-bold rounded-sm border transition ${
+                        className={`px-1 py-1.5 text-[10px] font-display font-bold tracking-normal whitespace-nowrap rounded-sm border transition ${
                           active
                             ? 'bg-imperial-800 text-gold-300 border-gold-400'
                             : 'bg-ivory-100 text-bronze-900 border-bronze-500 hover:border-imperial-700'

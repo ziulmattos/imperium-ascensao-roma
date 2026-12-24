@@ -115,9 +115,11 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     await page.screenshot({ path: path.join(SHOTS_DIR, '11_salvar_carregar.png') });
     await page.getByTestId('btn-close-modal-save-load').click();
 
-    // 8. Batalha Tática em Tempo Real (Legião I ataca Gália Cisalpina)
+    // 8. Batalha Tática em Tempo Real (Legião I ataca Gália Cisalpina com confirmação de guerra)
     await expect(page.getByTestId('army-panel')).toBeVisible();
     await page.getByTestId('btn-move-to-cisalpina').click();
+    await expect(page.getByTestId('modal-war-confirm')).toBeVisible();
+    await page.getByTestId('btn-confirm-war').click();
     await expect(page.getByTestId('battle-top-bar')).toBeVisible();
     await page.getByTestId('btn-order-select-all').click();
     await page.getByTestId('btn-formation-testudo').click();
@@ -137,7 +139,7 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     // Aguardar ou pausar/retomar e concluir batalha
     await page.getByTestId('btn-battle-pause').click();
     await page.getByTestId('btn-battle-pause').click();
-    await expect(page.getByTestId('modal-battle-report')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByTestId('modal-battle-report')).toBeVisible({ timeout: 75_000 });
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SHOTS_DIR, '09_relatorio_batalha.png') });
     await page.getByTestId('btn-return-to-map').click();
@@ -152,8 +154,26 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     await expect(page.getByTestId('top-command-bar')).toBeVisible();
     await expect(page.getByTestId('top-command-bar')).toContainText('Turno 2');
 
-    // 10. Checar responsividade nas resoluções solicitadas (sem overflow horizontal)
+    // 10. Checar layout de notebook 1280x712 (sem corte no topo nem em EXTORSIVA)
+    await page.setViewportSize({ width: 1280, height: 712 });
+    await page.waitForTimeout(350);
+    const victoryBox = await page.getByTestId('hud-victory-progress').boundingBox();
+    expect(victoryBox).not.toBeNull();
+    expect((victoryBox!.x + victoryBox!.width)).toBeLessThanOrEqual(1280);
+    await expect(page.getByTestId('btn-tax-extorsiva')).toBeVisible();
+    const extorsivaOverflow = await page.getByTestId('btn-tax-extorsiva').evaluate(
+      (el) => el.scrollWidth > el.clientWidth + 1,
+    );
+    expect(extorsivaOverflow).toBe(false);
+    const topBarOverflow = await page.getByTestId('top-command-bar').evaluate(
+      (el) => el.scrollWidth > el.clientWidth + 1,
+    );
+    expect(topBarOverflow).toBe(false);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '12_notebook_1280x712.png') });
+
+    // 11. Checar responsividade nas resoluções solicitadas (sem overflow horizontal)
     for (const vp of [
+      { width: 1280, height: 712 },
       { width: 1920, height: 1080 },
       { width: 2560, height: 1440 },
       { width: 3440, height: 1440 },

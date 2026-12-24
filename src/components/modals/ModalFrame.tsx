@@ -8,6 +8,7 @@ interface ModalFrameProps {
   subtitle?: string;
   onClose: () => void;
   children: ReactNode;
+  footer?: ReactNode;
   maxWidthClass?: string;
 }
 
@@ -17,6 +18,7 @@ export function ModalFrame({
   subtitle,
   onClose,
   children,
+  footer,
   maxWidthClass = 'max-w-4xl',
 }: ModalFrameProps) {
   return (
@@ -30,7 +32,7 @@ export function ModalFrame({
       <div
         className={`w-full ${maxWidthClass} max-h-[88vh] flex flex-col surface-marble surface-bronze-frame rounded-sm overflow-hidden`}
       >
-        <div className="px-6 py-4 bg-warroom-900 text-ivory-100 border-b-2 border-gold-500/70 flex items-start justify-between">
+        <div className="px-6 py-4 bg-warroom-900 text-ivory-100 border-b-2 border-gold-500/70 flex items-start justify-between shrink-0">
           <div>
             <h2 className="font-display text-2xl font-bold text-gold-300 leading-tight">
               {title}
@@ -50,6 +52,11 @@ export function ModalFrame({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto roman-scroll p-6">{children}</div>
+        {footer && (
+          <div className="px-6 py-3.5 bg-parchment-300/90 border-t border-bronze-600/70 shrink-0">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

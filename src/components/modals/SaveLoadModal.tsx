@@ -71,7 +71,7 @@ export function SaveLoadModal() {
                   )}
                 </div>
                 <div className="text-xs text-bronze-800 mt-0.5">
-                  Turno {slot.turn} • {ptBR.seasons[slot.season]} {slot.yearBC} a.C. • {slot.territoriesOwned}/8 territórios • {slot.treasury} den.
+                  Turno {slot.turn} • {ptBR.seasons[slot.season]} {slot.yearBC} a.C. • {slot.territoriesOwned}/8 províncias • {slot.treasury} den.
                 </div>
               </div>
               <div className="flex gap-2">

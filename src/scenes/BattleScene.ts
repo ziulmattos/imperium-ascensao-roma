@@ -15,7 +15,8 @@ export class BattleScene extends Phaser.Scene {
   private dynamicGraphics!: Phaser.GameObjects.Graphics;
   private fxGraphics!: Phaser.GameObjects.Graphics;
   private weatherGraphics!: Phaser.GameObjects.Graphics;
-  private labels: Phaser.GameObjects.Text[] = [];
+  private routingLabels = new Map<string, Phaser.GameObjects.Text>();
+  private flashLabels = new Map<string, Phaser.GameObjects.Text>();
   private clouds: Array<{ img: Phaser.GameObjects.Image; speed: number }> = [];
   private animTime = 0;
   private snapshotTimer = 0;
@@ -31,15 +32,24 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.clouds = [];
+    this.rainDrops = [];
+    this.routingLabels.clear();
+    this.flashLabels.clear();
+    this.isMarquee = false;
+    this.draggingDeployUnitId = null;
+
     const battle = useGameStore.getState().battle;
     const fw = battle?.fieldWidth ?? 1600;
     const fh = battle?.fieldHeight ?? 960;
 
     this.cameras.main.setBackgroundColor('#2B261E');
-    this.cameras.main.setBounds(-120, -80, fw + 240, fh + 160);
-    const fitZoom = Math.min(this.scale.width / fw, this.scale.height / fh) * 0.96;
-    this.cameras.main.setZoom(Phaser.Math.Clamp(fitZoom, 0.58, 1.35));
-    this.cameras.main.centerOn(fw / 2, fh / 2);
+    this.cameras.main.setBounds(-120, -140, fw + 240, fh + 320);
+    const usableH = Math.max(360, this.scale.height - 64 - 148);
+    const fitZoom = Math.min(this.scale.width / fw, usableH / fh) * 0.96;
+    this.cameras.main.setZoom(Phaser.Math.Clamp(fitZoom, 0.5, 1.35));
+    // Deslocar o centro verticalmente para compensar o rodapé mais alto que o cabeçalho
+    this.cameras.main.centerOn(fw / 2, fh / 2 + 44 / this.cameras.main.zoom);
 
     this.bgGraphics = this.add.graphics();
     this.terrainGraphics = this.add.graphics();
@@ -287,15 +297,15 @@ export class BattleScene extends Phaser.Scene {
     fx.clear();
     wg.clear();
 
-    for (const lbl of this.labels) lbl.destroy();
-    this.labels = [];
+    for (const lbl of this.routingLabels.values()) lbl.setVisible(false);
+    for (const lbl of this.flashLabels.values()) lbl.setVisible(false);
 
-    // Zona de posicionamento pré-batalha
+    // Zona de posicionamento pré-batalha (acima do rodapé tático)
     if (battle.phase === 'deployment') {
       g.fillStyle(0xc9a227, 0.12);
       g.lineStyle(2.5, 0xd8b44b, 0.65);
-      g.fillRect(60, 70, 520, battle.fieldHeight - 140);
-      g.strokeRect(60, 70, 520, battle.fieldHeight - 140);
+      g.fillRect(60, 95, 520, battle.fieldHeight - 285);
+      g.strokeRect(60, 95, 520, battle.fieldHeight - 285);
     }
 
     // Bosques orgânicos animados com sombra densa e copas sobrepostas
@@ -439,16 +449,20 @@ export class BattleScene extends Phaser.Scene {
       g.fillRect(barX, barY + 5, barW * Math.max(0, moraleRatio), 3);
 
       if (unit.isRouting) {
-        const rt = this.add
-          .text(unit.x, unit.y - 44, 'EM FUGA', {
-            fontFamily: 'Cinzel, Georgia, serif',
-            fontSize: '11px',
-            color: '#F5E6C4',
-            backgroundColor: '#5A1111',
-            padding: { x: 4, y: 1 },
-          })
-          .setOrigin(0.5);
-        this.labels.push(rt);
+        let rt = this.routingLabels.get(unit.id);
+        if (!rt) {
+          rt = this.add
+            .text(unit.x, unit.y - 44, 'EM FUGA', {
+              fontFamily: 'Cinzel, Georgia, serif',
+              fontSize: '11px',
+              color: '#F5E6C4',
+              backgroundColor: '#5A1111',
+              padding: { x: 4, y: 1 },
+            })
+            .setOrigin(0.5);
+          this.routingLabels.set(unit.id, rt);
+        }
+        rt.setPosition(unit.x, unit.y - 44).setVisible(true);
       }
     }
 
@@ -479,17 +493,21 @@ export class BattleScene extends Phaser.Scene {
       if (fl.label && !shownLabels.has(fl.label)) {
         shownLabels.add(fl.label);
         const floatY = fl.y - 46 - shownLabels.size * 14 - (0.6 - Math.min(0.6, fl.timer)) * 18;
-        const t = this.add
-          .text(fl.x, floatY, fl.label, {
-            fontFamily: 'Cinzel, Georgia, serif',
-            fontSize: '12px',
-            fontStyle: 'bold',
-            color: fl.color,
-            stroke: '#140E09',
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5);
-        this.labels.push(t);
+        let t = this.flashLabels.get(fl.label);
+        if (!t) {
+          t = this.add
+            .text(fl.x, floatY, fl.label, {
+              fontFamily: 'Cinzel, Georgia, serif',
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: fl.color,
+              stroke: '#140E09',
+              strokeThickness: 3,
+            })
+            .setOrigin(0.5);
+          this.flashLabels.set(fl.label, t);
+        }
+        t.setPosition(fl.x, floatY).setColor(fl.color).setVisible(true);
       }
     }
 

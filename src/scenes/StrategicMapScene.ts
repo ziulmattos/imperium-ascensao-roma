@@ -53,6 +53,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private lastSelectedTerritory: string | null = null;
   private lastSelectedArmy: string | null = null;
   private lastHoveredTerritory: string | null = null;
+  private lastMoveLogTimestamp = 0;
   private animTime = 0;
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -266,7 +267,8 @@ export class StrategicMapScene extends Phaser.Scene {
     }
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (useGameStore.getState().activeModal !== 'none') return;
+      const store = useGameStore.getState();
+      if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null) return;
       this.isDragging = true;
       this.dragMoved = false;
       this.dragStartX = pointer.x;
@@ -275,7 +277,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       const store = useGameStore.getState();
-      if (store.activeModal !== 'none') {
+      if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null) {
         if (store.hoveredTerritoryId) store.setHoveredTerritory(null);
         return;
       }
@@ -307,7 +309,7 @@ export class StrategicMapScene extends Phaser.Scene {
       if (wasDrag) return;
 
       const store = useGameStore.getState();
-      if (store.activeModal !== 'none' || !store.campaign) return;
+      if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null || !store.campaign) return;
 
       const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       const hitId = this.findTerritoryAt(worldPt.x, worldPt.y);
@@ -320,7 +322,7 @@ export class StrategicMapScene extends Phaser.Scene {
           const dests = getReachableDestinations(store.campaign, army);
           const match = dests.find((d) => d.territoryId === hitId);
           if (match) {
-            store.moveArmy(army.id, hitId, match.requiresWarDeclaration);
+            store.requestArmyMove(army.id, hitId);
             return;
           }
         }
@@ -332,7 +334,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_p: Phaser.Input.Pointer, _gos: unknown[], _dx: number, dy: number) => {
-        if (useGameStore.getState().activeModal !== 'none') return;
+        const store = useGameStore.getState();
+        if (store.activeModal !== 'none' || store.pendingWarConfirmation !== null) return;
         const cam = this.cameras.main;
         const factor = dy > 0 ? 0.9 : 1.1;
         cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, 0.55, 1.95));
@@ -605,13 +608,44 @@ export class StrategicMapScene extends Phaser.Scene {
     }
 
     // Movimento de câmera via teclado quando não há modal aberto
-    if (store.activeModal === 'none') {
+    if (store.activeModal === 'none' && store.pendingWarConfirmation === null) {
       const cam = this.cameras.main;
       const speed = 520 / cam.zoom;
       if (this.cursors?.left.isDown || this.wasd?.A.isDown) cam.scrollX -= speed * dt;
       if (this.cursors?.right.isDown || this.wasd?.D.isDown) cam.scrollX += speed * dt;
       if (this.cursors?.up.isDown || this.wasd?.W.isDown) cam.scrollY -= speed * dt;
       if (this.cursors?.down.isDown || this.wasd?.S.isDown) cam.scrollY += speed * dt;
+    }
+
+    // Rastro animado de poeira para deslocamentos militares recentes
+    if (store.campaign && store.campaign.armyMoveLog.length > 0 && store.settings.atmosphereEnabled) {
+      const latest = store.campaign.armyMoveLog[store.campaign.armyMoveLog.length - 1];
+      if (latest.timestamp > this.lastMoveLogTimestamp) {
+        this.lastMoveLogTimestamp = latest.timestamp;
+        const fromDef = TERRITORY_BY_ID[latest.from];
+        const toDef = TERRITORY_BY_ID[latest.to];
+        if (fromDef && toDef) {
+          for (let i = 0; i <= 5; i++) {
+            const t = i / 5;
+            const px = Phaser.Math.Linear(fromDef.cityPos.x, toDef.cityPos.x, t);
+            const py = Phaser.Math.Linear(fromDef.cityPos.y, toDef.cityPos.y, t);
+            const dust = this.add.image(px, py, 'dust_particle');
+            dust.setScale(0.75);
+            dust.setAlpha(0);
+            this.mapLayer.add(dust);
+            this.tweens.add({
+              targets: dust,
+              alpha: 0.72,
+              scale: 1.55,
+              duration: 280,
+              delay: i * 95,
+              yoyo: true,
+              hold: 120,
+              onComplete: () => dust.destroy(),
+            });
+          }
+        }
+      }
     }
 
     // Reconstruir apenas quando o estado ou seleção mudar

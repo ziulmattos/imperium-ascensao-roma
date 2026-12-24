@@ -99,6 +99,11 @@ interface GameStoreState {
   settings: GameSettings;
   toasts: ToastMessage[];
   cameraCommand: MapCameraCommand | null;
+  pendingWarConfirmation: {
+    armyId: string;
+    targetTerritoryId: string;
+    targetFactionId: FactionId;
+  } | null;
 
   // Boot / Persistência
   initApp: () => Promise<void>;
@@ -127,6 +132,9 @@ interface GameStoreState {
 
   // Militar
   recruitInTerritory: (territoryId: string, unitTypeId: UnitTypeId) => void;
+  requestArmyMove: (armyId: string, targetTerritoryId: string) => void;
+  confirmWarAndMove: () => void;
+  cancelWarConfirmation: () => void;
   moveArmy: (armyId: string, targetTerritoryId: string, autoDeclareWar?: boolean) => void;
   changeArmyPosture: (armyId: string, posture: ArmyPosture) => void;
   renameGeneral: (armyId: string, name: string) => void;
@@ -178,6 +186,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   toasts: [],
   cameraCommand: null,
+  pendingWarConfirmation: null,
 
   initApp: async () => {
     try {
@@ -360,6 +369,46 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     } else {
       get().pushToast(res.message, 'warning');
     }
+  },
+
+  requestArmyMove: (armyId, targetTerritoryId) => {
+    const { campaign } = get();
+    if (!campaign) return;
+    const army = campaign.armies[armyId];
+    const target = campaign.territories[targetTerritoryId];
+    if (!army || !target) return;
+    if (army.movementPoints <= 0) {
+      get().pushToast('Sem pontos de movimento neste turno.', 'warning');
+      return;
+    }
+    if (target.ownerId !== army.factionId) {
+      const rel = campaign.factions[army.factionId].relations[target.ownerId];
+      const hasAccess = rel?.status === 'alianca' || rel?.militaryAccess;
+      if (rel?.status !== 'guerra' && !hasAccess) {
+        soundSystem.play('click');
+        set({
+          pendingWarConfirmation: {
+            armyId,
+            targetTerritoryId,
+            targetFactionId: target.ownerId,
+          },
+        });
+        return;
+      }
+    }
+    get().moveArmy(armyId, targetTerritoryId, false);
+  },
+
+  confirmWarAndMove: () => {
+    const pending = get().pendingWarConfirmation;
+    if (!pending) return;
+    set({ pendingWarConfirmation: null });
+    get().moveArmy(pending.armyId, pending.targetTerritoryId, true);
+  },
+
+  cancelWarConfirmation: () => {
+    soundSystem.play('click');
+    set({ pendingWarConfirmation: null });
   },
 
   moveArmy: (armyId, targetTerritoryId, autoDeclareWar = false) => {

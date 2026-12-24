@@ -102,7 +102,7 @@ export function MainMenuScreen() {
 
         <div className="mt-8 pt-4 border-t border-bronze-700/60 flex items-center justify-between text-xs text-marble-400">
           <span>{ptBR.app.version}</span>
-          <span>1920×1080 • 2560×1440 • 3440×1440 • 4K</span>
+          <span>Responsivo: 1280×720 até 4K UHD</span>
         </div>
       </div>
     </div>

@@ -331,6 +331,7 @@ export interface PendingBattleContext {
   defenderFactionId: FactionId;
   attackerArmyId: string;
   defenderArmyId: string | null;
+  defenderArmyIds?: string[];
   isPlayerAttacker: boolean;
   weather: WeatherType;
   seed: number;
@@ -405,6 +406,7 @@ export type BattleUnitOrder =
 export interface BattleUnit {
   id: string;
   sourceUnitId: string;
+  sourceArmyId?: string;
   name: string;
   typeId: UnitTypeId;
   factionId: FactionId;
@@ -483,8 +485,8 @@ export interface BattleResult {
   territoryConquered: boolean;
   territoryLost: boolean;
   isPlayerAttacker: boolean;
-  survivingPlayerUnits: Array<{ sourceUnitId: string; soldiers: number; experience: number; morale: number }>;
-  survivingEnemyUnits: Array<{ sourceUnitId: string; soldiers: number; experience: number; morale: number }>;
+  survivingPlayerUnits: Array<{ sourceUnitId: string; sourceArmyId?: string; soldiers: number; experience: number; morale: number }>;
+  survivingEnemyUnits: Array<{ sourceUnitId: string; sourceArmyId?: string; soldiers: number; experience: number; morale: number }>;
   context: PendingBattleContext;
   durationSeconds: number;
   playerRoutedCount: number;
