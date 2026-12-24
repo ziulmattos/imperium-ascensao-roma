@@ -3,13 +3,115 @@ import type { FactionId, UnitTypeId } from '@/core/types';
 
 export const BATTLE_ATLAS_KEY = 'battle_sprites_atlas';
 
-const FACTIONS: Array<{ id: FactionId; primary: string; secondary: string; shieldRim: string; tunic: string }> = [
-  { id: 'rome', primary: '#961F1F', secondary: '#E2C05E', shieldRim: '#D8B44B', tunic: '#8E1D1D' },
-  { id: 'carthage', primary: '#1E5B7B', secondary: '#E2C05E', shieldRim: '#D5B567', tunic: '#245873' },
-  { id: 'gaul', primary: '#3A6234', secondary: '#D9BC7A', shieldRim: '#A58E5A', tunic: '#4A6E3E' },
-  { id: 'macedon', primary: '#5A3E7A', secondary: '#E0C36A', shieldRim: '#D9B85B', tunic: '#4C3368' },
-  { id: 'egypt', primary: '#B8862D', secondary: '#26658A', shieldRim: '#E2C46E', tunic: '#9B7023' },
-  { id: 'seleucid', primary: '#8F5124', secondary: '#E5C168', shieldRim: '#D8B254', tunic: '#75411D' },
+export type PoseId = 'march0' | 'march1' | 'march2' | 'march3' | 'fight0' | 'fight1' | 'testudo' | 'fallen';
+
+interface FactionPalette {
+  id: FactionId;
+  primary: string;
+  primaryDark: string;
+  secondary: string;
+  shieldRim: string;
+  tunic: string;
+  cloak: string;
+  metal: string;
+  metalHi: string;
+  metalDark: string;
+  horseBody: string;
+  horseMane: string;
+  horseHi: string;
+}
+
+const FACTIONS: FactionPalette[] = [
+  {
+    id: 'rome',
+    primary: '#9D1E1E',
+    primaryDark: '#641010',
+    secondary: '#E6C45A',
+    shieldRim: '#DFBA50',
+    tunic: '#8A1A1A',
+    cloak: '#761414',
+    metal: '#B5AFA4',
+    metalHi: '#EFEAE0',
+    metalDark: '#59534C',
+    horseBody: '#7B4A27',
+    horseMane: '#2E1A0D',
+    horseHi: '#A86E43',
+  },
+  {
+    id: 'carthage',
+    primary: '#1E5E82',
+    primaryDark: '#123A52',
+    secondary: '#E8C662',
+    shieldRim: '#D8B75E',
+    tunic: '#1B5373',
+    cloak: '#19455E',
+    metal: '#B6A073',
+    metalHi: '#EAD5A2',
+    metalDark: '#635334',
+    horseBody: '#9B6F46',
+    horseMane: '#3D2715',
+    horseHi: '#C8986A',
+  },
+  {
+    id: 'gaul',
+    primary: '#3A6934',
+    primaryDark: '#234220',
+    secondary: '#DFC07A',
+    shieldRim: '#A58E5A',
+    tunic: '#496E3D',
+    cloak: '#2D5229',
+    metal: '#96938C',
+    metalHi: '#D3CFC6',
+    metalDark: '#4F4D48',
+    horseBody: '#5E4028',
+    horseMane: '#23170D',
+    horseHi: '#856041',
+  },
+  {
+    id: 'macedon',
+    primary: '#5E3B82',
+    primaryDark: '#3A2154',
+    secondary: '#E5C667',
+    shieldRim: '#D9B652',
+    tunic: '#4E316E',
+    cloak: '#472863',
+    metal: '#C2A368',
+    metalHi: '#F0D79E',
+    metalDark: '#69532F',
+    horseBody: '#483D37',
+    horseMane: '#1B1714',
+    horseHi: '#74675F',
+  },
+  {
+    id: 'egypt',
+    primary: '#BA892A',
+    primaryDark: '#7D5817',
+    secondary: '#247296',
+    shieldRim: '#E8CA6E',
+    tunic: '#EAE0C6',
+    cloak: '#236C8C',
+    metal: '#C9A858',
+    metalHi: '#F3DDA0',
+    metalDark: '#735B24',
+    horseBody: '#B59B78',
+    horseMane: '#4E3D28',
+    horseHi: '#DFC8A6',
+  },
+  {
+    id: 'seleucid',
+    primary: '#914F20',
+    primaryDark: '#5E3011',
+    secondary: '#EAC76A',
+    shieldRim: '#DFB654',
+    tunic: '#7D421A',
+    cloak: '#6E2D1A',
+    metal: '#C59A62',
+    metalHi: '#F0CFA0',
+    metalDark: '#6C4F2B',
+    horseBody: '#6E4C36',
+    horseMane: '#25170F',
+    horseHi: '#9C7254',
+  },
 ];
 
 const UNIT_TYPES: UnitTypeId[] = [
@@ -24,534 +126,1028 @@ const UNIT_TYPES: UnitTypeId[] = [
   'maquinas_cerco',
 ];
 
-type PoseId = 'march0' | 'march1' | 'fight' | 'testudo' | 'fallen';
+function getStridePhase(pose: PoseId): number {
+  switch (pose) {
+    case 'march0':
+      return 0;
+    case 'march1':
+      return Math.PI * 0.5;
+    case 'march2':
+      return Math.PI;
+    case 'march3':
+      return Math.PI * 1.5;
+    default:
+      return 0;
+  }
+}
+
+function drawShieldEmblem(
+  ctx: CanvasRenderingContext2D,
+  faction: FactionPalette,
+  sx: number,
+  sy: number,
+  scale = 1,
+): void {
+  ctx.fillStyle = faction.secondary;
+  ctx.strokeStyle = faction.secondary;
+  if (faction.id === 'rome') {
+    // Winged thunderbolt (fulmina) + golden umbo boss
+    ctx.lineWidth = 1.1 * scale;
+    ctx.beginPath();
+    ctx.moveTo(sx - 3.5 * scale, sy - 6 * scale);
+    ctx.lineTo(sx + 3.5 * scale, sy + 6 * scale);
+    ctx.moveTo(sx + 3.5 * scale, sy - 6 * scale);
+    ctx.lineTo(sx - 3.5 * scale, sy + 6 * scale);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.2 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (faction.id === 'macedon') {
+    // Vergina sunburst
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.8 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 0.85 * scale;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(a) * 1.8 * scale, sy + Math.sin(a) * 1.8 * scale);
+      ctx.lineTo(sx + Math.cos(a) * 4.8 * scale, sy + Math.sin(a) * 4.8 * scale);
+      ctx.stroke();
+    }
+  } else if (faction.id === 'carthage') {
+    // Crescent and solar disc (Tanit)
+    ctx.beginPath();
+    ctx.arc(sx, sy - 1.5 * scale, 2.4 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.2 * scale;
+    ctx.beginPath();
+    ctx.arc(sx, sy + 1 * scale, 3.6 * scale, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+  } else if (faction.id === 'egypt') {
+    // Winged solar disc
+    ctx.fillRect(sx - 4.4 * scale, sy - 0.9 * scale, 8.8 * scale, 1.8 * scale);
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.3 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (faction.id === 'seleucid') {
+    // Royal Seleucid anchor
+    ctx.fillRect(sx - 0.8 * scale, sy - 4.2 * scale, 1.6 * scale, 8.4 * scale);
+    ctx.fillRect(sx - 3.2 * scale, sy + 1.8 * scale, 6.4 * scale, 1.4 * scale);
+    ctx.fillRect(sx - 2.2 * scale, sy - 2.6 * scale, 4.4 * scale, 1.2 * scale);
+  } else {
+    // Celtic vertical boss spina + stripes
+    ctx.fillRect(sx - 0.9 * scale, sy - 6.8 * scale, 1.8 * scale, 13.6 * scale);
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.9 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFactionShield(
+  ctx: CanvasRenderingContext2D,
+  faction: FactionPalette,
+  unitType: UnitTypeId,
+  sx: number,
+  sy: number,
+  scale = 1,
+): void {
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.lineWidth = 1.3 * scale;
+  ctx.strokeStyle = faction.shieldRim;
+
+  if (faction.id === 'rome' && (unitType === 'legionarios' || unitType === 'infantaria_pesada')) {
+    const g = ctx.createLinearGradient(-5 * scale, -10 * scale, 5 * scale, 10 * scale);
+    g.addColorStop(0, '#B92929');
+    g.addColorStop(0.55, faction.primary);
+    g.addColorStop(1, faction.primaryDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(-5 * scale, -10 * scale, 10 * scale, 20 * scale, 2.2 * scale);
+    ctx.fill();
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, 0, 0, scale * 0.9);
+  } else if (faction.id === 'carthage') {
+    const g = ctx.createRadialGradient(-2 * scale, -3 * scale, 1, 0, 0, 8.5 * scale);
+    g.addColorStop(0, '#F5F0E2');
+    g.addColorStop(0.65, '#357EA6');
+    g.addColorStop(1, faction.primaryDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.2 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, 0, 0, scale * 0.85);
+  } else if (faction.id === 'macedon') {
+    const g = ctx.createRadialGradient(-2 * scale, -3 * scale, 1, 0, 0, 8.5 * scale);
+    g.addColorStop(0, '#8A5BB8');
+    g.addColorStop(0.6, faction.primary);
+    g.addColorStop(1, faction.primaryDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.3 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, 0, 0, scale * 0.95);
+  } else if (faction.id === 'seleucid' && unitType === 'infantaria_pesada') {
+    // Silver Shields (Argyraspides) gleam
+    const g = ctx.createRadialGradient(-2 * scale, -3 * scale, 1, 0, 0, 8.5 * scale);
+    g.addColorStop(0, '#F4F0E8');
+    g.addColorStop(0.65, '#C4C0B6');
+    g.addColorStop(1, '#78726A');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.4 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = faction.secondary;
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, 0, 0, scale * 0.9);
+  } else if (faction.id === 'egypt' || faction.id === 'seleucid') {
+    const g = ctx.createLinearGradient(-6 * scale, -10 * scale, 6 * scale, 10 * scale);
+    g.addColorStop(0, faction.secondary);
+    g.addColorStop(0.5, faction.primary);
+    g.addColorStop(1, faction.primaryDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6.6 * scale, 9.8 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, 0, 0, scale * 0.85);
+  } else {
+    // Celtic / light oval shield with vertical stripes
+    const g = ctx.createLinearGradient(-6 * scale, -9 * scale, 6 * scale, 9 * scale);
+    g.addColorStop(0, faction.primary);
+    g.addColorStop(1, faction.primaryDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6.0 * scale, 9.8 * scale, 0.06, 0, Math.PI * 2);
+    ctx.fill();
+    if (faction.id === 'gaul') {
+      ctx.fillStyle = 'rgba(235, 224, 192, 0.35)';
+      ctx.fillRect(-3.8 * scale, -6.5 * scale, 1.8 * scale, 13 * scale);
+      ctx.fillRect(2.0 * scale, -6.5 * scale, 1.8 * scale, 13 * scale);
+    }
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, 0, 0, scale * 0.85);
+  }
+  ctx.restore();
+}
 
 function drawSoldierFigure(
   ctx: CanvasRenderingContext2D,
-  faction: (typeof FACTIONS)[number],
+  faction: FactionPalette,
   unitType: UnitTypeId,
   pose: PoseId,
   w: number,
   h: number,
 ): void {
-  const cx = w / 2;
-  const footY = h - 7;
+  const isSpear = unitType === 'lanceiros';
+  const isEle = unitType === 'elefantes_guerra';
+  const isCav = unitType === 'cavalaria';
+  const isSiege = unitType === 'maquinas_cerco';
+
+  // Shift spearmen slightly left so long sarissa/pike fits forward inside frame
+  const cx = isSpear ? w * 0.38 : w * 0.5;
+  const footY = h - 8;
 
   if (pose === 'fallen') {
-    ctx.fillStyle = 'rgba(18, 12, 8, 0.25)';
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx, footY - 4, 13, 5, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(w * 0.5, footY - 4, 16, 6, 0.16, 0, Math.PI * 2);
     ctx.fill();
-    // Corpo caído
-    ctx.fillStyle = faction.tunic;
     ctx.save();
-    ctx.translate(cx - 2, footY - 6);
+    ctx.translate(w * 0.5 - 2, footY - 6);
     ctx.rotate(-0.18);
-    ctx.fillRect(-10, -4, 16, 7);
-    ctx.fillStyle = '#C6B38E';
+    ctx.fillStyle = faction.tunic;
+    ctx.fillRect(-11, -4.5, 18, 8.5);
+    ctx.fillStyle = faction.metal;
+    ctx.fillRect(-4, -4.5, 9, 8.5);
+    ctx.fillStyle = '#D7B892';
     ctx.beginPath();
-    ctx.arc(8, -1, 3.2, 0, Math.PI * 2);
+    ctx.arc(9.5, -0.5, 3.8, 0, Math.PI * 2);
     ctx.fill();
-    // Escudo tombado
-    ctx.fillStyle = faction.primary;
-    ctx.strokeStyle = faction.shieldRim;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(-4, 2, 7, 4.5, 0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawFactionShield(ctx, faction, unitType, -3, 2.5, 0.72);
     ctx.restore();
     return;
   }
 
-  // Sombra oval no chão
-  const isEle = unitType === 'elefantes_guerra';
-  const isCav = unitType === 'cavalaria';
-  const isSiege = unitType === 'maquinas_cerco';
-  ctx.fillStyle = 'rgba(16, 12, 8, 0.36)';
+  // Ground ambient shadow
+  ctx.fillStyle = 'rgba(16, 11, 7, 0.38)';
   ctx.beginPath();
-  ctx.ellipse(cx, footY + 1, isEle ? 24 : isSiege ? 23 : isCav ? 18 : 10, isEle ? 9 : 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 1, footY + 1.5, isEle ? 28 : isSiege ? 26 : isCav ? 21 : 12, isEle ? 10 : 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const stride = pose === 'march0' ? -2.2 : pose === 'march1' ? 2.2 : 0;
-  const lunge = pose === 'fight' ? 3 : 0;
+  const phase = getStridePhase(pose);
+  const isMarch = pose.startsWith('march');
+  const stride = isMarch ? Math.sin(phase) * 3.4 : 0;
+  const bob = isMarch ? Math.abs(Math.cos(phase)) * 1.4 : 0;
+  const isWindup = pose === 'fight0';
+  const isStrike = pose === 'fight1';
+  const lunge = isStrike ? 4.5 : isWindup ? -1.8 : 0;
 
-  // === ELEFANTE DE GUERRA ===
+  // === WAR ELEPHANT ===
   if (isEle) {
-    // Pernas
-    ctx.fillStyle = '#5D5852';
-    ctx.fillRect(cx - 16, footY - 12, 7, 13 + (stride > 0 ? 1 : -1));
-    ctx.fillRect(cx - 4, footY - 12, 7, 13 + (stride > 0 ? -1 : 1));
-    ctx.fillRect(cx + 8, footY - 12, 7, 13 + (stride > 0 ? 1 : -1));
-    // Corpo maciço
-    const bg = ctx.createLinearGradient(cx, footY - 36, cx, footY - 8);
-    bg.addColorStop(0, '#8A837A');
-    bg.addColorStop(1, '#58534D');
+    const legA = isMarch ? Math.sin(phase) * 3 : 0;
+    const trunkLift = isStrike ? -10 : isWindup ? -6 : 0;
+    ctx.fillStyle = '#4B4640';
+    ctx.fillRect(cx - 21 + legA, footY - 15, 8.5, 16);
+    ctx.fillRect(cx - 7 - legA, footY - 15, 8.5, 16);
+    ctx.fillRect(cx + 8 + legA, footY - 15, 8.5, 16);
+    // Toenails
+    ctx.fillStyle = '#DED5C0';
+    for (const lx of [cx - 19 + legA, cx - 5 - legA, cx + 10 + legA]) {
+      ctx.fillRect(lx, footY - 1, 5, 2);
+    }
+
+    // Body with 3-tone shading
+    const bg = ctx.createLinearGradient(cx - 10, footY - 42, cx + 10, footY - 10);
+    bg.addColorStop(0, '#9B9388');
+    bg.addColorStop(0.5, '#736C64');
+    bg.addColorStop(1, '#4A453F');
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.ellipse(cx - 2, footY - 22, 21, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - 3, footY - 26 - bob * 0.5, 25, 16.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#332E28';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#2B251F';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Manta blindada da facção
+    // Rich caparison blanket
     ctx.fillStyle = faction.primary;
-    ctx.fillRect(cx - 14, footY - 31, 22, 16);
+    ctx.beginPath();
+    ctx.roundRect(cx - 17, footY - 37 - bob * 0.5, 26, 20, 2);
+    ctx.fill();
     ctx.strokeStyle = faction.secondary;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(cx - 14, footY - 31, 22, 16);
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    // Gold fringe dots
+    ctx.fillStyle = faction.secondary;
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(cx - 15 + i * 6, footY - 19.5 - bob * 0.5, 3, 2);
+    }
 
-    // Torre de madeira (howdah) com arqueiros
+    // Crenelated wooden howdah tower with shields
     ctx.fillStyle = '#754C24';
-    ctx.fillRect(cx - 12, footY - 43, 18, 12);
-    ctx.strokeStyle = '#3D2510';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(cx - 12, footY - 43, 18, 12);
-    ctx.fillStyle = '#C9B58C';
-    ctx.beginPath();
-    ctx.arc(cx - 3, footY - 46, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cabeça, orelha e tromba
-    ctx.fillStyle = '#767068';
-    ctx.beginPath();
-    ctx.ellipse(cx + 15, footY - 25, 9, 10, 0.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#605A52';
-    ctx.beginPath();
-    ctx.ellipse(cx + 9, footY - 25, 6, 8, -0.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#6E685F';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx + 21, footY - 22);
-    ctx.quadraticCurveTo(cx + 28, footY - 12, cx + 23 + lunge, footY - 6);
-    ctx.stroke();
-
-    // Presas de marfim
-    ctx.strokeStyle = '#F7F0DC';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(cx + 19, footY - 19);
-    ctx.quadraticCurveTo(cx + 29, footY - 17, cx + 31, footY - 24);
-    ctx.stroke();
-    return;
-  }
-
-  // === MÁQUINA DE CERCO (BALISTA / CATAPULTA) ===
-  if (isSiege) {
-    // Plataforma e rodas
-    ctx.fillStyle = '#5C3A1B';
-    ctx.fillRect(cx - 19, footY - 14, 38, 8);
-    ctx.strokeStyle = '#2B190A';
+    ctx.fillRect(cx - 15, footY - 51 - bob * 0.5, 22, 15);
+    ctx.strokeStyle = '#38220E';
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(cx - 19, footY - 14, 38, 8);
-    for (const wx of [cx - 13, cx + 13]) {
-      ctx.fillStyle = '#3F2712';
+    ctx.strokeRect(cx - 15, footY - 51 - bob * 0.5, 22, 15);
+    ctx.fillStyle = faction.secondary;
+    ctx.fillRect(cx - 16, footY - 53 - bob * 0.5, 24, 3);
+    drawFactionShield(ctx, faction, 'infantaria_pesada', cx - 4, footY - 43.5 - bob * 0.5, 0.52);
+    // Two crew heads in tower
+    for (const hx of [cx - 10, cx + 1]) {
+      ctx.fillStyle = '#DFC098';
       ctx.beginPath();
-      ctx.arc(wx, footY - 6, 6, 0, Math.PI * 2);
+      ctx.arc(hx, footY - 56 - bob * 0.5, 3.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#B89D6D';
+      ctx.fillStyle = faction.metal;
+      ctx.beginPath();
+      ctx.arc(hx, footY - 57.5 - bob * 0.5, 3.6, Math.PI, 0);
+      ctx.fill();
+    }
+
+    // Head, armored brow (Seleucid/Carthage), ear, trunk, tusks
+    ctx.fillStyle = '#807970';
+    ctx.beginPath();
+    ctx.ellipse(cx + 18, footY - 29 - bob * 0.5, 11, 12, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2E2822';
+    ctx.stroke();
+    // Ear
+    ctx.fillStyle = '#625C54';
+    ctx.beginPath();
+    ctx.ellipse(cx + 10, footY - 29 - bob * 0.5, 7, 10, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    if (faction.id === 'seleucid' || faction.id === 'carthage') {
+      // Forehead bronze armor plate
+      ctx.fillStyle = faction.metal;
+      ctx.beginPath();
+      ctx.moveTo(cx + 14, footY - 39 - bob * 0.5);
+      ctx.lineTo(cx + 26, footY - 34 - bob * 0.5);
+      ctx.lineTo(cx + 23, footY - 25 - bob * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = faction.secondary;
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
-    // Braço de torção / catapulta
-    ctx.strokeStyle = '#7A4F26';
-    ctx.lineWidth = 4;
+    // Trunk
+    ctx.strokeStyle = '#736C64';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx - 6, footY - 14);
-    ctx.lineTo(pose === 'fight' ? cx + 14 : cx + 6, footY - 36);
+    ctx.moveTo(cx + 25, footY - 26 - bob * 0.5);
+    ctx.quadraticCurveTo(cx + 35, footY - 15 + trunkLift, cx + 28 + lunge, footY - 7 + trunkLift);
     ctx.stroke();
-    // Arco frontal e corda
-    ctx.strokeStyle = '#D5C092';
-    ctx.lineWidth = 2;
+    // Tusks
+    ctx.strokeStyle = '#FAF3E0';
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
-    ctx.moveTo(cx + 8, footY - 30);
-    ctx.lineTo(cx + 22, footY - 20);
+    ctx.moveTo(cx + 22, footY - 22 - bob * 0.5);
+    ctx.quadraticCurveTo(cx + 34, footY - 19, cx + 38, footY - 28 - (isStrike ? 4 : 0));
     ctx.stroke();
-    // Pedra carregada
-    ctx.fillStyle = '#BFB5A2';
+    return;
+  }
+
+  // === SIEGE ENGINE (BALLISTA / ONAGER) ===
+  if (isSiege) {
+    // Timber base frame
+    ctx.fillStyle = '#6B421E';
+    ctx.fillRect(cx - 22, footY - 16, 44, 9);
+    ctx.strokeStyle = '#2B190A';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(cx - 22, footY - 16, 44, 9);
+    // Torsion iron bands
+    ctx.fillStyle = '#5B5650';
+    ctx.fillRect(cx - 4, footY - 21, 10, 6);
+    // Spoked wheels
+    for (const wx of [cx - 15, cx + 15]) {
+      ctx.fillStyle = '#472B14';
+      ctx.beginPath();
+      ctx.arc(wx, footY - 7, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#C9A86A';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#8C5F32';
+      ctx.lineWidth = 1.2;
+      const rot = isMarch ? phase : 0;
+      for (let i = 0; i < 4; i++) {
+        const a = rot + (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(wx - Math.cos(a) * 6, footY - 7 - Math.sin(a) * 6);
+        ctx.lineTo(wx + Math.cos(a) * 6, footY - 7 + Math.sin(a) * 6);
+        ctx.stroke();
+      }
+    }
+    // Throwing arm animation (windup vs firing forward!)
+    const armTipX = isStrike ? cx + 19 : isWindup ? cx - 12 : cx + 6;
+    const armTipY = isStrike ? footY - 38 : isWindup ? footY - 34 : footY - 42;
+    ctx.strokeStyle = '#8A5A2A';
+    ctx.lineWidth = 4.6;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(pose === 'fight' ? cx + 14 : cx + 6, footY - 37, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Engenheiro operador
+    ctx.moveTo(cx + 1, footY - 17);
+    ctx.lineTo(armTipX, armTipY);
+    ctx.stroke();
+    // Rope/crossbar
+    ctx.strokeStyle = '#E5D3A6';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + 10, footY - 29);
+    ctx.lineTo(cx + 26, footY - 20);
+    ctx.stroke();
+    // Boulder payload (released on strike)
+    if (!isStrike) {
+      ctx.fillStyle = '#C8BDA8';
+      ctx.beginPath();
+      ctx.arc(armTipX, armTipY - 2, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#524A3E';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    // Engineer crewman
     ctx.fillStyle = faction.tunic;
-    ctx.fillRect(cx - 16, footY - 28, 7, 13);
-    ctx.fillStyle = '#D5BE95';
+    ctx.fillRect(cx - 21, footY - 32, 9, 16);
+    ctx.fillStyle = '#E0C09B';
     ctx.beginPath();
-    ctx.arc(cx - 12.5, footY - 31, 3.2, 0, Math.PI * 2);
+    ctx.arc(cx - 16.5, footY - 36, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = faction.metal;
+    ctx.beginPath();
+    ctx.arc(cx - 16.5, footY - 37.5, 4.2, Math.PI, 0);
     ctx.fill();
     return;
   }
 
-  // === CAVALARIA ===
+  // === CAVALRY (INCLUDING SELEUCID CATAPHRACTS!) ===
   if (isCav) {
-    const horseColor = faction.id === 'gaul' ? '#5E422B' : '#734625';
-    // Pernas do cavalo
-    ctx.strokeStyle = '#3E2514';
-    ctx.lineWidth = 2.6;
+    const isCataphract = faction.id === 'seleucid';
+    const gallop = isMarch ? Math.sin(phase) * 4.5 : isStrike ? 2.5 : 0;
+    // Horse legs
+    ctx.strokeStyle = isCataphract ? '#8E734A' : '#3C2312';
+    ctx.lineWidth = 3.0;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx - 9, footY - 12);
-    ctx.lineTo(cx - 11 + stride, footY + 1);
-    ctx.moveTo(cx - 5, footY - 12);
-    ctx.lineTo(cx - 4 - stride, footY + 1);
-    ctx.moveTo(cx + 6, footY - 12);
-    ctx.lineTo(cx + 9 - stride, footY + 1);
-    ctx.moveTo(cx + 10, footY - 12);
-    ctx.lineTo(cx + 13 + stride, footY + 1);
+    ctx.moveTo(cx - 11, footY - 14);
+    ctx.lineTo(cx - 14 + gallop, footY + 1);
+    ctx.moveTo(cx - 6, footY - 14);
+    ctx.lineTo(cx - 5 - gallop, footY + 1);
+    ctx.moveTo(cx + 8, footY - 14);
+    ctx.lineTo(cx + 12 - gallop, footY + 1);
+    ctx.moveTo(cx + 12, footY - 14);
+    ctx.lineTo(cx + 16 + gallop, footY + 1);
     ctx.stroke();
 
-    // Corpo do cavalo
-    ctx.fillStyle = horseColor;
+    // Horse tail
+    ctx.strokeStyle = faction.horseMane;
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
-    ctx.ellipse(cx, footY - 15, 14, 7.5, -0.05, 0, Math.PI * 2);
+    ctx.moveTo(cx - 16, footY - 19 - bob);
+    ctx.quadraticCurveTo(cx - 26, footY - 16 - bob, cx - 23 - gallop * 0.4, footY - 7);
+    ctx.stroke();
+
+    // Horse body with metallic barding for Seleucid cataphracts!
+    const hg = ctx.createLinearGradient(cx - 10, footY - 26, cx + 10, footY - 10);
+    if (isCataphract) {
+      hg.addColorStop(0, faction.metalHi);
+      hg.addColorStop(0.5, faction.metal);
+      hg.addColorStop(1, faction.metalDark);
+    } else {
+      hg.addColorStop(0, faction.horseHi);
+      hg.addColorStop(0.55, faction.horseBody);
+      hg.addColorStop(1, faction.horseMane);
+    }
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.ellipse(cx, footY - 18 - bob, 17, 9, -0.04, 0, Math.PI * 2);
     ctx.fill();
-    // Pescoço e cabeça
+    ctx.strokeStyle = '#25180E';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // Saddle cloth in faction color
+    ctx.fillStyle = faction.primary;
+    ctx.fillRect(cx - 8, footY - 25 - bob, 14, 10);
+    ctx.strokeStyle = faction.secondary;
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(cx - 8, footY - 25 - bob, 14, 10);
+
+    // Horse neck and head
+    ctx.fillStyle = isCataphract ? faction.metal : faction.horseBody;
     ctx.beginPath();
-    ctx.moveTo(cx + 8, footY - 18);
-    ctx.lineTo(cx + 16, footY - 28);
-    ctx.lineTo(cx + 21, footY - 24);
-    ctx.lineTo(cx + 13, footY - 13);
+    ctx.moveTo(cx + 9, footY - 21 - bob);
+    ctx.lineTo(cx + 19, footY - 34 - bob);
+    ctx.lineTo(cx + 25, footY - 29 - bob);
+    ctx.lineTo(cx + 15, footY - 15 - bob);
     ctx.closePath();
     ctx.fill();
-    // Cauda
-    ctx.strokeStyle = '#2B180C';
+    ctx.strokeStyle = '#25180E';
+    ctx.stroke();
+    // Scale neck armor pattern on Cataphract
+    if (isCataphract) {
+      ctx.strokeStyle = faction.secondary;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx + 14, footY - 26 - bob);
+      ctx.lineTo(cx + 20, footY - 24 - bob);
+      ctx.stroke();
+    }
+
+    // Rider cloak
+    ctx.fillStyle = faction.cloak;
+    ctx.beginPath();
+    ctx.moveTo(cx - 3, footY - 36 - bob);
+    ctx.lineTo(cx - 20 - Math.abs(stride) * 0.7, footY - 26 - bob);
+    ctx.lineTo(cx - 12, footY - 19 - bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rider torso
+    ctx.fillStyle = isCataphract || faction.id === 'rome' ? faction.metal : faction.tunic;
+    ctx.fillRect(cx - 5, footY - 36 - bob, 10, 14);
+    ctx.strokeStyle = '#2A1D12';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 5, footY - 36 - bob, 10, 14);
+
+    // Head + helmet + crest
+    ctx.fillStyle = '#DFC098';
+    ctx.beginPath();
+    ctx.arc(cx, footY - 40 - bob, 4.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = faction.metal;
+    ctx.beginPath();
+    ctx.arc(cx, footY - 41.5 - bob, 4.8, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = faction.primary;
+    ctx.beginPath();
+    ctx.ellipse(cx - 1, footY - 47.5 - bob, 6, 2.5, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Long cavalry spear/kontos
+    const spearY = isStrike ? footY - 26 : isWindup ? footY - 38 : footY - 33;
+    ctx.strokeStyle = '#5B391A';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, footY - 28 - bob);
+    ctx.lineTo(cx + 26 + lunge, spearY - bob);
+    ctx.stroke();
+    ctx.fillStyle = '#F0ECE0';
+    ctx.beginPath();
+    ctx.moveTo(cx + 26 + lunge, spearY - bob);
+    ctx.lineTo(cx + 31 + lunge, spearY - bob + 1);
+    ctx.lineTo(cx + 24 + lunge, spearY - bob - 2.6);
+    ctx.closePath();
+    ctx.fill();
+
+    drawFactionShield(ctx, faction, unitType, cx + 4, footY - 26 - bob, 0.72);
+    return;
+  }
+
+  // === INFANTRY (6 DISTINCT FACTIONS!) ===
+  // Legs / trousers
+  ctx.strokeStyle = faction.id === 'gaul' ? '#36542B' : '#3C2819';
+  ctx.lineWidth = 3.0;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 3, footY - 13 - bob);
+  ctx.lineTo(cx - 4 + stride, footY + 0.5);
+  ctx.moveTo(cx + 3, footY - 13 - bob);
+  ctx.lineTo(cx + 4 - stride, footY + 0.5);
+  ctx.stroke();
+  // Sandals/boots
+  ctx.fillStyle = '#2B1B0F';
+  ctx.fillRect(cx - 6 + stride, footY - 1, 4.5, 2.5);
+  ctx.fillRect(cx + 2 - stride, footY - 1, 4.5, 2.5);
+
+  // Flowing cloak for heavy infantry & legionaries
+  if (unitType === 'legionarios' || unitType === 'infantaria_pesada') {
+    ctx.fillStyle = faction.cloak;
+    ctx.beginPath();
+    ctx.moveTo(cx - 5, footY - 30 - bob);
+    ctx.lineTo(cx - 12 - Math.abs(stride) * 0.4, footY - 13 - bob);
+    ctx.lineTo(cx + 2, footY - 13 - bob);
+    ctx.closePath();
+    ctx.fill();
+    if (faction.id === 'gaul') {
+      // Checkered Celtic cloak stripe
+      ctx.fillStyle = 'rgba(223, 192, 122, 0.45)';
+      ctx.fillRect(cx - 9, footY - 22 - bob, 6, 2.2);
+    }
+  }
+
+  // Torso (bare-chested woad warrior for Gaul light infantry!)
+  if (faction.id === 'gaul' && unitType === 'infantaria_leve') {
+    ctx.fillStyle = '#DDB892';
+    ctx.fillRect(cx - 6, footY - 30 - bob, 12, 12);
+    // Blue woad war paint swirl
+    ctx.fillStyle = '#2E628E';
+    ctx.fillRect(cx - 4, footY - 28 - bob, 3, 7);
+    ctx.fillStyle = faction.tunic;
+    ctx.fillRect(cx - 6, footY - 19 - bob, 12, 7);
+  } else {
+    ctx.fillStyle = faction.tunic;
+    ctx.fillRect(cx - 6, footY - 30 - bob, 12, 18);
+    // Pteruges skirt trim for Mediterranean heavy troops
+    if (faction.id === 'rome' || faction.id === 'macedon' || faction.id === 'seleucid') {
+      ctx.fillStyle = '#E5D8B8';
+      ctx.fillRect(cx - 5.5, footY - 16 - bob, 11, 3.5);
+    }
+    if (unitType === 'legionarios' || unitType === 'infantaria_pesada' || unitType === 'lanceiros') {
+      const ag = ctx.createLinearGradient(cx - 6, footY - 30 - bob, cx + 6, footY - 17 - bob);
+      ag.addColorStop(0, faction.metalHi);
+      ag.addColorStop(0.5, faction.metal);
+      ag.addColorStop(1, faction.metalDark);
+      ctx.fillStyle = ag;
+      ctx.fillRect(cx - 6, footY - 30 - bob, 12, 13);
+      if (faction.id === 'rome' && unitType === 'legionarios') {
+        // Horizontal lorica segmentata bands
+        ctx.strokeStyle = '#554E46';
+        ctx.lineWidth = 0.8;
+        for (const by of [27, 24, 21]) {
+          ctx.beginPath();
+          ctx.moveTo(cx - 6, footY - by - bob);
+          ctx.lineTo(cx + 6, footY - by - bob);
+          ctx.stroke();
+        }
+      }
+      if (faction.id === 'seleucid') {
+        // Scale shimmer dots
+        ctx.fillStyle = 'rgba(255, 240, 200, 0.35)';
+        ctx.fillRect(cx - 4, footY - 27 - bob, 2, 2);
+        ctx.fillRect(cx + 1, footY - 24 - bob, 2, 2);
+      }
+    }
+  }
+
+  // Head & culturally distinct helmets
+  ctx.fillStyle = '#E3C39C';
+  ctx.beginPath();
+  ctx.arc(cx, footY - 33.5 - bob, 4.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (faction.id === 'egypt' && unitType !== 'infantaria_pesada') {
+    // Striped linen nemes / headcloth
+    ctx.fillStyle = '#247296';
+    ctx.beginPath();
+    ctx.arc(cx, footY - 35 - bob, 5.1, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(cx - 5.2, footY - 35 - bob, 2.2, 6);
+    ctx.fillRect(cx + 3.0, footY - 35 - bob, 2.2, 6);
+    ctx.fillStyle = '#E8CA6E';
+    ctx.fillRect(cx - 4.8, footY - 35.8 - bob, 9.6, 1.5);
+  } else {
+    const hg = ctx.createLinearGradient(cx - 5, footY - 39 - bob, cx + 5, footY - 33 - bob);
+    hg.addColorStop(0, faction.metalHi);
+    hg.addColorStop(1, faction.metalDark);
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(cx, footY - 35 - bob, 5.0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Cheek guards
+    ctx.fillRect(cx + 2.5, footY - 35 - bob, 2.3, 4);
+  }
+
+  // Distinctive helmet crests / horns / plumes
+  if (unitType === 'legionarios') {
+    ctx.fillStyle = '#B82121';
+    ctx.beginPath();
+    ctx.ellipse(cx - 0.5, footY - 41.5 - bob, 6.2, 2.8, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (faction.id === 'gaul' && unitType === 'infantaria_pesada') {
+    // Celtic winged/horned bronze helmet
+    ctx.strokeStyle = '#EDE4CE';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, footY - 37 - bob);
+    ctx.quadraticCurveTo(cx - 9, footY - 43 - bob, cx - 5, footY - 45 - bob);
+    ctx.moveTo(cx + 4, footY - 37 - bob);
+    ctx.quadraticCurveTo(cx + 9, footY - 43 - bob, cx + 5, footY - 45 - bob);
+    ctx.stroke();
+  } else if (unitType === 'infantaria_pesada' || (faction.id === 'macedon' && unitType === 'lanceiros')) {
+    ctx.fillStyle = faction.id === 'macedon' ? '#7D4EB0' : faction.secondary;
+    ctx.beginPath();
+    ctx.ellipse(cx - 0.5, footY - 41 - bob, 5.2, 2.4, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // === TESTUDO (Interlocked Shield Roof & Wall!) ===
+  if (pose === 'testudo') {
+    const sg = ctx.createLinearGradient(cx - 11, footY - 31, cx + 11, footY - 8);
+    sg.addColorStop(0, '#BC2E2E');
+    sg.addColorStop(0.5, faction.primary);
+    sg.addColorStop(1, faction.primaryDark);
+    ctx.fillStyle = sg;
+    ctx.strokeStyle = faction.shieldRim;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(cx - 11, footY - 29, 22, 20, 2);
+    ctx.fill();
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, cx, footY - 19, 0.95);
+    // Overhead overlapping roof shield
+    const tg = ctx.createLinearGradient(cx - 12, footY - 41, cx + 12, footY - 30);
+    tg.addColorStop(0, faction.metalHi);
+    tg.addColorStop(0.3, faction.primary);
+    tg.addColorStop(1, faction.primaryDark);
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, footY - 30);
+    ctx.lineTo(cx + 13, footY - 30);
+    ctx.lineTo(cx + 10.5, footY - 40);
+    ctx.lineTo(cx - 10.5, footY - 40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+
+  // === WEAPONS ===
+  if (unitType === 'arqueiros') {
+    const drawBack = isWindup ? -4.5 : isStrike ? 1 : -1;
+    // Quiver on back
+    ctx.fillStyle = '#5B3A1D';
+    ctx.fillRect(cx - 8, footY - 31 - bob, 4, 12);
+    ctx.strokeStyle = '#754C24';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(cx - 13, footY - 16);
-    ctx.quadraticCurveTo(cx - 21, footY - 14, cx - 19, footY - 6);
+    ctx.arc(cx + 6.5, footY - 24 - bob, 11, -Math.PI * 0.45, Math.PI * 0.45);
     ctx.stroke();
-
-    // Capa esvoaçante do cavaleiro
-    ctx.fillStyle = faction.primary;
+    ctx.strokeStyle = '#F2E7CE';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.moveTo(cx - 2, footY - 29);
-    ctx.lineTo(cx - 15, footY - 22 - stride * 0.4);
-    ctx.lineTo(cx - 10, footY - 17);
-    ctx.closePath();
-    ctx.fill();
-
-    // Torso do cavaleiro
-    ctx.fillStyle = faction.id === 'rome' ? '#C0AE90' : faction.primary;
-    ctx.fillRect(cx - 4, footY - 30, 8, 12);
-    // Cabeça e elmo com pluma
-    ctx.fillStyle = '#C9B182';
-    ctx.beginPath();
-    ctx.arc(cx, footY - 33.5, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = faction.primary;
-    ctx.beginPath();
-    ctx.ellipse(cx - 1, footY - 38.5, 5, 2.2, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Lança de cavalaria longa
-    ctx.strokeStyle = '#5A3A1B';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, footY - 24);
-    ctx.lineTo(cx + 22 + lunge, footY - (pose === 'fight' ? 23 : 29));
+    ctx.moveTo(cx + 8.5, footY - 35 - bob);
+    ctx.lineTo(cx + 8.5 + drawBack, footY - 24 - bob);
+    ctx.lineTo(cx + 8.5, footY - 13 - bob);
     ctx.stroke();
-    ctx.fillStyle = '#EAE4D8';
-    ctx.beginPath();
-    ctx.moveTo(cx + 22 + lunge, footY - (pose === 'fight' ? 23 : 29));
-    ctx.lineTo(cx + 26 + lunge, footY - (pose === 'fight' ? 22 : 30));
-    ctx.lineTo(cx + 20 + lunge, footY - (pose === 'fight' ? 20 : 27));
-    ctx.closePath();
-    ctx.fill();
-
-    // Escudo lateral
-    ctx.fillStyle = faction.primary;
-    ctx.strokeStyle = faction.shieldRim;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.ellipse(cx + 4, footY - 22, 4.5, 6.2, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (isWindup) {
+      // Drawn arrow ready to fire
+      ctx.strokeStyle = '#EFE9DC';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + 4.5, footY - 24 - bob);
+      ctx.lineTo(cx + 19, footY - 24 - bob);
+      ctx.stroke();
+    }
     return;
   }
 
-  // === INFANTARIA (Legionários, Pesada, Leve, Lanceiros, Arqueiros, Auxiliares) ===
-  // Pernas
-  ctx.strokeStyle = '#3B2818';
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.moveTo(cx - 2.5, footY - 11);
-  ctx.lineTo(cx - 3.5 + stride, footY + 0.5);
-  ctx.moveTo(cx + 2.5, footY - 11);
-  ctx.lineTo(cx + 3.5 - stride, footY + 0.5);
-  ctx.stroke();
-
-  // Capa traseira para tropas pesadas/legionários
-  if (unitType === 'legionarios' || unitType === 'infantaria_pesada') {
-    ctx.fillStyle = faction.id === 'rome' ? '#6D1414' : faction.primary;
+  if (isSpear) {
+    // Macedonian Sarissa (ultra-long angled pike!) vs regular spear
+    const isSarissa = faction.id === 'macedon';
+    const len = isSarissa ? 33 : 22;
+    const tipY = isStrike ? footY - 25 : isWindup ? footY - 34 : isSarissa ? footY - 36 : footY - 40;
+    ctx.strokeStyle = '#5E3D1E';
+    ctx.lineWidth = isSarissa ? 2.1 : 1.9;
     ctx.beginPath();
-    ctx.moveTo(cx - 4, footY - 24);
-    ctx.lineTo(cx - 10, footY - 11);
-    ctx.lineTo(cx + 1, footY - 11);
+    ctx.moveTo(cx - 9, footY - 18 - bob);
+    ctx.lineTo(cx + len + lunge, tipY - bob);
+    ctx.stroke();
+    // Iron leaf spearhead
+    ctx.fillStyle = '#F2EDE2';
+    ctx.beginPath();
+    ctx.moveTo(cx + len + lunge, tipY - bob);
+    ctx.lineTo(cx + len + 5 + lunge, tipY - bob + (isStrike ? 1 : -2));
+    ctx.lineTo(cx + len - 1 + lunge, tipY - bob + 3.2);
     ctx.closePath();
     ctx.fill();
-  }
-
-  // Túnica e couraça
-  ctx.fillStyle = faction.tunic;
-  ctx.fillRect(cx - 5, footY - 24, 10, 14);
-  if (unitType === 'legionarios' || unitType === 'infantaria_pesada' || unitType === 'lanceiros') {
-    // Segmentata / cota de malha
-    const armGrad = ctx.createLinearGradient(cx - 5, footY - 24, cx + 5, footY - 14);
-    armGrad.addColorStop(0, faction.id === 'rome' ? '#C7C2B8' : '#A99C86');
-    armGrad.addColorStop(1, '#69625A');
-    ctx.fillStyle = armGrad;
-    ctx.fillRect(cx - 5, footY - 24, 10, 10);
-  }
-
-  // Rosto e elmo
-  ctx.fillStyle = '#E0C09B';
-  ctx.beginPath();
-  ctx.arc(cx, footY - 27, 3.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = unitType === 'legionarios' ? '#C7AE77' : faction.id === 'gaul' ? '#8B877E' : '#B89B62';
-  ctx.beginPath();
-  ctx.arc(cx, footY - 28.5, 4.1, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
-
-  // Crista imperial em legionários / infantaria pesada
-  if (unitType === 'legionarios') {
-    ctx.fillStyle = '#A82222';
+  } else if (unitType === 'auxiliares') {
+    // Thrown javelin / pilum
+    ctx.strokeStyle = '#6B4622';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.ellipse(cx - 0.5, footY - 33.5, 5, 2.3, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (unitType === 'infantaria_pesada') {
-    ctx.fillStyle = faction.secondary;
-    ctx.beginPath();
-    ctx.ellipse(cx, footY - 33, 3.8, 1.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // === FORMAÇÃO TESTUDO (Teto de escudos sobrepostos!) ===
-  if (pose === 'testudo') {
-    // Escudo frontal + escudo elevado sobre a cabeça
-    ctx.fillStyle = faction.primary;
-    ctx.strokeStyle = faction.shieldRim;
-    ctx.lineWidth = 1.4;
-    ctx.fillRect(cx - 9, footY - 24, 18, 17);
-    ctx.strokeRect(cx - 9, footY - 24, 18, 17);
-    // Motivo dourado
-    ctx.fillStyle = faction.secondary;
-    ctx.beginPath();
-    ctx.arc(cx, footY - 15.5, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    // Teto superior
-    ctx.fillStyle = faction.primary;
-    ctx.beginPath();
-    ctx.moveTo(cx - 11, footY - 25);
-    ctx.lineTo(cx + 11, footY - 25);
-    ctx.lineTo(cx + 9, footY - 33);
-    ctx.lineTo(cx - 9, footY - 33);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    return;
-  }
-
-  // === ARMA ESPECÍFICA ===
-  if (unitType === 'arqueiros') {
-    ctx.strokeStyle = '#6E4822';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx + 6, footY - 20, 9.5, -Math.PI * 0.44, Math.PI * 0.44);
-    ctx.stroke();
-    ctx.strokeStyle = '#EFE5CE';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(cx + 7.5, footY - 29);
-    ctx.lineTo(pose === 'fight' ? cx + 3 : cx + 7.5, footY - 20);
-    ctx.lineTo(cx + 7.5, footY - 11);
-    ctx.stroke();
-    return;
-  }
-
-  if (unitType === 'lanceiros') {
-    ctx.strokeStyle = '#5A3A1E';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, footY - 16);
-    ctx.lineTo(cx + 15 + lunge, footY - (pose === 'fight' ? 21 : 34));
+    ctx.moveTo(cx - 2, footY - 24 - bob);
+    ctx.lineTo(cx + 16 + lunge, isStrike ? footY - 28 - bob : footY - 36 - bob);
     ctx.stroke();
     ctx.fillStyle = '#ECE6DA';
     ctx.beginPath();
-    ctx.moveTo(cx + 15 + lunge, footY - (pose === 'fight' ? 21 : 34));
-    ctx.lineTo(cx + 19 + lunge, footY - (pose === 'fight' ? 20 : 37));
-    ctx.lineTo(cx + 13 + lunge, footY - (pose === 'fight' ? 18 : 32));
-    ctx.closePath();
+    ctx.arc(cx + 16 + lunge, isStrike ? footY - 28 - bob : footY - 36 - bob, 1.8, 0, Math.PI * 2);
     ctx.fill();
-  } else {
-    // Gládio / espada / dardo
-    ctx.strokeStyle = '#E6E2D8';
-    ctx.lineWidth = 2.1;
+  } else if (unitType === 'legionarios' && (pose === 'march0' || pose === 'march2')) {
+    // Roman legionary carrying pilum on march!
+    ctx.strokeStyle = '#6B4622';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(cx + 4, footY - 19);
-    ctx.lineTo(cx + 12 + lunge, pose === 'fight' ? footY - 22 : footY - 30);
+    ctx.moveTo(cx + 6, footY - 8 - bob);
+    ctx.lineTo(cx + 9, footY - 41 - bob);
+    ctx.stroke();
+    ctx.fillStyle = '#EAE4D8';
+    ctx.fillRect(cx + 8.3, footY - 47 - bob, 1.5, 6);
+  } else {
+    // Sword / Khopesh / Gladius
+    ctx.strokeStyle = faction.id === 'egypt' ? '#E8D594' : '#ECE8DF';
+    ctx.lineWidth = faction.id === 'gaul' ? 2.6 : 2.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + 4.5, footY - 22 - bob);
+    ctx.lineTo(
+      cx + (isStrike ? 17 : isWindup ? 9 : 13),
+      isStrike ? footY - 24 - bob : isWindup ? footY - 39 - bob : footY - 34 - bob,
+    );
     ctx.stroke();
   }
 
-  // === ESCUDO HISTÓRICO POR FACÇÃO ===
-  const sx = cx + 3.5;
-  const sy = footY - 16;
-  ctx.fillStyle = faction.primary;
-  ctx.strokeStyle = faction.shieldRim;
+  // Distinct faction shield
+  drawFactionShield(ctx, faction, unitType, cx + 4.5, footY - 19 - bob, isSpear ? 0.92 : 1.0);
+}
+
+function drawOfficerFigure(
+  ctx: CanvasRenderingContext2D,
+  faction: FactionPalette,
+  frame: 0 | 1,
+  w: number,
+  h: number,
+): void {
+  const cx = w * 0.5;
+  const footY = h - 8;
+  const bob = frame === 1 ? 1.5 : 0;
+
+  ctx.fillStyle = 'rgba(16, 11, 7, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(cx, footY + 1.5, 13, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Flowing royal cape
+  ctx.fillStyle = faction.id === 'rome' ? '#A31B1B' : faction.cloak;
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, footY - 33 - bob);
+  ctx.lineTo(cx - 17, footY - 12 - bob);
+  ctx.lineTo(cx + 3, footY - 12 - bob);
+  ctx.closePath();
+  ctx.fill();
+
+  // Legs
+  ctx.strokeStyle = '#3B2616';
+  ctx.lineWidth = 3.1;
+  ctx.beginPath();
+  ctx.moveTo(cx - 3.5, footY - 14 - bob);
+  ctx.lineTo(cx - 4.5, footY + 0.5);
+  ctx.moveTo(cx + 3.5, footY - 14 - bob);
+  ctx.lineTo(cx + 4.5, footY + 0.5);
+  ctx.stroke();
+
+  // Gilded cuirass with phalerae medallions
+  const cg = ctx.createLinearGradient(cx - 7, footY - 33 - bob, cx + 7, footY - 16 - bob);
+  cg.addColorStop(0, '#F5E7C4');
+  cg.addColorStop(0.5, faction.metal);
+  cg.addColorStop(1, faction.metalDark);
+  ctx.fillStyle = cg;
+  ctx.fillRect(cx - 7, footY - 33 - bob, 14, 17);
+  ctx.strokeStyle = faction.secondary;
   ctx.lineWidth = 1.2;
+  ctx.strokeRect(cx - 7, footY - 33 - bob, 14, 17);
+  ctx.fillStyle = faction.secondary;
+  ctx.beginPath();
+  ctx.arc(cx - 2.5, footY - 26 - bob, 1.8, 0, Math.PI * 2);
+  ctx.arc(cx + 2.5, footY - 26 - bob, 1.8, 0, Math.PI * 2);
+  ctx.fill();
 
-  if (faction.id === 'rome' && (unitType === 'legionarios' || unitType === 'infantaria_pesada')) {
-    // Scutum retangular curvo com umbo dourado
-    ctx.fillRect(sx - 4, sy - 8, 9, 16);
-    ctx.strokeRect(sx - 4, sy - 8, 9, 16);
-    ctx.fillStyle = faction.secondary;
+  // Head & helmet
+  ctx.fillStyle = '#E5C49B';
+  ctx.beginPath();
+  ctx.arc(cx, footY - 37 - bob, 4.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#D9B85B';
+  ctx.beginPath();
+  ctx.arc(cx, footY - 39 - bob, 5.4, Math.PI, 0);
+  ctx.fill();
+
+  // Iconic transverse crest for Rome Centurion / tall crest for others
+  if (faction.id === 'rome') {
+    ctx.fillStyle = '#C82222';
     ctx.beginPath();
-    ctx.arc(sx + 0.5, sy, 2, 0, Math.PI * 2);
+    ctx.ellipse(cx, footY - 45.5 - bob, 9.5, 3.6, 0, 0, Math.PI * 2);
     ctx.fill();
-  } else if (faction.id === 'carthage' || faction.id === 'macedon') {
-    // Escudo redondo púnico ou áspis macedônio com emblema dourado
-    ctx.beginPath();
-    ctx.arc(sx, sy, 7, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.strokeStyle = '#6E0F0F';
+    ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = faction.secondary;
-    ctx.beginPath();
-    ctx.arc(sx, sy, faction.id === 'macedon' ? 2.8 : 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (faction.id === 'egypt' || faction.id === 'seleucid') {
-    // Escudo ptolomaico/selêucida chanfrado
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, 5.8, 8.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = faction.secondary;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
-    ctx.fill();
   } else {
-    // Escudo oval celta/auxiliar
+    ctx.fillStyle = faction.primary;
     ctx.beginPath();
-    ctx.ellipse(sx, sy, 5.2, 8.2, 0.08, 0, Math.PI * 2);
+    ctx.ellipse(cx - 1, footY - 46 - bob, 7.2, 3.8, -0.18, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = faction.secondary;
+    ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = faction.secondary;
-    ctx.fillRect(sx - 1, sy - 5, 2, 10);
   }
+
+  // Raised command blade / vine staff
+  ctx.strokeStyle = '#F2EDE0';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(cx + 6, footY - 25 - bob);
+  ctx.lineTo(cx + (frame === 0 ? 15 : 19), footY - (frame === 0 ? 46 : 41) - bob);
+  ctx.stroke();
+  drawFactionShield(ctx, faction, 'legionarios', cx - 6, footY - 20 - bob, 0.72);
 }
 
 function drawBanner(
   ctx: CanvasRenderingContext2D,
-  faction: (typeof FACTIONS)[number],
-  frame: 0 | 1,
+  faction: FactionPalette,
+  frame: 0 | 1 | 2 | 3,
   _w: number,
   h: number,
 ): void {
-  const cx = 10;
-  const wave = frame === 0 ? -3 : 3;
+  const mastX = 12;
+  const wave = Math.sin((frame / 4) * Math.PI * 2) * 3.8;
+  const footY = h - 7;
 
-  // Mastro dourado
-  ctx.strokeStyle = '#D8B44B';
-  ctx.lineWidth = 2.6;
+  // Standard Bearer (Signifer) standing at the base of the mast!
+  ctx.fillStyle = 'rgba(16, 11, 7, 0.36)';
   ctx.beginPath();
-  ctx.moveTo(cx, h - 4);
-  ctx.lineTo(cx, 12);
+  ctx.ellipse(mastX + 1, footY + 1, 9, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = faction.tunic;
+  ctx.fillRect(mastX - 4.5, footY - 22, 9, 14);
+  ctx.fillStyle = '#E0C09B';
+  ctx.beginPath();
+  ctx.arc(mastX, footY - 25.5, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Roman wolf-skin pelt / cultural headpiece
+  ctx.fillStyle = faction.id === 'rome' ? '#8E7354' : faction.metal;
+  ctx.beginPath();
+  ctx.arc(mastX, footY - 27, 4.2, Math.PI, 0);
+  ctx.fill();
+
+  // Golden standard mast
+  ctx.strokeStyle = '#DFBA50';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(mastX, footY - 2);
+  ctx.lineTo(mastX, 11);
   ctx.stroke();
 
-  // Tecido do estandarte tremulando
-  ctx.fillStyle = faction.primary;
-  ctx.strokeStyle = faction.secondary;
-  ctx.lineWidth = 1.4;
+  // Decorative crosspiece discs (phalerae)
+  ctx.fillStyle = '#E6C45A';
   ctx.beginPath();
-  ctx.moveTo(cx + 1, 16);
-  ctx.quadraticCurveTo(cx + 14, 15 + wave * 0.6, cx + 26, 17 + wave);
-  ctx.lineTo(cx + 21, 25 + wave * 0.5);
-  ctx.lineTo(cx + 26, 33 + wave);
-  ctx.quadraticCurveTo(cx + 14, 31 + wave * 0.6, cx + 1, 32);
+  ctx.arc(mastX, 39, 3.0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Waving cloth banner
+  const fg = ctx.createLinearGradient(mastX, 15, mastX + 34, 34);
+  fg.addColorStop(0, faction.primary);
+  fg.addColorStop(1, faction.primaryDark);
+  ctx.fillStyle = fg;
+  ctx.strokeStyle = faction.secondary;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(mastX + 1.5, 16);
+  ctx.quadraticCurveTo(mastX + 16, 14 + wave * 0.55, mastX + 32, 17 + wave);
+  ctx.lineTo(mastX + 26, 26 + wave * 0.5);
+  ctx.lineTo(mastX + 32, 35 + wave);
+  ctx.quadraticCurveTo(mastX + 16, 33 + wave * 0.55, mastX + 1.5, 33);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Emblema no pano e topo
-  ctx.fillStyle = '#E7C96E';
+  // Top finial + cultural emblem on banner
+  ctx.fillStyle = '#EBC860';
   if (faction.id === 'rome') {
-    // Águia estilizada no topo
+    // Golden Aquila wings at top
     ctx.beginPath();
-    ctx.moveTo(cx - 5, 11);
-    ctx.lineTo(cx, 7);
-    ctx.lineTo(cx + 5, 11);
-    ctx.lineTo(cx, 14);
+    ctx.moveTo(mastX - 7, 11);
+    ctx.lineTo(mastX, 5);
+    ctx.lineTo(mastX + 7, 11);
+    ctx.lineTo(mastX, 14);
     ctx.closePath();
     ctx.fill();
-    ctx.fillRect(cx + 7, 22, 9, 3);
-  } else if (faction.id === 'carthage') {
-    ctx.beginPath();
-    ctx.arc(cx + 12, 24 + wave * 0.3, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (faction.id === 'macedon') {
-    // Sol de Vergina de 8 raios
-    const mx = cx + 12;
-    const my = 24 + wave * 0.3;
-    ctx.beginPath();
-    ctx.arc(mx, my, 3.0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#E7C96E';
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      ctx.beginPath();
-      ctx.moveTo(mx + Math.cos(a) * 3, my + Math.sin(a) * 3);
-      ctx.lineTo(mx + Math.cos(a) * 6.5, my + Math.sin(a) * 6.5);
-      ctx.stroke();
-    }
-  } else if (faction.id === 'egypt') {
-    // Disco solar alado
-    const mx = cx + 12;
-    const my = 24 + wave * 0.3;
-    ctx.fillRect(mx - 7, my - 1.4, 14, 2.8);
-    ctx.beginPath();
-    ctx.arc(mx, my, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (faction.id === 'seleucid') {
-    // Âncora/estrela imperial selêucida
-    const mx = cx + 12;
-    const my = 24 + wave * 0.3;
-    ctx.fillRect(mx - 1.2, my - 5.5, 2.4, 11);
-    ctx.fillRect(mx - 5, my + 2, 10, 2.2);
-    ctx.fillRect(mx - 3.5, my - 4, 7, 1.8);
+    // SPQR bar
+    ctx.fillRect(mastX + 8, 22.5 + wave * 0.2, 12, 3.5);
+  } else if (faction.id === 'gaul') {
+    // Bronze boar finial
+    ctx.fillRect(mastX - 5, 7, 10, 4.5);
+    drawShieldEmblem(ctx, faction, mastX + 14, 25 + wave * 0.35, 0.9);
   } else {
     ctx.beginPath();
-    ctx.moveTo(cx + 12, 19 + wave * 0.3);
-    ctx.lineTo(cx + 17, 28 + wave * 0.3);
-    ctx.lineTo(cx + 7, 28 + wave * 0.3);
-    ctx.closePath();
+    ctx.arc(mastX, 9, 3.8, 0, Math.PI * 2);
     ctx.fill();
+    drawShieldEmblem(ctx, faction, mastX + 14, 25.5 + wave * 0.35, 1.05);
   }
 }
 
-function drawBattleTree(ctx: CanvasRenderingContext2D, kind: 'cypress' | 'pine' | 'oak', w: number, h: number): void {
+function drawBattleTree(
+  ctx: CanvasRenderingContext2D,
+  kind: 'cypress' | 'pine' | 'oak' | 'olive' | 'palm',
+  w: number,
+  h: number,
+): void {
   const cx = w / 2;
   const by = h - 12;
 
-  ctx.fillStyle = 'rgba(18, 22, 12, 0.36)';
+  ctx.fillStyle = 'rgba(18, 20, 10, 0.34)';
   ctx.beginPath();
-  ctx.ellipse(cx + 12, by + 3, kind === 'cypress' ? 20 : 32, 12, 0.2, 0, Math.PI * 2);
+  ctx.ellipse(cx + 12, by + 3, kind === 'cypress' ? 18 : 30, 11, 0.2, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#4B331D';
-  ctx.fillRect(cx - 4, by - 22, 8, 23);
+  if (kind === 'palm') {
+    // Curved ringed desert date palm trunk
+    ctx.strokeStyle = '#755331';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 2, by);
+    ctx.quadraticCurveTo(cx - 12, by - 36, cx + 4, by - 68);
+    ctx.stroke();
+    ctx.strokeStyle = '#9D7549';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 2, by - 4);
+    ctx.quadraticCurveTo(cx - 10, by - 36, cx + 3, by - 66);
+    ctx.stroke();
+    // Fanned date palm fronds
+    const crownX = cx + 4;
+    const crownY = by - 69;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.15;
+      const fx = crownX + Math.cos(a) * 32;
+      const fy = crownY + Math.sin(a) * 18 + (Math.sin(a) > 0 ? 8 : -2);
+      ctx.strokeStyle = i % 2 === 0 ? '#4D7330' : '#6A8E3D';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(crownX, crownY);
+      ctx.quadraticCurveTo((crownX + fx) / 2, crownY - 9, fx, fy);
+      ctx.stroke();
+    }
+    return;
+  }
 
-  if (kind === 'cypress') {
-    const g = ctx.createLinearGradient(cx - 14, by - 78, cx + 14, by);
-    g.addColorStop(0, '#62843C');
-    g.addColorStop(0.5, '#345222');
+  ctx.fillStyle = '#4B331D';
+  ctx.fillRect(cx - 4.5, by - 24, 9, 25);
+
+  if (kind === 'olive') {
+    // Gnarled silvery-green Mediterranean olive tree
+    ctx.strokeStyle = '#5B432C';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx, by - 20);
+    ctx.lineTo(cx - 10, by - 38);
+    ctx.moveTo(cx, by - 22);
+    ctx.lineTo(cx + 12, by - 39);
+    ctx.stroke();
+    const blobs = [
+      [cx - 15, by - 42, 18, '#556B45'],
+      [cx + 14, by - 41, 17, '#5C744A'],
+      [cx, by - 51, 22, '#738C5C'],
+      [cx - 6, by - 57, 13, '#8FA576'],
+    ] as const;
+    for (const [bx, by2, r, col] of blobs) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(bx, by2, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'cypress') {
+    const g = ctx.createLinearGradient(cx - 14, by - 80, cx + 14, by);
+    g.addColorStop(0, '#6A8F41');
+    g.addColorStop(0.5, '#355422');
     g.addColorStop(1, '#1B2D12');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(cx, by - 46, 15, 36, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, by - 48, 15, 38, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (kind === 'pine') {
     const layers = [
@@ -582,9 +1178,19 @@ function drawBattleTree(ctx: CanvasRenderingContext2D, kind: 'cypress' | 'pine' 
 }
 
 export function getUnitFrameSize(unitType: UnitTypeId): { w: number; h: number } {
-  if (unitType === 'elefantes_guerra' || unitType === 'maquinas_cerco') return { w: 68, h: 56 };
-  if (unitType === 'cavalaria') return { w: 52, h: 48 };
-  return { w: 40, h: 44 };
+  if (unitType === 'elefantes_guerra') return { w: 82, h: 68 };
+  if (unitType === 'maquinas_cerco') return { w: 76, h: 62 };
+  if (unitType === 'cavalaria') return { w: 64, h: 56 };
+  if (unitType === 'lanceiros') return { w: 60, h: 56 };
+  return { w: 48, h: 54 };
+}
+
+export function getUnitAnchorX(unitType: UnitTypeId, facingRight: boolean): number {
+  const { w } = getUnitFrameSize(unitType);
+  if (unitType === 'lanceiros') {
+    return facingRight ? w * 0.38 : w * 0.62;
+  }
+  return w * 0.5;
 }
 
 export function getSoldierFrameName(
@@ -597,10 +1203,21 @@ export function getSoldierFrameName(
   return `u_${factionId}_${unitType}_${pose}_${dir}`;
 }
 
+export function getOfficerFrameName(
+  factionId: FactionId,
+  frame: 0 | 1,
+  facingRight: boolean,
+): string {
+  return `officer_${factionId}_${frame}_${facingRight ? 'R' : 'L'}`;
+}
+
+export function getBannerFrameName(factionId: FactionId, frame: 0 | 1 | 2 | 3): string {
+  return `banner_${factionId}_${frame}`;
+}
+
 export function registerBattleSprites(scene: Phaser.Scene): void {
   if (scene.textures.exists(BATTLE_ATLAS_KEY)) return;
 
-  // Coletar todas as entradas para empacotar em shelf-packing dentro de 1 único CanvasTexture
   interface Entry {
     name: string;
     w: number;
@@ -615,8 +1232,8 @@ export function registerBattleSprites(scene: Phaser.Scene): void {
       const { w, h } = getUnitFrameSize(ut);
       const poses: PoseId[] =
         ut === 'cavalaria' || ut === 'elefantes_guerra' || ut === 'maquinas_cerco' || ut === 'arqueiros'
-          ? ['march0', 'march1', 'fight', 'fallen']
-          : ['march0', 'march1', 'fight', 'testudo', 'fallen'];
+          ? ['march0', 'march1', 'march2', 'march3', 'fight0', 'fight1', 'fallen']
+          : ['march0', 'march1', 'march2', 'march3', 'fight0', 'fight1', 'testudo', 'fallen'];
 
       for (const pose of poses) {
         for (const right of [true, false]) {
@@ -639,90 +1256,147 @@ export function registerBattleSprites(scene: Phaser.Scene): void {
       }
     }
 
-    // Estandartes animados
+    // Cohort Officer (Centurion / Strategos / Warlord)
     for (const frame of [0, 1] as const) {
+      for (const right of [true, false]) {
+        entries.push({
+          name: getOfficerFrameName(fac.id, frame, right),
+          w: 52,
+          h: 58,
+          draw: (ctx, cw, ch) => {
+            ctx.save();
+            if (!right) {
+              ctx.translate(cw, 0);
+              ctx.scale(-1, 1);
+            }
+            drawOfficerFigure(ctx, fac, frame, cw, ch);
+            ctx.restore();
+          },
+        });
+      }
+    }
+
+    // 4-frame waving banner + Signifer
+    for (const frame of [0, 1, 2, 3] as const) {
       entries.push({
-        name: `banner_${fac.id}_${frame}`,
-        w: 44,
-        h: 58,
+        name: getBannerFrameName(fac.id, frame),
+        w: 52,
+        h: 68,
         draw: (ctx, cw, ch) => drawBanner(ctx, fac, frame, cw, ch),
       });
     }
   }
 
-  // Projéteis
-  entries.push({
-    name: 'arrow_R',
-    w: 22,
-    h: 8,
-    draw: (ctx) => {
-      ctx.strokeStyle = 'rgba(255, 244, 214, 0.35)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 4);
-      ctx.lineTo(14, 4);
-      ctx.stroke();
-      ctx.strokeStyle = '#6B4925';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(4, 4);
-      ctx.lineTo(19, 4);
-      ctx.stroke();
-      ctx.fillStyle = '#EFE9DC';
-      ctx.beginPath();
-      ctx.moveTo(21, 4);
-      ctx.lineTo(16, 1.8);
-      ctx.lineTo(16, 6.2);
-      ctx.closePath();
-      ctx.fill();
-    },
-  });
-  entries.push({
-    name: 'arrow_L',
-    w: 22,
-    h: 8,
-    draw: (ctx) => {
-      ctx.save();
-      ctx.translate(22, 0);
-      ctx.scale(-1, 1);
-      ctx.strokeStyle = 'rgba(255, 244, 214, 0.35)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 4);
-      ctx.lineTo(14, 4);
-      ctx.stroke();
-      ctx.strokeStyle = '#6B4925';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(4, 4);
-      ctx.lineTo(19, 4);
-      ctx.stroke();
-      ctx.fillStyle = '#EFE9DC';
-      ctx.beginPath();
-      ctx.moveTo(21, 4);
-      ctx.lineTo(16, 1.8);
-      ctx.lineTo(16, 6.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    },
-  });
+  // Projectiles: arrows, javelins, stones
+  for (const right of [true, false]) {
+    entries.push({
+      name: right ? 'arrow_R' : 'arrow_L',
+      w: 22,
+      h: 8,
+      draw: (ctx) => {
+        ctx.save();
+        if (!right) {
+          ctx.translate(22, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.strokeStyle = 'rgba(255, 244, 214, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.lineTo(14, 4);
+        ctx.stroke();
+        ctx.strokeStyle = '#6B4925';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(4, 4);
+        ctx.lineTo(19, 4);
+        ctx.stroke();
+        ctx.fillStyle = '#EFE9DC';
+        ctx.beginPath();
+        ctx.moveTo(21, 4);
+        ctx.lineTo(16, 1.8);
+        ctx.lineTo(16, 6.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      },
+    });
+
+    entries.push({
+      name: right ? 'javelin_R' : 'javelin_L',
+      w: 26,
+      h: 8,
+      draw: (ctx) => {
+        ctx.save();
+        if (!right) {
+          ctx.translate(26, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.strokeStyle = 'rgba(255, 236, 190, 0.32)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.lineTo(12, 4);
+        ctx.stroke();
+        ctx.strokeStyle = '#734B24';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(3, 4);
+        ctx.lineTo(18, 4);
+        ctx.stroke();
+        ctx.fillStyle = '#F2EEE2';
+        ctx.beginPath();
+        ctx.moveTo(25, 4);
+        ctx.lineTo(17, 1.5);
+        ctx.lineTo(17, 6.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      },
+    });
+
+    entries.push({
+      name: right ? 'slash_R' : 'slash_L',
+      w: 24,
+      h: 22,
+      draw: (ctx) => {
+        ctx.save();
+        if (!right) {
+          ctx.translate(24, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.strokeStyle = 'rgba(255, 250, 224, 0.92)';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(4, 11, 14, -Math.PI * 0.42, Math.PI * 0.38);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(245, 198, 92, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(6, 11, 12, -Math.PI * 0.36, Math.PI * 0.34);
+        ctx.stroke();
+        ctx.restore();
+      },
+    });
+  }
+
   entries.push({
     name: 'stone',
-    w: 14,
-    h: 14,
+    w: 16,
+    h: 16,
     draw: (ctx) => {
-      const g = ctx.createRadialGradient(5, 5, 1, 7, 7, 6);
-      g.addColorStop(0, '#E8DFCC');
-      g.addColorStop(1, '#6C6458');
+      const g = ctx.createRadialGradient(6, 5, 1, 8, 8, 7);
+      g.addColorStop(0, '#EFE6D2');
+      g.addColorStop(1, '#5E564B');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(7, 7, 6, 0, Math.PI * 2);
+      ctx.arc(8, 8, 7, 0, Math.PI * 2);
       ctx.fill();
     },
   });
 
-  // Partículas (poeira, faísca, folha ao vento, cratera)
+  // VFX particles (standard dust, desert sand dust, spark, leaf, crater)
   entries.push({
     name: 'dust',
     w: 24,
@@ -732,6 +1406,19 @@ export function registerBattleSprites(scene: Phaser.Scene): void {
       g.addColorStop(0, 'rgba(235, 212, 166, 0.85)');
       g.addColorStop(0.55, 'rgba(196, 166, 118, 0.42)');
       g.addColorStop(1, 'rgba(170, 140, 96, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 24, 24);
+    },
+  });
+  entries.push({
+    name: 'dust_sand',
+    w: 24,
+    h: 24,
+    draw: (ctx) => {
+      const g = ctx.createRadialGradient(12, 12, 1, 12, 12, 11);
+      g.addColorStop(0, 'rgba(245, 216, 150, 0.88)');
+      g.addColorStop(0.55, 'rgba(214, 170, 102, 0.46)');
+      g.addColorStop(1, 'rgba(186, 140, 74, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 24, 24);
     },
@@ -776,18 +1463,20 @@ export function registerBattleSprites(scene: Phaser.Scene): void {
     },
   });
 
-  // Árvores detalhadas de batalha (em frames próprios no atlas)
-  for (const kind of ['cypress', 'pine', 'oak'] as const) {
+  // Biome battlefield trees
+  for (const kind of ['cypress', 'pine', 'oak', 'olive', 'palm'] as const) {
     entries.push({
       name: `battle_tree_${kind}`,
       w: 96,
-      h: 96,
+      h: kind === 'palm' ? 104 : 96,
       draw: (ctx, cw, ch) => drawBattleTree(ctx, kind, cw, ch),
     });
   }
 
-  // Shelf packing em atlas 1024 de largura (altura calculada)
-  const atlasW = 1024;
+  // Sort by descending height for compact shelf-packing into a single 2048px WebGL CanvasTexture
+  entries.sort((a, b) => b.h - a.h || b.w - a.w);
+
+  const atlasW = 2048;
   const pad = 2;
   let x = pad;
   let y = pad;
@@ -806,6 +1495,10 @@ export function registerBattleSprites(scene: Phaser.Scene): void {
   }
 
   const atlasH = Math.max(256, y + rowH + pad);
+  if (atlasH > 2048) {
+    console.warn(`[battleSpriteFactory] Atlas height ${atlasH} exceeds 2048px WebGL guideline`);
+  }
+
   const tex = scene.textures.createCanvas(BATTLE_ATLAS_KEY, atlasW, atlasH);
   if (!tex) return;
   const ctx = tex.getContext();

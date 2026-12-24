@@ -1,5 +1,24 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.4.0] — 2026-12-24 — Pacote 1 de Batalha: Sprites HD Culturais, Animação 4 Quadros, Oficiais e Biomas de Arena
+### Gráficos HD e Identidade Cultural das 6 Potências (`battleSpriteFactory.ts`)
+- **Atlas `2048px` em lote único (`Blitter`)** com sprites maiores e sombreamento em 3 tons + luz quente de topo-esquerda (`48×54` infantaria, `60×56` lanceiros/piqueiros, `64×56` cavalaria, `76×62` máquinas de cerco, `82×68` elefantes):
+  - **Roma**: *lorica segmentata* em bandas de aço, *galea* com proteções faciais, *pilum* na marcha e *scutum* curvo com raios alados dourados (*fulmina*).
+  - **Macedônia**: **sarissas longuíssimas** inclinadas para a frente, elmo beócio/púrpura e *aspis* com Sol de Vergina de 8 raios.
+  - **Gália**: mantos xadrez/listrados, guerreiros leves de tronco nu com pintura *woad* azul, elmos alados/chifres na infantaria pesada e escudos ovais listrados com *spina*.
+  - **Cartago**: escudos redondos com crescente/Tanit e elefantes com torre (*howdah*) blindada e escudos nas laterais.
+  - **Egito**: saiotes de linho *kalasiris*, toucados *nemes* turquesa/ouro, disco solar alado e espadas curvas (*khopesh*).
+  - **Império Selêucida**: couraças de escamas de bronze, escudos prateados (*Argyraspides*), **cavalaria *catafractária* blindada** e elefantes com testeira de bronze.
+- **Animações mais fluidas**: ciclo de marcha de **4 quadros** (`march0..3`), combate em **2 quadros** (`fight0`/`fight1` cobrindo puxada de arco, braço de catapulta e golpe de tromba), **Oficial da Coorte** (Centurião com crista transversal para infantaria romana e comandantes culturais para rivais) e **Porta-Estandarte (*Signifer*) + bandeira em 4 quadros**.
+- **Novos projéteis e VFX**: dardos **`javelin_R`/`javelin_L`** (salva dupla para `auxiliares`), lampejos de golpe de aço (`slash_R`/`slash_L`), poeira dourada desértica (`dust_sand`) e novas árvores procedurais (`battle_tree_olive`, `battle_tree_palm`).
+
+### Arenas por Bioma, Transições e Leitura Tática (`BattleScene.ts`, `BootScene.ts`, `battleEngine.ts`)
+- **Nova pintura HD `public/assets/images/battle_terrain_desert.jpg` (`1600×900`)**: arena árida/desértica para `Norte da África`, `Egito`, `Judeia` e `Mesopotâmia`, com palmeiras ao redor de oásis/vau, águas turquesa e iluminação solar mais quente.
+- **Biomas completos**: `Deserto` (palmeiras/areia), `Mediterrâneo` (ciprestes/oliveiras/calcário) e `Norte` (pinheiros/carvalhos/ardósia); trilha orgânica de terra cruzando a arena e rótulos discretos (`COLINA +20%`, `FLORESTA`, `VAU`) elevados acima das copas.
+- **Transição animada de formações**: interpolação suave por soldado ao trocar `Linha → Testudo`, `Cunha`, etc. (tanto na preparação quanto em combate), ativando passo de marcha durante o reposicionamento.
+- **Leitura tática e câmera livre**: círculo de alcance dourado para atiradores selecionados, linha/anel pulsante no alvo inimigo, chevron dourado no destino final, movimentação livre de câmera (`WASD`/Setas) e tecla `R` para centralizar.
+- **Testes e build**: `npx tsc --noEmit` (0 erros) • Vitest **6/6 arquivos, 27/27 testes passando** (novos testes de bioma e disparo de `javelin`) • Playwright E2E e screenshots visuais em 3 biomas + Ultrawide `3440×1440`.
+
 ## [0.3.1] — 2026-12-24 — Correções de QA da v0.3.0 (Reservas, Retirada, Tooltip, Ultrawide, Névoa e UI)
 ### Corrigido e Aprimorado
 - **Batalha tática — reservas e retirada ordenada (`types.ts`, `battleEngine.ts`, `BattleScene.ts`, `BattleHUD.tsx`, `gameStore.ts`, `pt-BR.ts`)**:

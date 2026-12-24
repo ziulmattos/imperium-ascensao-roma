@@ -255,6 +255,8 @@ export function createBattleState(
     context,
     territoryName: territoryDef?.name ?? context.territoryId,
     terrain: territoryDef?.terrain ?? 'planicie',
+    biome: territoryDef?.biome ?? 'mediterranean',
+    treeStyle: territoryDef?.treeStyle ?? 'cypress',
     weather: context.weather,
     phase: 'deployment',
     paused: false,
@@ -574,10 +576,10 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
           targetY: target.y,
           targetUnitId: target.id,
           progress: 0,
-          speed: unit.typeId === 'maquinas_cerco' ? 1.05 : 1.9,
+          speed: unit.typeId === 'maquinas_cerco' ? 1.05 : unit.typeId === 'auxiliares' ? 2.1 : 1.9,
           damage: dmg,
-          arcHeight: unit.typeId === 'maquinas_cerco' ? 95 : 52,
-          kind: unit.typeId === 'maquinas_cerco' ? 'stone' : 'arrow',
+          arcHeight: unit.typeId === 'maquinas_cerco' ? 95 : unit.typeId === 'auxiliares' ? 34 : 52,
+          kind: unit.typeId === 'maquinas_cerco' ? 'stone' : unit.typeId === 'auxiliares' ? 'javelin' : 'arrow',
         });
         unit.fatigue = clamp(unit.fatigue + 1.2 * weatherFatigue, 0, 100);
       }

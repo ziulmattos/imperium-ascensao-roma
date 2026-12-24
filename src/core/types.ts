@@ -494,7 +494,7 @@ export interface BattleProjectile {
   speed: number;
   damage: number;
   arcHeight: number;
-  kind: 'arrow' | 'stone';
+  kind: 'arrow' | 'javelin' | 'stone';
 }
 
 export interface BattleCombatFlash {
@@ -536,6 +536,8 @@ export interface BattleState {
   context: PendingBattleContext;
   territoryName: string;
   terrain: TerrainType;
+  biome?: 'mediterranean' | 'forest' | 'arid';
+  treeStyle?: 'cypress' | 'pine' | 'olive' | 'palm';
   weather: WeatherType;
   phase: BattlePhase;
   paused: boolean;

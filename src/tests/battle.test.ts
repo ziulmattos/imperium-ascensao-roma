@@ -200,4 +200,38 @@ describe('Motor de Batalha Tática', () => {
     expect(res.playerRetreatedCount).toBe(1);
     expect(res.survivingPlayerUnits.some((u) => u.sourceUnitId === retreating.sourceUnitId)).toBe(true);
   });
+
+  it('atribui bioma e vegetação corretos à batalha e dispara dardos (javelin) com auxiliares', () => {
+    const camp = createInitialCampaignState('legado');
+
+    // Cartago -> árido / palmeiras
+    const atkCartago = moveArmyToTerritory(camp, 'army_rome_2', 'cartago');
+    const bDesert = createBattleState(atkCartago.state, atkCartago.state.pendingBattle!);
+    expect(bDesert.biome).toBe('arid');
+    expect(bDesert.treeStyle).toBe('palm');
+
+    // Gália -> floresta / pinheiros
+    const atkGalia = moveArmyToTerritory(camp, 'army_rome_1', 'galia', true);
+    const bForest = createBattleState(atkGalia.state, atkGalia.state.pendingBattle!);
+    expect(bForest.biome).toBe('forest');
+
+    // Macedônia -> mediterrâneo / oliveiras
+    const atkMac = moveArmyToTerritory(camp, 'army_rome_1', 'macedonia', true);
+    const bMed = createBattleState(atkMac.state, atkMac.state.pendingBattle!);
+    expect(bMed.biome).toBe('mediterranean');
+
+    // Disparo de dardos (javelin) por unidade auxiliar em alcance
+    const aux = bMed.units.find((u) => u.side === 'player')!;
+    const enemy = bMed.units.find((u) => u.side === 'enemy')!;
+    aux.typeId = 'auxiliares';
+    aux.range = 140;
+    aux.attackCooldown = 0;
+    aux.x = enemy.x - 100;
+    aux.y = enemy.y;
+    aux.order = 'attack';
+    aux.targetUnitId = enemy.id;
+    startBattleCombat(bMed);
+    stepBattleSimulation(bMed, 0.05);
+    expect(bMed.projectiles.some((p) => p.kind === 'javelin')).toBe(true);
+  });
 });

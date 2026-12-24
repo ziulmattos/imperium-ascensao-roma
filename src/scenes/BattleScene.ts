@@ -5,17 +5,21 @@ import { stepBattleSimulation } from '@/battle/battleEngine';
 import { useGameStore } from '@/store/gameStore';
 import {
   BATTLE_ATLAS_KEY,
+  getBannerFrameName,
+  getOfficerFrameName,
   getSoldierFrameName,
+  getUnitAnchorX,
   getUnitFrameSize,
+  type PoseId,
 } from './art/battleSpriteFactory';
-import type { BattleState, BattleUnit } from '@/core/types';
+import type { BattleState, BattleUnit, Vec2 } from '@/core/types';
 
 function hexToNum(hex: string): number {
   return parseInt(hex.replace('#', ''), 16);
 }
 
 interface VfxParticle {
-  kind: 'dust' | 'spark' | 'leaf';
+  kind: 'dust' | 'dust_sand' | 'spark' | 'leaf' | 'slash_R' | 'slash_L';
   x: number;
   y: number;
   vx: number;
@@ -43,6 +47,8 @@ export class BattleScene extends Phaser.Scene {
 
   private routingLabels = new Map<string, Phaser.GameObjects.Text>();
   private flashLabels = new Map<string, Phaser.GameObjects.Text>();
+  private terrainLabels: Phaser.GameObjects.Text[] = [];
+  private unitSoldierOffsets = new Map<string, Vec2[]>();
   private treeRefs: TreeSpriteRef[] = [];
   private clouds: Array<{ img: Phaser.GameObjects.Image; speed: number }> = [];
   private mistBanks: Array<{ img: Phaser.GameObjects.Image; speed: number; baseAlpha: number }> = [];
@@ -63,6 +69,13 @@ export class BattleScene extends Phaser.Scene {
   private marqueeStart = { x: 0, y: 0 };
   private marqueeEnd = { x: 0, y: 0 };
   private draggingDeployUnitId: string | null = null;
+  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd?: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+  };
   private resizeHandler = () => {
     this.updateCameraFraming();
   };
@@ -76,6 +89,8 @@ export class BattleScene extends Phaser.Scene {
     this.mistBanks = [];
     this.rainDrops = [];
     this.treeRefs = [];
+    this.terrainLabels = [];
+    this.unitSoldierOffsets.clear();
     this.vfxPool = [];
     this.lastVisualCount.clear();
     this.seenProjectileIds.clear();
@@ -89,16 +104,21 @@ export class BattleScene extends Phaser.Scene {
     const battle = useGameStore.getState().battle;
     const fw = battle?.fieldWidth ?? 1600;
     const fh = battle?.fieldHeight ?? 960;
+    const biome = battle?.biome ?? 'mediterranean';
 
-    this.cameras.main.setBackgroundColor('#2B261E');
+    this.cameras.main.setBackgroundColor(
+      biome === 'arid' ? '#5A4426' : biome === 'forest' ? '#22281B' : '#2B261E',
+    );
 
-    // 1. Terreno panorâmico pintado à mão estendido além das bordas (zero faixas vazias em Ultrawide 3440x1440!)
+    // 1. Terreno panorâmico pintado à mão condizente com o bioma da província
     const terrainKey =
-      battle?.terrain === 'floresta'
-        ? 'battle_terrain_forest'
-        : battle?.terrain === 'colina'
-          ? 'battle_terrain_hills'
-          : 'battle_terrain_plains';
+      biome === 'arid' && this.textures.exists('battle_terrain_desert')
+        ? 'battle_terrain_desert'
+        : biome === 'forest' || battle?.terrain === 'floresta'
+          ? 'battle_terrain_forest'
+          : battle?.terrain === 'colina'
+            ? 'battle_terrain_hills'
+            : 'battle_terrain_plains';
 
     if (this.textures.exists(terrainKey)) {
       const bg = this.add.image(fw / 2, fh / 2, terrainKey);
@@ -106,44 +126,44 @@ export class BattleScene extends Phaser.Scene {
       bg.setDepth(0);
     } else {
       const fb = this.add.graphics().setDepth(0);
-      fb.fillStyle(0x6e6e3f, 1);
+      fb.fillStyle(biome === 'arid' ? 0xb5945a : biome === 'forest' ? 0x4c5936 : 0x6e6e3f, 1);
       fb.fillRect(-900, -490, fw + 1800, fh + 980);
     }
 
-    // 2. Feições topográficas estáticas (colinas suaves, vau, rochedos e moldura da arena)
+    // 2. Feições topográficas estáticas (estrada, colinas, rios, vau, rochedos e moldura)
     this.terrainGraphics = this.add.graphics().setDepth(1);
     this.riverAnimGraphics = this.add.graphics().setDepth(2);
 
-    // 3. RenderTexture persistente no solo para baixas, crateras e flechas cravadas
+    // 3. RenderTexture persistente no solo para baixas, crateras, lanças e flechas cravadas
     this.decalRT = this.add.renderTexture(0, 0, fw, fh).setOrigin(0, 0).setDepth(3);
     this.decalStampImg = this.make.image({ x: 0, y: 0, key: BATTLE_ATLAS_KEY, add: false });
 
-    // 4. Seleção, linhas de ordem, zona de posicionamento e barras de vida/moral
+    // 4. Seleção, alcance de disparo, linhas de ordem, destino e barras de efetivo/moral
     this.overlayGraphics = this.add.graphics().setDepth(4);
 
-    // 5. Árvores detalhadas balançando ao vento (sprite do atlas)
+    // 5. Árvores específicas do bioma (palmeiras, oliveiras, ciprestes, pinheiros, carvalhos)
     if (battle) {
       this.drawBattlefieldBase(battle);
       this.spawnBattleTrees(battle);
     }
 
-    // 6. Blitter em lote único para centenas de soldados e estandartes (1 draw call WebGL!)
+    // 6. Blitter em lote único para centenas de soldados, oficiais, estandartes e Signifers (1 draw call WebGL!)
     this.unitBlitter = this.add.blitter(0, 0, BATTLE_ATLAS_KEY).setDepth(6);
 
-    // 7. Blitter de projéteis e VFX (poeira, faíscas, folhas ao vento)
+    // 7. Blitter de projéteis e VFX (poeira, areia, faíscas, golpes de aço, folhas ao vento)
     this.fxBlitter = this.add.blitter(0, 0, BATTLE_ATLAS_KEY).setDepth(8);
 
     // 8. Nuvens com sombra e bancos de neblina dinâmicos
     for (let i = 0; i < 4; i++) {
       const img = this.add.image((i * 460) % fw, 140 + i * 200, 'cloud_shadow_soft');
       img.setScale(2.2);
-      img.setAlpha(0.32);
+      img.setAlpha(biome === 'arid' ? 0.18 : 0.30);
       img.setDepth(9);
       this.clouds.push({ img, speed: 20 + i * 6 });
     }
 
     for (let i = 0; i < 5; i++) {
-      const mist = this.add.image((i * 420) - 100, 120 + (i * 195) % (fh - 140), 'cloud_volumetric');
+      const mist = this.add.image(i * 420 - 100, 120 + ((i * 195) % (fh - 140)), 'cloud_volumetric');
       mist.setScale(3.1, 2.2);
       mist.setAlpha(0);
       mist.setDepth(10);
@@ -172,6 +192,9 @@ export class BattleScene extends Phaser.Scene {
     this.scale.on('resize', this.resizeHandler);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.resizeHandler);
+      for (const lbl of this.terrainLabels) lbl.destroy();
+      this.terrainLabels = [];
+      this.unitSoldierOffsets.clear();
     });
   }
 
@@ -187,95 +210,184 @@ export class BattleScene extends Phaser.Scene {
     const fitZoom = Math.min(usableW / fw, usableH / fh) * 0.98;
     const zoom = Phaser.Math.Clamp(fitZoom, 0.56, 1.38);
     cam.setZoom(zoom);
-    // Centro exato horizontal + leve compensação para rodapé mais alto que cabeçalho
     cam.centerOn(fw / 2, fh / 2 + 44 / zoom);
   }
 
   private drawBattlefieldBase(battle: BattleState): void {
     const fw = battle.fieldWidth;
     const fh = battle.fieldHeight;
+    const biome = battle.biome ?? 'mediterranean';
     const tg = this.terrainGraphics;
     tg.clear();
 
-    // Moldura topográfica discreta da zona de combate (sem tampar o panorama estendido)
-    tg.lineStyle(3, 0xc9a227, 0.34);
+    // Moldura topográfica discreta da zona de combate
+    tg.lineStyle(3, biome === 'arid' ? 0xe0ba62 : 0xc9a227, 0.34);
     tg.strokeRect(0, 0, fw, fh);
     tg.lineStyle(1, 0x3b2814, 0.48);
     tg.strokeRect(-4, -4, fw + 8, fh + 8);
 
-    // Feições de terreno naturais (estritamente dentro da arena)
+    // Estrada / trilha de terra sutil cruzando a arena
+    tg.lineStyle(22, biome === 'arid' ? 0xd9b87a : biome === 'forest' ? 0x6b5b42 : 0xb39c6d, 0.14);
+    tg.beginPath();
+    tg.moveTo(-80, fh * 0.52);
+    tg.lineTo(fw * 0.32, fh * 0.48);
+    tg.lineTo(fw * 0.50, fh * 0.505);
+    tg.lineTo(fw * 0.72, fh * 0.46);
+    tg.lineTo(fw + 80, fh * 0.51);
+    tg.strokePath();
+
+    // Pequenas manchas orgânicas e pedriscos de superfície
+    const speckColor = biome === 'arid' ? 0x8f6b3a : biome === 'forest' ? 0x2f3b21 : 0x5c5339;
+    for (let i = 0; i < 48; i++) {
+      const sx = ((i * 337 + 91) % (fw - 80)) + 40;
+      const sy = ((i * 211 + 63) % (fh - 160)) + 60;
+      tg.fillStyle(speckColor, 0.11 + (i % 3) * 0.04);
+      tg.fillEllipse(sx, sy, 14 + (i % 5) * 5, 7 + (i % 3) * 3);
+    }
+
+    // Feições de terreno naturais estilizadas pelo bioma
     for (const f of battle.features) {
       if (f.type === 'colina') {
-        tg.fillStyle(0x3a2e1a, 0.12);
+        const hi = biome === 'arid' ? 0xecd19a : biome === 'forest' ? 0xa3ad76 : 0xe6d4a0;
+        const mid = biome === 'arid' ? 0xd1ad6d : biome === 'forest' ? 0x88945e : 0xcab47c;
+        tg.fillStyle(0x3a2e1a, 0.14);
         tg.fillEllipse(f.x + 16, f.y + 18, f.radiusX * 1.95, f.radiusY * 1.85);
-        tg.fillStyle(0xcab47c, 0.16);
+        tg.fillStyle(mid, 0.18);
         tg.fillEllipse(f.x - 4, f.y - 4, f.radiusX * 1.75, f.radiusY * 1.62);
-        tg.fillStyle(0xe6d4a0, 0.14);
+        tg.fillStyle(hi, 0.16);
         tg.fillEllipse(f.x - 10, f.y - 8, f.radiusX * 1.18, f.radiusY * 1.05);
-        tg.lineStyle(1.4, 0xead8a4, 0.18);
+        tg.lineStyle(1.4, hi, 0.24);
         tg.strokeEllipse(f.x - 8, f.y - 6, f.radiusX * 1.38, f.radiusY * 1.24);
+
+        this.addTerrainLabel(f.x, f.y - f.radiusY * 0.58, 'COLINA +20%');
+      } else if (f.type === 'floresta') {
+        this.addTerrainLabel(f.x, f.y - f.radiusY - 18, 'FLORESTA');
       } else if (f.type === 'rio') {
-        tg.fillStyle(0x3a4d2c, 0.55);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 2.6, f.radiusY * 2.1);
-        tg.fillStyle(0x1e4e6e, 0.9);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 2.0, f.radiusY * 1.98);
-        tg.fillStyle(0x3b7da6, 0.65);
-        tg.fillEllipse(f.x - 3, f.y, f.radiusX * 1.35, f.radiusY * 1.9);
+        const bank = biome === 'arid' ? 0x6f8446 : 0x3a4d2c;
+        const sandEdge = biome === 'arid' ? 0xb59560 : 0x5c5338;
+        const deepWater = biome === 'arid' ? 0x1b6d7c : 0x1e4e6e;
+        const shallowWater = biome === 'arid' ? 0x3da2b0 : 0x3b7da6;
+        tg.fillStyle(sandEdge, 0.34);
+        tg.fillEllipse(f.x, f.y, f.radiusX * 3.1, f.radiusY * 2.22);
+        tg.fillStyle(bank, 0.50);
+        tg.fillEllipse(f.x, f.y, f.radiusX * 2.55, f.radiusY * 2.12);
+        tg.fillStyle(deepWater, 0.88);
+        tg.fillEllipse(f.x, f.y, f.radiusX * 1.95, f.radiusY * 2.02);
+        tg.fillStyle(shallowWater, 0.58);
+        tg.fillEllipse(f.x - 3, f.y, f.radiusX * 1.28, f.radiusY * 1.9);
       } else if (f.type === 'vau') {
-        tg.fillStyle(0x9a8960, 0.88);
+        tg.fillStyle(biome === 'arid' ? 0xc2a16b : 0x9a8960, 0.9);
         tg.fillEllipse(f.x, f.y, f.radiusX * 2.1, f.radiusY * 1.55);
-        tg.lineStyle(2, 0xdfd0a6, 0.55);
+        tg.lineStyle(2, 0xe8d9ae, 0.62);
         tg.strokeEllipse(f.x, f.y, f.radiusX * 1.85, f.radiusY * 1.3);
-        // Pedras de travessia
-        tg.fillStyle(0xbdb095, 0.85);
+        tg.fillStyle(biome === 'arid' ? 0xd9c79e : 0xbdb095, 0.88);
         for (let i = -2; i <= 2; i++) {
           tg.fillEllipse(f.x + i * 16, f.y + (i % 2) * 10, 12, 7);
         }
+        this.addTerrainLabel(f.x, f.y - f.radiusY * 0.65, 'VAU');
       } else if (f.type === 'rochedo') {
+        const rockBase = biome === 'arid' ? 0x9c7b52 : biome === 'forest' ? 0x5c605a : 0x7a7266;
+        const rockHi = biome === 'arid' ? 0xc9ab7e : biome === 'forest' ? 0x878c82 : 0xa89f90;
         tg.fillStyle(0x1d1812, 0.44);
         tg.fillEllipse(f.x + 8, f.y + 9, f.radiusX * 2.1, f.radiusY * 1.7);
-        tg.fillStyle(0x6e675d, 1);
+        tg.fillStyle(rockBase, 1);
         tg.fillEllipse(f.x, f.y, f.radiusX * 1.75, f.radiusY * 1.45);
-        tg.fillStyle(0x9c9282, 0.85);
+        tg.fillStyle(rockHi, 0.88);
         tg.fillEllipse(f.x - 8, f.y - 6, f.radiusX * 1.05, f.radiusY * 0.78);
       }
     }
   }
 
+  private addTerrainLabel(x: number, y: number, text: string): void {
+    const lbl = this.add
+      .text(x, y, text, {
+        fontFamily: 'Cinzel, Georgia, serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#F6E8C4',
+        stroke: '#1B130B',
+        strokeThickness: 2.5,
+      })
+      .setOrigin(0.5)
+      .setAlpha(0.55)
+      .setDepth(4);
+    this.terrainLabels.push(lbl);
+  }
+
   private spawnBattleTrees(battle: BattleState): void {
+    const biome = battle.biome ?? 'mediterranean';
     const offsets = [
-      [-0.55, -0.35, 'pine'],
-      [0.48, -0.38, 'oak'],
-      [-0.45, 0.32, 'oak'],
-      [0.52, 0.28, 'cypress'],
-      [0.02, -0.45, 'cypress'],
-      [-0.18, 0.08, 'pine'],
-      [0.24, 0.05, 'oak'],
-      [0.0, 0.42, 'pine'],
-      [-0.72, 0.02, 'cypress'],
-      [0.74, -0.04, 'cypress'],
+      [-0.55, -0.35],
+      [0.48, -0.38],
+      [-0.45, 0.32],
+      [0.52, 0.28],
+      [0.02, -0.45],
+      [-0.18, 0.08],
+      [0.24, 0.05],
+      [0.0, 0.42],
+      [-0.72, 0.02],
+      [0.74, -0.04],
     ] as const;
+
+    const palette: Array<'cypress' | 'pine' | 'oak' | 'olive' | 'palm'> =
+      biome === 'arid'
+        ? ['palm', 'palm', 'olive', 'palm']
+        : biome === 'mediterranean'
+          ? ['cypress', 'olive', 'cypress', 'olive']
+          : ['pine', 'oak', 'pine', 'oak'];
 
     for (const f of battle.features) {
       if (f.type !== 'floresta') continue;
-      offsets.forEach(([ox, oy, kind], idx) => {
+      offsets.forEach(([ox, oy], idx) => {
         const tx = f.x + ox * f.radiusX * 0.92;
         const ty = f.y + oy * f.radiusY * 0.92;
-        const frame =
-          battle.terrain === 'floresta' && kind === 'cypress'
-            ? 'battle_tree_pine'
-            : `battle_tree_${kind}`;
-        const img = this.add.image(tx, ty, BATTLE_ATLAS_KEY, frame);
-        img.setOrigin(0.5, 0.82);
+        const kind = palette[idx % palette.length];
+        const img = this.add.image(tx, ty, BATTLE_ATLAS_KEY, `battle_tree_${kind}`);
+        img.setOrigin(0.5, 0.84);
         img.setScale(0.68 + (idx % 3) * 0.14);
         img.setDepth(5);
         this.treeRefs.push({ sprite: img, phase: tx * 0.03 + ty * 0.02 });
       });
     }
+
+    // No bioma árido, palmeiras discretas ao lado do vau/rio criam um oásis vivo
+    if (biome === 'arid') {
+      for (const f of battle.features) {
+        if (f.type === 'vau') {
+          for (const [ox, oy] of [
+            [-64, -52],
+            [68, -46],
+            [-60, 56],
+          ] as const) {
+            const img = this.add.image(f.x + ox, f.y + oy, BATTLE_ATLAS_KEY, 'battle_tree_palm');
+            img.setOrigin(0.5, 0.86);
+            img.setScale(0.76);
+            img.setDepth(5);
+            this.treeRefs.push({ sprite: img, phase: ox * 0.05 });
+          }
+        }
+      }
+    }
   }
 
   private setupInputs(): void {
     this.input.mouse?.disableContextMenu();
+
+    if (this.input.keyboard) {
+      this.cursors = this.input.keyboard.createCursorKeys();
+      this.wasd = {
+        W: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+        A: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+        S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+        D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
+      };
+      this.input.keyboard.on('keydown-R', () => {
+        const store = useGameStore.getState();
+        if (store.screen === 'battle' && store.activeModal === 'none') {
+          this.updateCameraFraming();
+        }
+      });
+    }
 
     this.input.keyboard?.on('keydown-SPACE', () => {
       const store = useGameStore.getState();
@@ -377,7 +489,7 @@ export class BattleScene extends Phaser.Scene {
       'wheel',
       (_p: Phaser.Input.Pointer, _gos: unknown[], _dx: number, dy: number) => {
         const cam = this.cameras.main;
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.92 : 1.08), 0.52, 2.0));
+        cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.92 : 1.08), 0.52, 2.2));
       },
     );
   }
@@ -396,7 +508,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private pushVfx(p: VfxParticle): void {
-    if (this.vfxPool.length >= 160) return;
+    if (this.vfxPool.length >= 190) return;
     this.vfxPool.push(p);
   }
 
@@ -407,6 +519,16 @@ export class BattleScene extends Phaser.Scene {
     const store = useGameStore.getState();
     const battle = store.battle;
     if (!battle) return;
+
+    // Câmera livre tática (WASD / Setas)
+    if (store.activeModal === 'none') {
+      const cam = this.cameras.main;
+      const panSpeed = (540 / Math.max(0.4, cam.zoom)) * dt;
+      if (this.cursors?.left.isDown || this.wasd?.A.isDown) cam.scrollX -= panSpeed;
+      if (this.cursors?.right.isDown || this.wasd?.D.isDown) cam.scrollX += panSpeed;
+      if (this.cursors?.up.isDown || this.wasd?.W.isDown) cam.scrollY -= panSpeed;
+      if (this.cursors?.down.isDown || this.wasd?.S.isDown) cam.scrollY += panSpeed;
+    }
 
     if (battle.phase === 'active' && !battle.paused) {
       let remaining = dt;
@@ -431,6 +553,8 @@ export class BattleScene extends Phaser.Scene {
     atmosphere: boolean,
     dt: number,
   ): void {
+    const biome = battle.biome ?? 'mediterranean';
+    const dustKind: 'dust' | 'dust_sand' = biome === 'arid' ? 'dust_sand' : 'dust';
     const og = this.overlayGraphics;
     const rg = this.riverAnimGraphics;
     const wg = this.weatherGraphics;
@@ -444,9 +568,11 @@ export class BattleScene extends Phaser.Scene {
 
     for (const lbl of this.routingLabels.values()) lbl.setVisible(false);
     for (const lbl of this.flashLabels.values()) lbl.setVisible(false);
+    const labelAlpha = battle.phase === 'deployment' ? 0.56 : 0.26;
+    for (const tl of this.terrainLabels) tl.setAlpha(labelAlpha);
 
     // Corrente animada nos rios
-    rg.lineStyle(2, 0xbfe4f7, 0.36);
+    rg.lineStyle(2, biome === 'arid' ? 0xcff4f7 : 0xbfe4f7, 0.38);
     for (const f of battle.features) {
       if (f.type !== 'rio') continue;
       for (let i = 0; i < 6; i++) {
@@ -458,7 +584,7 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Zona de posicionamento pré-batalha (acima do rodapé tático)
+    // Zona de posicionamento pré-batalha
     if (battle.phase === 'deployment') {
       og.fillStyle(0xc9a227, 0.11);
       og.lineStyle(2.5, 0xe7c96e, 0.72);
@@ -466,14 +592,14 @@ export class BattleScene extends Phaser.Scene {
       og.strokeRect(60, 95, 520, battle.fieldHeight - 285);
     }
 
-    // Balanço sutil das árvores ao vento
+    // Balanço suave das árvores ao vento
     for (const tr of this.treeRefs) {
       tr.sprite.rotation = Math.sin(this.animTime * 1.7 + tr.phase) * 0.032;
     }
 
-    // Gerar partículas periódicas de poeira de marcha/choque e folhas ao vento
+    // Gerar partículas periódicas de poeira/areia, faíscas, golpes de aço e folhas
     this.dustSpawnTimer += dt;
-    const spawnDust = atmosphere && battle.phase === 'active' && !battle.paused && this.dustSpawnTimer > 0.14;
+    const spawnDust = atmosphere && battle.phase === 'active' && !battle.paused && this.dustSpawnTimer > 0.13;
     if (spawnDust) this.dustSpawnTimer = 0;
 
     this.leafSpawnTimer += dt;
@@ -487,11 +613,10 @@ export class BattleScene extends Phaser.Scene {
         vy: 14 + Math.random() * 14,
         life: 0,
         maxLife: 2.2,
-        alpha: 0.72,
+        alpha: biome === 'arid' ? 0.45 : 0.72,
       });
     }
 
-    // Ordenar e preparar todos os soldados em lote único para Blitter (meta 60 FPS)
     const visibleUnits = battle.units
       .filter((u) => !u.isDestroyed && !u.isRetreated)
       .sort((a, b) => a.y - b.y);
@@ -504,6 +629,8 @@ export class BattleScene extends Phaser.Scene {
       oy: number;
     }
     const drawQueue: DrawItem[] = [];
+    const lerpRate = Math.min(1, dt * 6.5);
+    const pulse = 0.65 + Math.sin(this.animTime * 5) * 0.35;
 
     for (const unit of visibleUnits) {
       const faction = FACTION_BY_ID[unit.factionId];
@@ -512,14 +639,14 @@ export class BattleScene extends Phaser.Scene {
       const ratio = unit.initialSoldiers > 0 ? unit.soldiers / unit.initialSoldiers : 0;
       const aliveVisualCount = Math.max(1, Math.round(unit.visualSoldiers * ratio));
 
-      // Carimbar soldados caídos no RenderTexture persistente quando houver baixas
+      // Carimbar soldados caídos no RenderTexture persistente
       const prevCount = this.lastVisualCount.get(unit.id);
       if (prevCount !== undefined && aliveVisualCount < prevCount) {
         const diff = Math.min(4, prevCount - aliveVisualCount);
         const facingRight = Math.cos(unit.facing) >= 0;
         const fallenFrame = getSoldierFrameName(unit.factionId, unit.typeId, 'fallen', facingRight);
         this.decalStampImg.setFrame(fallenFrame);
-        this.decalStampImg.setOrigin(0.5, 0.75);
+        this.decalStampImg.setOrigin(0.5, 0.78);
         this.decalStampImg.setAlpha(0.88);
         for (let k = 0; k < diff; k++) {
           const sx = unit.x + (Math.random() - 0.5) * 44;
@@ -529,64 +656,105 @@ export class BattleScene extends Phaser.Scene {
       }
       this.lastVisualCount.set(unit.id, aliveVisualCount);
 
-      // Linha de destino tático
+      // Círculo de alcance para unidades à distância selecionadas
+      if (isSelected && unit.range > 0) {
+        og.fillStyle(0xe7c96e, 0.045);
+        og.fillCircle(unit.x, unit.y, unit.range);
+        og.lineStyle(1.6, 0xe7c96e, 0.38);
+        og.strokeCircle(unit.x, unit.y, unit.range);
+      }
+
+      // Linha de destino tático + chevron dourado
       if (isSelected && unit.waypoints.length > 0 && battle.phase === 'active') {
-        og.lineStyle(2, 0xf2d06b, 0.62);
+        og.lineStyle(2, 0xf2d06b, 0.65);
         og.beginPath();
         og.moveTo(unit.x, unit.y);
         for (const wp of unit.waypoints) og.lineTo(wp.x, wp.y);
         og.strokePath();
+        const lastWp = unit.waypoints[unit.waypoints.length - 1];
+        og.fillStyle(0xf2d06b, 0.85);
+        og.fillTriangle(lastWp.x, lastWp.y - 7, lastWp.x + 6, lastWp.y, lastWp.x - 6, lastWp.y);
+        og.fillTriangle(lastWp.x, lastWp.y + 7, lastWp.x + 6, lastWp.y, lastWp.x - 6, lastWp.y);
+      }
+
+      // Linha de engajamento e anel pulsante no alvo inimigo selecionado
+      if (isSelected && unit.targetUnitId && battle.phase === 'active') {
+        const tgt = visibleUnits.find((u) => u.id === unit.targetUnitId);
+        if (tgt) {
+          og.lineStyle(2, 0xd9483b, 0.62);
+          og.beginPath();
+          og.moveTo(unit.x, unit.y);
+          og.lineTo(tgt.x, tgt.y);
+          og.strokePath();
+          og.lineStyle(2.4, 0xff7058, 0.55 + pulse * 0.35);
+          og.strokeEllipse(tgt.x, tgt.y + 4, 82, 42);
+        }
       }
 
       // Anel de seleção dourado sob a unidade
       if (isSelected) {
         og.lineStyle(3, 0xf2d06b, 0.95);
-        og.strokeEllipse(unit.x, unit.y + 4, 86, 46);
+        og.strokeEllipse(unit.x, unit.y + 4, 88, 48);
       }
 
-      // Poeira e faíscas no choque corpo a corpo ou em carga
+      // Poeira/areia, faíscas e golpes de aço no choque
       if (spawnDust) {
         if (unit.isCharging || unit.waypoints.length > 0) {
           this.pushVfx({
-            kind: 'dust',
+            kind: dustKind,
             x: unit.x + (Math.random() - 0.5) * 42,
             y: unit.y + (Math.random() - 0.5) * 22,
             vx: -Math.cos(unit.facing) * 18 + (Math.random() - 0.5) * 14,
             vy: -14 - Math.random() * 10,
             life: 0,
             maxLife: unit.isCharging ? 0.95 : 0.72,
-            alpha: unit.isCharging ? 0.68 : 0.42,
+            alpha: unit.isCharging ? 0.72 : 0.44,
           });
         }
         if (unit.isEngaged) {
+          const facingRight = Math.cos(unit.facing) >= 0;
           this.pushVfx({
             kind: 'spark',
-            x: unit.x + Math.cos(unit.facing) * 16 + (Math.random() - 0.5) * 26,
-            y: unit.y + (Math.random() - 0.5) * 22 - 8,
-            vx: (Math.random() - 0.5) * 60,
-            vy: -32 - Math.random() * 35,
+            x: unit.x + Math.cos(unit.facing) * 18 + (Math.random() - 0.5) * 28,
+            y: unit.y + (Math.random() - 0.5) * 22 - 10,
+            vx: (Math.random() - 0.5) * 68,
+            vy: -34 - Math.random() * 38,
             life: 0,
             maxLife: 0.35,
-            alpha: 0.95,
+            alpha: 0.98,
           });
+          if (Math.random() < 0.48) {
+            this.pushVfx({
+              kind: facingRight ? 'slash_R' : 'slash_L',
+              x: unit.x + Math.cos(unit.facing) * 16 + (Math.random() - 0.5) * 24,
+              y: unit.y + (Math.random() - 0.5) * 18 - 16,
+              vx: Math.cos(unit.facing) * 14,
+              vy: -6,
+              life: 0,
+              maxLife: 0.22,
+              alpha: 0.92,
+            });
+          }
           this.pushVfx({
-            kind: 'dust',
+            kind: dustKind,
             x: unit.x + (Math.random() - 0.5) * 34,
             y: unit.y + (Math.random() - 0.5) * 18,
             vx: (Math.random() - 0.5) * 24,
             vy: -18 - Math.random() * 12,
             life: 0,
             maxLife: 0.85,
-            alpha: 0.55,
+            alpha: 0.56,
           });
         }
       }
 
-      // Soldados individuais na formação
-      const offsets = getFormationOffsets(unit.formation, aliveVisualCount);
+      // Interpolação suave por soldado nas transições de formação
+      const targetOffsetsRaw = getFormationOffsets(unit.formation, aliveVisualCount);
       const facingRight = Math.cos(unit.facing) >= 0;
       const fSize = getUnitFrameSize(unit.typeId);
-      const isMoving = unit.waypoints.length > 0 && !unit.isEngaged;
+      const anchorX = getUnitAnchorX(unit.typeId, facingRight);
+      const isUnitMoving = unit.waypoints.length > 0 && !unit.isEngaged;
+      const isRangedFiring = unit.range > 0 && unit.attackCooldown > 1.1;
       const canTestudo =
         unit.formation === 'testudo' &&
         unit.typeId !== 'cavalaria' &&
@@ -594,47 +762,103 @@ export class BattleScene extends Phaser.Scene {
         unit.typeId !== 'maquinas_cerco' &&
         unit.typeId !== 'arqueiros';
 
-      for (let i = 0; i < offsets.length; i++) {
-        const rot = rotateOffset(offsets[i], unit.facing);
-        // Micro-jitter determinístico por soldado para aspecto orgânico realista
+      let curOffsets = this.unitSoldierOffsets.get(unit.id);
+      if (!curOffsets || curOffsets.length !== targetOffsetsRaw.length) {
+        curOffsets = targetOffsetsRaw.map((off, i) => {
+          const rot = rotateOffset(off, unit.facing);
+          const jx = Math.sin(i * 12.9898 + unit.id.length) * 1.6;
+          const jy = Math.cos(i * 78.233 + unit.id.length) * 1.1;
+          return { x: rot.x + jx, y: rot.y * 0.65 + jy };
+        });
+        this.unitSoldierOffsets.set(unit.id, curOffsets);
+      }
+
+      const marchIdx = Math.floor(this.animTime * 6.5) % 4;
+
+      for (let i = 0; i < targetOffsetsRaw.length; i++) {
+        const rot = rotateOffset(targetOffsetsRaw[i], unit.facing);
         const jx = Math.sin(i * 12.9898 + unit.id.length) * 1.6;
         const jy = Math.cos(i * 78.233 + unit.id.length) * 1.1;
-        const bob = Math.sin(unit.animPhase + i * 0.85) * (unit.isEngaged ? 1.8 : isMoving ? 1.4 : 0.4);
-        const sx = unit.x + rot.x + jx;
-        const sy = unit.y + rot.y * 0.65 + jy + bob;
+        const tx = rot.x + jx;
+        const ty = rot.y * 0.65 + jy;
+        const cur = curOffsets[i];
+        const moveDist = Math.hypot(tx - cur.x, ty - cur.y);
+        if (moveDist > 0.2) {
+          cur.x += (tx - cur.x) * lerpRate;
+          cur.y += (ty - cur.y) * lerpRate;
+        } else {
+          cur.x = tx;
+          cur.y = ty;
+        }
 
-        const pose = canTestudo
-          ? 'testudo'
-          : unit.isEngaged
-            ? (Math.floor(this.animTime * 4.5 + i) % 2 === 0 ? 'fight' : 'march0')
-            : isMoving
-              ? (Math.floor(this.animTime * 4.2 + i * 0.7) % 2 === 0 ? 'march0' : 'march1')
-              : 'march0';
+        const isTransitioning = moveDist > 2.2;
+        const isMoving = isUnitMoving || isTransitioning;
+        const bob = Math.sin(unit.animPhase + i * 0.85) * (unit.isEngaged ? 1.5 : isMoving ? 1.1 : 0.35);
+        const sx = unit.x + cur.x;
+        const sy = unit.y + cur.y + bob;
+
+        let pose: PoseId;
+        if (canTestudo) {
+          pose = 'testudo';
+        } else if (unit.isEngaged || isRangedFiring) {
+          pose = Math.floor(this.animTime * 4.5 + i * 0.6) % 2 === 0 ? 'fight0' : 'fight1';
+        } else if (isMoving) {
+          const m = (marchIdx + (i % 4)) % 4;
+          pose = (`march${m}` as PoseId);
+        } else {
+          pose = i % 2 === 0 ? 'march0' : 'march2';
+        }
 
         const frame = getSoldierFrameName(unit.factionId, unit.typeId, pose, facingRight);
         drawQueue.push({
           x: sx,
           y: sy,
           frame,
-          ox: fSize.w / 2,
-          oy: fSize.h - 7,
+          ox: anchorX,
+          oy: fSize.h - 8,
         });
       }
 
-      // Estandarte animado no centro da coorte
-      const bannerFrame = `banner_${unit.factionId}_${Math.floor(this.animTime * 3.5 + unit.x * 0.02) % 2}`;
+      // Oficial da Coorte (Centurião / Estrategista / Chefe) apenas em unidades de infantaria
+      if (
+        !unit.isRouting &&
+        aliveVisualCount >= 4 &&
+        unit.typeId !== 'cavalaria' &&
+        unit.typeId !== 'elefantes_guerra' &&
+        unit.typeId !== 'maquinas_cerco'
+      ) {
+        const offRot = rotateOffset({ x: 22, y: 18 }, unit.facing);
+        const offFrame = getOfficerFrameName(
+          unit.factionId,
+          (Math.floor(this.animTime * 2.8 + unit.x * 0.01) % 2) as 0 | 1,
+          facingRight,
+        );
+        drawQueue.push({
+          x: unit.x + offRot.x,
+          y: unit.y + offRot.y * 0.65,
+          frame: offFrame,
+          ox: 26,
+          oy: 50,
+        });
+      }
+
+      // Porta-Estandarte (Signifer) + bandeira animada em 4 quadros
+      const bannerFrame = getBannerFrameName(
+        unit.factionId,
+        (Math.floor(this.animTime * 5.2 + unit.x * 0.02) % 4) as 0 | 1 | 2 | 3,
+      );
       drawQueue.push({
         x: unit.x,
         y: unit.y - 2,
         frame: bannerFrame,
-        ox: 10,
-        oy: 54,
+        ox: 12,
+        oy: 61,
       });
 
-      // Barras compactas de efetivo/moral com a COR REAL DA FACÇÃO
-      const barW = 50;
+      // Barras compactas de efetivo/moral com a cor real da facção
+      const barW = 54;
       const barX = unit.x - barW / 2;
-      const barY = unit.y + 28;
+      const barY = unit.y + 30;
       og.fillStyle(0x140e0a, 0.88);
       og.fillRect(barX - 1, barY - 1, barW + 2, 10);
       og.fillStyle(facColor, 1);
@@ -649,7 +873,7 @@ export class BattleScene extends Phaser.Scene {
         let rt = this.routingLabels.get(unit.id);
         if (!rt) {
           rt = this.add
-            .text(unit.x, unit.y - 54, labelText, {
+            .text(unit.x, unit.y - 62, labelText, {
               fontFamily: 'Cinzel, Georgia, serif',
               fontSize: '11px',
               color: '#F5E6C4',
@@ -663,32 +887,48 @@ export class BattleScene extends Phaser.Scene {
           rt.setText(labelText);
           rt.setBackgroundColor(labelBg);
         }
-        rt.setPosition(unit.x, unit.y - 54).setVisible(true);
+        rt.setPosition(unit.x, unit.y - 62).setVisible(true);
       }
     }
 
-    // Ordenar globalmente por Y para profundidade 2.5D perfeita entre coortes engajadas
+    // Ordenar globalmente por Y para profundidade 2.5D exata (1 único draw call WebGL!)
     drawQueue.sort((a, b) => a.y - b.y);
     for (const item of drawQueue) {
       this.unitBlitter.create(item.x - item.ox, item.y - item.oy, item.frame);
     }
 
-    // Projéteis em salva múltipla (3 flechas por salva) + crateras de pedra persistentes
+    // Projéteis: pedras, flechas (salva tripla) e dardos/javelins (salva dupla)
     for (const p of battle.projectiles) {
       const arcOffset = Math.sin(p.progress * Math.PI) * p.arcHeight;
       const goingRight = p.targetX >= p.startX;
 
-      // Sombra no solo
       og.fillStyle(0x000000, 0.24);
-      og.fillEllipse(p.x, p.y, p.kind === 'stone' ? 9 : 14, 4);
+      og.fillEllipse(p.x, p.y, p.kind === 'stone' ? 10 : 14, 4);
 
       if (p.kind === 'stone') {
-        this.fxBlitter.create(p.x - 7, p.y - arcOffset - 7, 'stone');
+        this.fxBlitter.create(p.x - 8, p.y - arcOffset - 8, 'stone');
         if (p.progress > 0.88 && !this.seenProjectileIds.has(p.id)) {
           this.seenProjectileIds.add(p.id);
           this.decalStampImg.setFrame('crater').setOrigin(0.5, 0.5).setAlpha(0.7);
           this.decalRT.draw(this.decalStampImg, p.targetX, p.targetY);
           if (this.shakeTimer <= 0) this.shakeTimer = 0.14;
+        }
+      } else if (p.kind === 'javelin') {
+        const frame = goingRight ? 'javelin_R' : 'javelin_L';
+        for (const [ox, oy] of [
+          [0, 0],
+          [-12, -8],
+        ] as const) {
+          this.fxBlitter.create(p.x + ox - 13, p.y + oy - arcOffset - 4, frame);
+        }
+        if (p.progress > 0.9 && !this.seenProjectileIds.has(p.id)) {
+          this.seenProjectileIds.add(p.id);
+          this.decalStampImg.setFrame(frame).setOrigin(0.5, 0.5).setAlpha(0.58);
+          this.decalRT.draw(
+            this.decalStampImg,
+            p.targetX + (Math.random() - 0.5) * 20,
+            p.targetY + (Math.random() - 0.5) * 14,
+          );
         }
       } else {
         const frame = goingRight ? 'arrow_R' : 'arrow_L';
@@ -710,7 +950,7 @@ export class BattleScene extends Phaser.Scene {
         }
       }
     }
-    if (this.seenProjectileIds.size > 120) {
+    if (this.seenProjectileIds.size > 140) {
       this.seenProjectileIds.clear();
     }
 
@@ -725,9 +965,11 @@ export class BattleScene extends Phaser.Scene {
       vp.x += vp.vx * dt;
       vp.y += vp.vy * dt;
       const t = 1 - vp.life / vp.maxLife;
+      const isDust = vp.kind === 'dust' || vp.kind === 'dust_sand';
+      const isSlash = vp.kind === 'slash_R' || vp.kind === 'slash_L';
       const bob = this.fxBlitter.create(
-        vp.x - (vp.kind === 'dust' ? 12 : 7),
-        vp.y - (vp.kind === 'dust' ? 12 : 7),
+        vp.x - (isDust ? 12 : isSlash ? 12 : 7),
+        vp.y - (isDust ? 12 : isSlash ? 11 : 7),
         vp.kind,
       );
       bob.setAlpha(vp.alpha * t);
@@ -743,7 +985,7 @@ export class BattleScene extends Phaser.Scene {
       og.fillCircle(fl.x, fl.y, 11 * (1 - Math.min(0.65, fl.timer * 0.4)));
       if (fl.label && !shownLabels.has(fl.label)) {
         shownLabels.add(fl.label);
-        const floatY = fl.y - 54 - shownLabels.size * 14 - (0.6 - Math.min(0.6, fl.timer)) * 18;
+        const floatY = fl.y - 62 - shownLabels.size * 14 - (0.6 - Math.min(0.6, fl.timer)) * 18;
         let t = this.flashLabels.get(fl.label);
         if (!t) {
           t = this.add
@@ -775,7 +1017,7 @@ export class BattleScene extends Phaser.Scene {
       og.strokeRect(x, y, w, h);
     }
 
-    // Micro-shake sutil de impacto (usando shake nativo em vez de followOffset)
+    // Micro-shake sutil de impacto
     if (this.shakeTimer > 0) {
       this.shakeTimer -= dt;
       if (this.shakeTimer > 0.1 && this.shakeTimer < 0.18) {
@@ -791,7 +1033,7 @@ export class BattleScene extends Phaser.Scene {
       if (c.img.x > battle.fieldWidth + 320) c.img.x = -320;
     }
 
-    // Bancos visíveis de neblina móvel quando clima === 'neblina'
+    // Bancos móveis de neblina quando clima === 'neblina'
     const isFog = atmosphere && battle.weather === 'neblina';
     for (const m of this.mistBanks) {
       m.img.setVisible(isFog);
@@ -801,7 +1043,7 @@ export class BattleScene extends Phaser.Scene {
       if (m.img.x > battle.fieldWidth + 460) m.img.x = -460;
     }
 
-    // Clima e iluminação dinâmica
+    // Clima e iluminação dinâmica ajustada ao bioma
     if (atmosphere && battle.weather === 'chuva') {
       wg.lineStyle(1.3, 0xc8e2f6, 0.48);
       for (const r of this.rainDrops) {
@@ -830,10 +1072,11 @@ export class BattleScene extends Phaser.Scene {
       lo.fillStyle(0xe6dfd0, 0.14);
       lo.fillRect(0, 0, this.scale.width, this.scale.height);
     } else if (atmosphere) {
-      // Leve oscilação solar dourada em dias ensolarados
-      const pulse = 0.035 + Math.sin(this.animTime * 0.5) * 0.015;
-      lo.fillStyle(0xffdfb0, pulse);
-      lo.fillCircle(this.scale.width * 0.16, this.scale.height * 0.12, Math.max(this.scale.width, this.scale.height) * 0.55);
+      const sunTint = biome === 'arid' ? 0xffd996 : biome === 'forest' ? 0xdce8f2 : 0xffe5ae;
+      const baseAlpha = biome === 'arid' ? 0.055 : biome === 'forest' ? 0.025 : 0.035;
+      const sunPulse = baseAlpha + Math.sin(this.animTime * 0.5) * 0.012;
+      lo.fillStyle(sunTint, sunPulse);
+      lo.fillRect(0, 0, this.scale.width, this.scale.height);
     }
   }
 }

@@ -71,7 +71,8 @@ export function BattleHUD() {
           </div>
           <div className="text-xs text-marble-300">
             {battle.phase === 'deployment' ? ptBR.battle.preBattle : ptBR.battle.activeCombat} •{' '}
-            {ptBR.terrains[battle.terrain]} • {ptBR.battle.weather}: {ptBR.battle.weathers[battle.weather]}
+            {ptBR.terrains[battle.terrain]} ({ptBR.battle.biomes[battle.biome ?? 'mediterranean']}) •{' '}
+            {ptBR.battle.weather}: {ptBR.battle.weathers[battle.weather]}
           </div>
         </div>
 

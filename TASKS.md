@@ -72,6 +72,12 @@
 - [x] Desabilitar tratados já ativos e centralizar 5 cards em `DiplomacyModal`, eliminar `-0 den.` em `FinanceModal`, adicionar `PortraitImage` e configurar `manualChunks` no Vite
 - [x] Validar `tsc`, `build`, Vitest (`26/26`), Playwright E2E (`1280×712` a `3840×2160`, 0 erros) e publicar no GitHub Pages
 
+### Pacote 1 — Visual & Animação HD + Biomas de Arena (`v0.4.0`)
+- [x] Gerar `public/assets/images/battle_terrain_desert.jpg` (`1600×900`) e pré-carregar em `BootScene.ts`
+- [x] Atualizar `battleSpriteFactory.ts` (atlas `2048px` com sprites HD culturalmente distintos para as 6 potências, sarissas macedônicas, catafractários selêucidas, marcha 4 quadros, combate 2 quadros, oficiais/centuriões, *Signifers* + bandeiras 4 quadros, `javelin`, `slash`, `dust_sand`, `olive`, `palm`)
+- [x] Atualizar `BattleScene.ts`, `battleEngine.ts`, `BattleHUD.tsx` e `pt-BR.ts` com arenas por bioma, interpolação suave de formação, dardos de `auxiliares`, círculo de alcance, linhas de alvo, chevron de destino e câmera livre (`WASD`/Setas/`R`)
+- [x] Validar `tsc`, Vitest (`27/27`), screenshots nos 3 biomas + Ultrawide `3440×1440`, Playwright E2E e deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas
