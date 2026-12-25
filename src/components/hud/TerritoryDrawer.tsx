@@ -342,22 +342,35 @@ export function TerritoryDrawer() {
 
             {UNIT_DEFS.filter((u) => u.factions.includes('rome')).map((uDef) => {
               const check = canRecruitUnit(campaign, state.id, uDef.id);
+              const abilityLabels = (uDef.abilities ?? [])
+                .map((abId) => ptBR.battle.abilities[abId]?.shortName)
+                .filter(Boolean);
               return (
                 <div
                   key={uDef.id}
                   data-testid={`recruit-card-${uDef.id}`}
                   className="surface-parchment p-3 rounded-sm flex flex-col gap-1"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 font-display text-sm font-bold text-warroom-950">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-display text-sm font-bold text-warroom-950 flex-wrap">
                       <UnitIcon typeId={uDef.id} size={16} />
-                      {uDef.name}
+                      <span>{uDef.name}</span>
+                      {uDef.exclusiveFaction && (
+                        <span className="px-1.5 py-0.5 text-[9px] font-display font-bold uppercase tracking-wider bg-imperial-900 text-gold-300 border border-gold-500 rounded-xs">
+                          Elite
+                        </span>
+                      )}
                     </div>
-                    <span className="text-xs font-bold text-imperial-800">
+                    <span className="text-xs font-bold text-imperial-800 shrink-0">
                       {uDef.recruitCost} den.
                     </span>
                   </div>
                   <p className="text-xs text-bronze-900 leading-snug">{uDef.description}</p>
+                  {abilityLabels.length > 0 && (
+                    <div className="text-[10px] font-semibold text-imperial-800">
+                      Habilidades: {abilityLabels.join(' • ')}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-[11px] text-bronze-800 pt-1">
                     <span>
                       ATQ {uDef.attack} • DEF {uDef.defense} • {uDef.soldiers} sold. • Manut. {uDef.upkeep}

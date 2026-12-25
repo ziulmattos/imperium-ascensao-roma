@@ -18,6 +18,8 @@ import {
   startBattleCombat,
   toggleBattleFormationLock,
 } from '@/battle/battleEngine';
+import { isMountedOrBeastType } from '@/battle/armyDeployment';
+import { activateCommanderHorn, activateUnitAbility } from '@/battle/battleAbilities';
 import {
   performDiplomaticAction,
   type DiplomaticActionType,
@@ -49,6 +51,7 @@ import {
 import { soundSystem } from '@/systems/soundSystem';
 import type {
   ArmyPosture,
+  BattleAbilityId,
   BattleResult,
   BattleState,
   BuildingId,
@@ -174,6 +177,8 @@ interface GameStoreState {
   commandChargeUnits: () => void;
   commandFireVolley: () => void;
   commandRetreatUnits: () => void;
+  triggerUnitAbility: (abilityId: BattleAbilityId) => void;
+  triggerCommanderHorn: () => void;
   concludeBattleAndReturn: () => void;
 }
 
@@ -729,7 +734,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           u.side === 'player' &&
           !u.isDestroyed &&
           !u.isRetreated &&
-          (u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'),
+          isMountedOrBeastType(u.typeId),
       )
       .map((u) => u.id);
     const ids = cavIds.length > 0 ? cavIds : selectedBattleUnitIds;
@@ -797,6 +802,34 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     issueRetreatOrder(battle, selectedBattleUnitIds);
     soundSystem.play('click');
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  triggerUnitAbility: (abilityId) => {
+    const { battle, selectedBattleUnitIds } = get();
+    if (!battle || battle.phase !== 'active') return;
+    const ids =
+      selectedBattleUnitIds.length > 0
+        ? selectedBattleUnitIds
+        : battle.units
+            .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting)
+            .map((u) => u.id);
+    const res = activateUnitAbility(battle, ids, abilityId, 'player');
+    if (res.activatedCount > 0) {
+      soundSystem.play(abilityId === 'grito_guerra' || abilityId === 'investida_trovao' ? 'horn' : 'clash');
+      set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+    } else if (res.message) {
+      get().pushToast(res.message, 'warning');
+    }
+  },
+
+  triggerCommanderHorn: () => {
+    const { battle } = get();
+    if (!battle || battle.phase !== 'active') return;
+    const ok = activateCommanderHorn(battle, 'player');
+    if (ok) {
+      soundSystem.play('horn');
+      set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+    }
   },
 
   concludeBattleAndReturn: () => {

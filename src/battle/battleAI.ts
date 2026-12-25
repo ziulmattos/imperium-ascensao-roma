@@ -1,6 +1,19 @@
 import { clamp } from '@/core/rng';
 import { FORMATION_BY_ID } from '@/core/dataRegistry';
-import { assignFrontLineTargets, isCavalryWing, isFrontLine, isRangedSupport } from './armyDeployment';
+import {
+  assignFrontLineTargets,
+  isCavalryUnitType,
+  isCavalryWing,
+  isFrontLine,
+  isRangedSupport,
+  isSpearUnitType,
+} from './armyDeployment';
+import {
+  activateCommanderHorn,
+  activateUnitAbility,
+  getUnitAbilities,
+  getUnitAbilityCooldown,
+} from './battleAbilities';
 import { findBattlePath, getTerrainAt } from './battlePathfinding';
 import type { BattleState, BattleUnit } from '@/core/types';
 
@@ -8,7 +21,7 @@ function dist(a: { x: number; y: number }, b: { x: number; y: number }): number 
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-/** IA tática reativa: avança em linha coesa, protege arqueiros atrás da frente, flanqueia com cavalaria e recua em colapso. */
+/** IA tática reativa: avança em linha coesa, protege arqueiros atrás da frente, flanqueia com cavalaria, usa habilidades e recua em colapso. */
 export function updateBattleAI(battle: BattleState): void {
   const enemies = battle.units.filter((u) => u.side === 'enemy' && !u.isDestroyed && !u.isRetreated);
   const players = battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated && !u.isRouting);
@@ -22,8 +35,13 @@ export function updateBattleAI(battle: BattleState): void {
   const avgPlayerY = activePlayers.reduce((s, u) => s + u.y, 0) / activePlayers.length;
 
   const readyEnemies: BattleUnit[] = [];
+  let lowMoraleCount = 0;
+  let routingCount = 0;
+
   for (const unit of enemies) {
+    if (unit.morale < 55) lowMoraleCount += 1;
     if (unit.isRouting) {
+      routingCount += 1;
       unit.order = 'retreat';
       unit.groupMoveSpeed = null;
       unit.targetX = battle.fieldWidth - 30;
@@ -34,9 +52,15 @@ export function updateBattleAI(battle: BattleState): void {
       unit.order = 'retreat';
       unit.isRouting = true;
       unit.groupMoveSpeed = null;
+      routingCount += 1;
       continue;
     }
     readyEnemies.push(unit);
+  }
+
+  // Cornu do general inimigo quando moral está abalada ou há fuga
+  if ((lowMoraleCount >= 2 || routingCount >= 1) && (battle.enemyHornCooldown ?? 0) <= 0) {
+    activateCommanderHorn(battle, 'enemy');
   }
 
   const enemyFront = readyEnemies.filter(isFrontLine);
@@ -48,8 +72,8 @@ export function updateBattleAI(battle: BattleState): void {
   let minFrontSpeed = Infinity;
 
   for (const unit of enemyFront) {
-    const playerCavNear = activePlayers.some((p) => p.typeId === 'cavalaria' && dist(p, unit) < 240);
-    if (unit.typeId === 'lanceiros' && (playerCavNear || avgPlayerX < unit.x - 160)) {
+    const playerCavNear = activePlayers.some((p) => isCavalryUnitType(p.typeId) && dist(p, unit) < 240);
+    if (isSpearUnitType(unit.typeId) && (playerCavNear || avgPlayerX < unit.x - 160)) {
       unit.formation = 'falange';
     } else if (unit.typeId === 'elefantes_guerra') {
       unit.formation = 'cunha';
@@ -68,6 +92,29 @@ export function updateBattleAI(battle: BattleState): void {
       const effSpeed = unit.speed * fDef.speedMod * (1 / Math.max(1, terrain.cost * 0.85));
       minFrontSpeed = Math.min(minFrontSpeed, effSpeed);
     }
+
+    // Habilidades táticas da linha de frente inimiga
+    const abilities = getUnitAbilities(unit);
+    if (
+      abilities.includes('muralha_ferro') &&
+      getUnitAbilityCooldown(unit, 'muralha_ferro') <= 0 &&
+      (unit.isEngaged || activePlayers.some((p) => isCavalryUnitType(p.typeId) && dist(p, unit) < 140))
+    ) {
+      activateUnitAbility(battle, [unit.id], 'muralha_ferro', 'enemy');
+    } else if (
+      abilities.includes('grito_guerra') &&
+      getUnitAbilityCooldown(unit, 'grito_guerra') <= 0 &&
+      (unit.isEngaged || d < 110)
+    ) {
+      activateUnitAbility(battle, [unit.id], 'grito_guerra', 'enemy');
+    } else if (
+      unit.typeId === 'elefantes_guerra' &&
+      abilities.includes('investida_trovao') &&
+      getUnitAbilityCooldown(unit, 'investida_trovao') <= 0 &&
+      d < 185
+    ) {
+      activateUnitAbility(battle, [unit.id], 'investida_trovao', 'enemy');
+    }
   }
 
   const syncFrontSpeed =
@@ -78,7 +125,6 @@ export function updateBattleAI(battle: BattleState): void {
     const d = dist(unit, assigned);
     if (!unit.isEngaged && d > 105) {
       unit.groupMoveSpeed = syncFrontSpeed;
-      // Mantém a linha alinhada em X enquanto avança em bloco
       unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
         x: assigned.x,
         y: assigned.y,
@@ -130,10 +176,25 @@ export function updateBattleAI(battle: BattleState): void {
       unit.order = 'attack';
       unit.targetUnitId = nearest.id;
       unit.waypoints = [];
+
+      const abilities = getUnitAbilities(unit);
+      if (
+        abilities.includes('flechas_incendiarias') &&
+        getUnitAbilityCooldown(unit, 'flechas_incendiarias') <= 0 &&
+        bestD <= unit.range
+      ) {
+        activateUnitAbility(battle, [unit.id], 'flechas_incendiarias', 'enemy');
+      } else if (
+        abilities.includes('salva_pilos') &&
+        getUnitAbilityCooldown(unit, 'salva_pilos') <= 0 &&
+        bestD <= 175
+      ) {
+        activateUnitAbility(battle, [unit.id], 'salva_pilos', 'enemy');
+      }
     }
   }
 
-  // Cavalaria: velocidade livre pelos flancos visando arqueiros/cerco ou extremidade da linha
+  // Cavalaria, companheiros, carros e catafractários: velocidade livre pelos flancos
   for (const unit of enemyCavalry) {
     unit.groupMoveSpeed = null;
     let nearest = activePlayers[0];
@@ -152,7 +213,8 @@ export function updateBattleAI(battle: BattleState): void {
     const chosen = vulnerable ?? nearest;
     unit.targetUnitId = chosen.id;
 
-    if (dist(unit, chosen) > 195) {
+    const chosenD = dist(unit, chosen);
+    if (chosenD > 195) {
       const flankSide = unit.y < avgPlayerY ? -1 : 1;
       const flankTarget = {
         x: clamp(chosen.x - 36, 120, battle.fieldWidth - 120),
@@ -164,6 +226,13 @@ export function updateBattleAI(battle: BattleState): void {
     } else {
       unit.order = 'charge';
       unit.isCharging = true;
+      if (
+        chosenD < 185 &&
+        getUnitAbilities(unit).includes('investida_trovao') &&
+        getUnitAbilityCooldown(unit, 'investida_trovao') <= 0
+      ) {
+        activateUnitAbility(battle, [unit.id], 'investida_trovao', 'enemy');
+      }
     }
   }
 }

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { FACTION_BY_ID } from '@/core/dataRegistry';
 import { getFormationOffsets, rotateOffset } from '@/battle/formations';
-import { computeLineFormationSlots } from '@/battle/armyDeployment';
+import { computeLineFormationSlots, isMountedOrBeastType } from '@/battle/armyDeployment';
+import { hasActiveAbility } from '@/battle/battleAbilities';
 import { stepBattleSimulation } from '@/battle/battleEngine';
 import { useGameStore } from '@/store/gameStore';
 import {
@@ -280,7 +281,8 @@ export class BattleScene extends Phaser.Scene {
 
         this.addTerrainLabel(f.x, f.y - f.radiusY * 0.58, 'COLINA +20%');
       } else if (f.type === 'floresta') {
-        this.addTerrainLabel(f.x, f.y - f.radiusY - 34, 'FLORESTA');
+        const labelY = f.y < 240 ? f.y + f.radiusY + 12 : f.y - f.radiusY - 34;
+        this.addTerrainLabel(f.x, labelY, 'FLORESTA');
       } else if (f.type === 'rio') {
         const bank = biome === 'arid' ? 0x6f8446 : 0x3a4d2c;
         const sandEdge = biome === 'arid' ? 0xb59560 : 0x5c5338;
@@ -412,6 +414,27 @@ export class BattleScene extends Phaser.Scene {
           store.toggleFormationLock();
         }
       });
+      this.input.keyboard.on('keydown-T', () => {
+        const store = useGameStore.getState();
+        if (store.screen === 'battle' && store.activeModal === 'none' && store.battle?.phase === 'active') {
+          store.triggerCommanderHorn();
+        }
+      });
+      const abilityHotkeys = [
+        ['ONE', 'salva_pilos'],
+        ['TWO', 'grito_guerra'],
+        ['THREE', 'muralha_ferro'],
+        ['FOUR', 'flechas_incendiarias'],
+        ['FIVE', 'investida_trovao'],
+      ] as const;
+      for (const [keyName, abId] of abilityHotkeys) {
+        this.input.keyboard.on(`keydown-${keyName}`, () => {
+          const store = useGameStore.getState();
+          if (store.screen === 'battle' && store.activeModal === 'none' && store.battle?.phase === 'active') {
+            store.triggerUnitAbility(abId);
+          }
+        });
+      }
     }
 
     this.input.keyboard?.on('keydown-SPACE', () => {
@@ -834,8 +857,7 @@ export class BattleScene extends Phaser.Scene {
       const isRangedFiring = unit.range > 0 && unit.attackCooldown > 1.1;
       const canTestudo =
         unit.formation === 'testudo' &&
-        unit.typeId !== 'cavalaria' &&
-        unit.typeId !== 'elefantes_guerra' &&
+        !isMountedOrBeastType(unit.typeId) &&
         unit.typeId !== 'maquinas_cerco' &&
         unit.typeId !== 'arqueiros';
 
@@ -912,22 +934,47 @@ export class BattleScene extends Phaser.Scene {
         });
       }
 
+      // Auras visuais sutis de habilidades táticas ativas
+      const auraCx = unit.x + (minOX + maxOX) / 2;
+      const auraCy = unit.y + (minOY + maxOY) / 2 + 2;
+      const auraW = Math.max(46, maxOX - minOX + 28);
+      const auraH = Math.max(28, maxOY - minOY + 18);
+      if (hasActiveAbility(unit, 'grito_guerra')) {
+        og.fillStyle(0xd9483b, 0.14 + pulse * 0.08);
+        og.fillEllipse(auraCx, auraCy, auraW + 8, auraH + 6);
+        og.lineStyle(1.8, 0xff7058, 0.65);
+        og.strokeEllipse(auraCx, auraCy, auraW + 8, auraH + 6);
+      }
+      if (hasActiveAbility(unit, 'muralha_ferro')) {
+        og.fillStyle(0x6ab1dc, 0.14 + pulse * 0.06);
+        og.fillEllipse(auraCx, auraCy, auraW + 8, auraH + 6);
+        og.lineStyle(2.0, 0x8cc7eb, 0.72);
+        og.strokeEllipse(auraCx, auraCy, auraW + 8, auraH + 6);
+      }
+      if (hasActiveAbility(unit, 'investida_trovao')) {
+        og.lineStyle(2.2, 0xf4d470, 0.55 + pulse * 0.35);
+        og.strokeEllipse(auraCx, auraCy, auraW + 10, auraH + 8);
+      }
+      if (hasActiveAbility(unit, 'flechas_incendiarias')) {
+        og.fillStyle(0xff8c2b, 0.12 + pulse * 0.08);
+        og.fillEllipse(auraCx, auraCy, auraW + 6, auraH + 4);
+      }
+      if (hasActiveAbility(unit, 'tocar_cornu')) {
+        og.lineStyle(1.8, 0xf7e08b, 0.4 + pulse * 0.35);
+        og.strokeEllipse(auraCx, auraCy, auraW + 14, auraH + 10);
+      }
+
       // Marcador de seleção ajustado ao contorno real da coorte (sem invadir vizinhos)
       if (isSelected) {
-        const selCx = unit.x + (minOX + maxOX) / 2;
-        const selCy = unit.y + (minOY + maxOY) / 2 + 2;
-        const selW = Math.max(44, maxOX - minOX + 26);
-        const selH = Math.max(26, maxOY - minOY + 16);
         og.lineStyle(2.4, 0xf2d06b, 0.92);
-        og.strokeEllipse(selCx, selCy, selW, selH);
+        og.strokeEllipse(auraCx, auraCy, auraW - 2, auraH - 2);
       }
 
       // Oficial da Coorte (Centurião / Estrategista / Chefe) apenas em unidades de infantaria
       if (
         !unit.isRouting &&
         aliveVisualCount >= 4 &&
-        unit.typeId !== 'cavalaria' &&
-        unit.typeId !== 'elefantes_guerra' &&
+        !isMountedOrBeastType(unit.typeId) &&
         unit.typeId !== 'maquinas_cerco'
       ) {
         const offRot = rotateOffset({ x: 18, y: 14 }, unit.facing);
@@ -995,26 +1042,48 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Ordenar globalmente por Y para profundidade 2.5D exata (1 único draw call WebGL!)
+    const atlasTex = this.textures.get(BATTLE_ATLAS_KEY);
     drawQueue.sort((a, b) => a.y - b.y);
     for (const item of drawQueue) {
-      this.unitBlitter.create(item.x - item.ox, item.y - item.oy, item.frame);
+      if (atlasTex.has(item.frame)) {
+        this.unitBlitter.create(item.x - item.ox, item.y - item.oy, item.frame);
+      }
     }
 
-    // Projéteis: pedras, flechas (salva tripla) e dardos/javelins (salva dupla)
+    // Projéteis: pedras (normais/fogo), flechas (normais/fogo) e dardos/javelins
     for (const p of battle.projectiles) {
       const arcOffset = Math.sin(p.progress * Math.PI) * p.arcHeight;
       const goingRight = p.targetX >= p.startX;
+      const isStone = p.kind === 'stone' || p.kind === 'fire_stone';
+      const isFire = p.kind === 'fire_arrow' || p.kind === 'fire_stone';
 
       og.fillStyle(0x000000, 0.24);
-      og.fillEllipse(p.x, p.y, p.kind === 'stone' ? 10 : 14, 4);
+      og.fillEllipse(p.x, p.y, isStone ? 10 : 14, 4);
 
-      if (p.kind === 'stone') {
+      if (isFire && Math.random() < 0.45) {
+        this.pushVfx({
+          kind: 'spark',
+          x: p.x + (Math.random() - 0.5) * 6,
+          y: p.y - arcOffset + (Math.random() - 0.5) * 6,
+          vx: (goingRight ? -1 : 1) * 18,
+          vy: -14 - Math.random() * 16,
+          life: 0,
+          maxLife: 0.28,
+          alpha: 0.92,
+        });
+      }
+
+      if (isStone) {
+        if (isFire) {
+          og.fillStyle(0xff7b1c, 0.45);
+          og.fillCircle(p.x, p.y - arcOffset, 12);
+        }
         this.fxBlitter.create(p.x - 8, p.y - arcOffset - 8, 'stone');
         if (p.progress > 0.88 && !this.seenProjectileIds.has(p.id)) {
           this.seenProjectileIds.add(p.id);
           this.decalStampImg.setFrame('crater').setOrigin(0.5, 0.5).setAlpha(0.7);
           this.decalRT.draw(this.decalStampImg, p.targetX, p.targetY);
-          if (this.shakeTimer <= 0) this.shakeTimer = 0.14;
+          if (this.shakeTimer <= 0) this.shakeTimer = isFire ? 0.2 : 0.14;
         }
       } else if (p.kind === 'javelin') {
         const frame = goingRight ? 'javelin_R' : 'javelin_L';
@@ -1040,6 +1109,10 @@ export class BattleScene extends Phaser.Scene {
           [-10, -7],
           [8, 6],
         ] as const) {
+          if (isFire) {
+            og.fillStyle(0xff8c26, 0.55);
+            og.fillCircle(p.x + ox + (goingRight ? 7 : -7), p.y + oy - arcOffset, 4.5);
+          }
           this.fxBlitter.create(p.x + ox - 11, p.y + oy - arcOffset - 4, frame);
         }
         if (p.progress > 0.9 && !this.seenProjectileIds.has(p.id)) {
@@ -1078,8 +1151,9 @@ export class BattleScene extends Phaser.Scene {
       bob.setAlpha(vp.alpha * t);
     }
 
-    // Flashes e avisos de combate (pooled)
+    // Flashes e avisos de combate (pooled + anti-colisão real entre rótulos próximos)
     const shownLabels = new Set<string>();
+    const placedLabels: Array<{ x: number; y: number }> = [];
     for (const fl of battle.flashes) {
       if (fl.label === 'CARGA!' && this.shakeTimer <= 0 && fl.timer > 0.55) {
         this.shakeTimer = 0.18;
@@ -1088,7 +1162,17 @@ export class BattleScene extends Phaser.Scene {
       og.fillCircle(fl.x, fl.y, 11 * (1 - Math.min(0.65, fl.timer * 0.4)));
       if (fl.label && !shownLabels.has(fl.label)) {
         shownLabels.add(fl.label);
-        const floatY = fl.y - 62 - shownLabels.size * 14 - (0.6 - Math.min(0.6, fl.timer)) * 18;
+        let floatY = fl.y - 64 - (0.6 - Math.min(0.6, fl.timer)) * 18;
+        let guard = 0;
+        while (
+          guard < 8 &&
+          placedLabels.some((p) => Math.abs(p.x - fl.x) < 92 && Math.abs(p.y - floatY) < 18)
+        ) {
+          floatY -= 20;
+          guard += 1;
+        }
+        placedLabels.push({ x: fl.x, y: floatY });
+
         let t = this.flashLabels.get(fl.label);
         if (!t) {
           t = this.add

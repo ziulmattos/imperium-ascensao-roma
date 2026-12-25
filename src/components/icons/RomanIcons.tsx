@@ -320,11 +320,52 @@ export function TorchIcon({ size = 18, ...props }: IconProps) {
   );
 }
 
+export function ChariotIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <circle cx="8" cy="17" r="3" />
+      <path d="M5 17H2M11 17h3l2-5-2-4H9l-1 4h7M14 8l4-2 2 3-2 4h-3M16 13v4M19 13v4" />
+    </svg>
+  );
+}
+
+export function PraetorianIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M12 3l7 3v5c0 5-3.2 8.2-7 10-3.8-1.8-7-5-7-10V6l7-3z" fill="currentColor" opacity={0.22} />
+      <path d="M12 3l7 3v5c0 5-3.2 8.2-7 10-3.8-1.8-7-5-7-10V6l7-3z" />
+      <path d="M12 7v8M8.5 10.5L12 8l3.5 2.5M9.5 14h5" />
+    </svg>
+  );
+}
+
+export function HornIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M4 15c2 4 9 5 13 1l3-9-4 2c-1 5-6 7-10 4L4 15z" fill="currentColor" opacity={0.2} />
+      <path d="M4 15c2 4 9 5 13 1l3-9-4 2c-1 5-6 7-10 4L4 15z" />
+      <path d="M18 4l3-1M20 7l2 1" />
+    </svg>
+  );
+}
+
+export function FlameIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M12 2c3 4 6 6.5 6 11a6 6 0 0 1-12 0c0-3 1.5-5.5 3.5-7.5 0 2 1 3 2.5 3C11 6.5 11.5 4.5 12 2z" fill="currentColor" opacity={0.28} />
+      <path d="M12 2c3 4 6 6.5 6 11a6 6 0 0 1-12 0c0-3 1.5-5.5 3.5-7.5 0 2 1 3 2.5 3C11 6.5 11.5 4.5 12 2z" />
+    </svg>
+  );
+}
+
 export function UnitIcon({ typeId, size = 18 }: { typeId: string; size?: number }) {
   switch (typeId) {
     case 'legionarios':
       return <ScutumIcon size={size} />;
+    case 'guarda_pretoriana':
+      return <PraetorianIcon size={size} />;
     case 'infantaria_pesada':
+    case 'guerreiros_jurados':
       return <HeavyArmorIcon size={size} />;
     case 'infantaria_leve':
     case 'auxiliares':
@@ -332,8 +373,13 @@ export function UnitIcon({ typeId, size = 18 }: { typeId: string; size?: number 
     case 'arqueiros':
       return <ArcherIcon size={size} />;
     case 'cavalaria':
+    case 'companheiros_reais':
+    case 'catafractarios':
       return <CavalryIcon size={size} />;
+    case 'carros_guerra':
+      return <ChariotIcon size={size} />;
     case 'lanceiros':
+    case 'batalhao_sagrado':
       return <SpearIcon size={size} />;
     case 'elefantes_guerra':
       return <ElephantIcon size={size} />;

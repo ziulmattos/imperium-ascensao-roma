@@ -248,7 +248,7 @@ export function createInitialCampaignState(
       maxMovementPoints: 2,
       units: [
         makeUnit('legionarios', 'r1', 2),
-        makeUnit('legionarios', 'r1', 2),
+        makeUnit('guarda_pretoriana', 'r1', 2),
         makeUnit('arqueiros', 'r1', 1),
         makeUnit('cavalaria', 'r1', 2),
         makeUnit('lanceiros', 'r1', 1),
@@ -290,7 +290,7 @@ export function createInitialCampaignState(
       movementPoints: 1,
       maxMovementPoints: 1,
       units: [
-        makeUnit('infantaria_pesada', 'c1', 2),
+        makeUnit('batalhao_sagrado', 'c1', 2),
         makeUnit('elefantes_guerra', 'c1', 1),
         makeUnit('cavalaria', 'c1', 2),
         makeUnit('arqueiros', 'c1', 1),
@@ -331,7 +331,7 @@ export function createInitialCampaignState(
       movementPoints: 1,
       maxMovementPoints: 1,
       units: [
-        makeUnit('infantaria_pesada', 'g1', 2),
+        makeUnit('guerreiros_jurados', 'g1', 2),
         makeUnit('cavalaria', 'g1', 1),
         makeUnit('arqueiros', 'g1', 1),
       ],
@@ -413,7 +413,7 @@ export function createInitialCampaignState(
       units: [
         makeUnit('lanceiros', 'm1', 2),
         makeUnit('infantaria_pesada', 'm1', 2),
-        makeUnit('cavalaria', 'm1', 2),
+        makeUnit('companheiros_reais', 'm1', 2),
         makeUnit('arqueiros', 'm1', 1),
       ],
     },
@@ -455,7 +455,7 @@ export function createInitialCampaignState(
         makeUnit('infantaria_pesada', 'e1', 2),
         makeUnit('lanceiros', 'e1', 1),
         makeUnit('arqueiros', 'e1', 2),
-        makeUnit('elefantes_guerra', 'e1', 1),
+        makeUnit('carros_guerra', 'e1', 1),
       ],
     },
     army_egypt_2: {
@@ -495,7 +495,7 @@ export function createInitialCampaignState(
       units: [
         makeUnit('infantaria_pesada', 's1', 2),
         makeUnit('elefantes_guerra', 's1', 1),
-        makeUnit('cavalaria', 's1', 2),
+        makeUnit('catafractarios', 's1', 2),
         makeUnit('arqueiros', 's1', 1),
       ],
     },

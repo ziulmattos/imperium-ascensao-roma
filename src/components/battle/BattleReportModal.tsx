@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { CrownIcon, RevoltIcon } from '@/components/icons/RomanIcons';
 import { formatText, ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
@@ -5,6 +6,11 @@ import { useGameStore } from '@/store/gameStore';
 export function BattleReportModal() {
   const result = useGameStore((s) => s.lastBattleResult);
   const concludeBattleAndReturn = useGameStore((s) => s.concludeBattleAndReturn);
+  const [bannerError, setBannerError] = useState(false);
+
+  useEffect(() => {
+    setBannerError(false);
+  }, [result?.battleId]);
 
   if (!result) return null;
 
@@ -26,12 +32,15 @@ export function BattleReportModal() {
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-warroom-950/82 backdrop-blur-[2px]"
     >
       <div className="max-w-2xl w-full surface-marble surface-bronze-frame roman-ornate-frame rounded-sm overflow-hidden">
-        <div className="relative px-6 py-7 text-center border-b-2 border-gold-500 overflow-hidden bg-warroom-950">
-          <img
-            src={bannerImg}
-            alt={result.playerWon ? 'Triunfo Romano' : 'Ruínas após a batalha'}
-            className="absolute inset-0 w-full h-full object-cover opacity-55"
-          />
+        <div className="relative px-6 py-7 text-center border-b-2 border-gold-500 overflow-hidden bg-gradient-to-b from-imperial-950 via-warroom-950 to-bronze-950">
+          {!bannerError && (
+            <img
+              src={bannerImg}
+              alt={result.playerWon ? 'Triunfo Romano' : 'Ruínas após a batalha'}
+              onError={() => setBannerError(true)}
+              className="absolute inset-0 w-full h-full object-cover opacity-55"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-b from-warroom-950/45 via-warroom-950/65 to-warroom-950/85" />
           <div className="relative z-10">
             <div className="w-14 h-14 mx-auto rounded-full wax-seal flex items-center justify-center text-gold-300 mb-2">

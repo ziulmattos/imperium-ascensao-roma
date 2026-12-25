@@ -12,10 +12,19 @@ import {
   startBattleCombat,
   stepBattleSimulation,
 } from '@/battle/battleEngine';
+import {
+  activateCommanderHorn,
+  activateUnitAbility,
+  getUnitAbilityCooldown,
+} from '@/battle/battleAbilities';
 import { isCavalryWing, isFrontLine, isRangedSupport } from '@/battle/armyDeployment';
 import { getFormationOffsets } from '@/battle/formations';
 import { findBattlePath } from '@/battle/battlePathfinding';
-import { calculateMeleeDamage, computeAttackAngle } from '@/battle/combatResolver';
+import {
+  calculateMeleeDamage,
+  calculateMissileDamage,
+  computeAttackAngle,
+} from '@/battle/combatResolver';
 import { mergeArmiesInTerritory, moveArmyToTerritory } from '@/military/militarySystem';
 import { makeUnit } from '@/core/createInitialState';
 import type { DeploymentPresetId, FormationId } from '@/core/types';
@@ -367,5 +376,120 @@ describe('Motor de Batalha Tática', () => {
         expect(distinctTargets.size).toBeGreaterThanOrEqual(2);
       }
     }
+  });
+
+  it('ativa todas as 6 habilidades táticas com recargas, buffs, choque moral e projéteis incendiários', () => {
+    const camp = createInitialCampaignState('legado');
+    const atk = moveArmyToTerritory(camp, 'army_rome_1', 'galia', true);
+    const battle = createBattleState(atk.state, atk.state.pendingBattle!);
+    startBattleCombat(battle);
+
+    const praetorian = battle.units.find((u) => u.side === 'player' && u.typeId === 'guarda_pretoriana')!;
+    const archer = battle.units.find((u) => u.side === 'player' && u.typeId === 'arqueiros')!;
+    const cav = battle.units.find((u) => u.side === 'player' && u.typeId === 'cavalaria')!;
+    const enemy = battle.units.find((u) => u.side === 'enemy')!;
+    expect(praetorian).toBeDefined();
+    expect(archer).toBeDefined();
+    expect(cav).toBeDefined();
+
+    // 1. salva_pilos fora de alcance -> mensagem; em alcance -> lança javelin e reduz moral
+    praetorian.x = 200;
+    praetorian.y = 480;
+    enemy.x = 600;
+    enemy.y = 480;
+    const outRange = activateUnitAbility(battle, [praetorian.id], 'salva_pilos', 'player');
+    expect(outRange.activatedCount).toBe(0);
+    expect(outRange.message).toContain('175px');
+
+    praetorian.x = enemy.x - 140;
+    const eMoraleBeforePilos = enemy.morale;
+    const pilosRes = activateUnitAbility(battle, [praetorian.id], 'salva_pilos', 'player');
+    expect(pilosRes.activatedCount).toBe(1);
+    expect(battle.projectiles.some((p) => p.kind === 'javelin')).toBe(true);
+    expect(enemy.morale).toBeCloseTo(eMoraleBeforePilos - 7, 3);
+    expect(getUnitAbilityCooldown(praetorian, 'salva_pilos')).toBe(18);
+
+    // 2. grito_guerra aumenta ataque corpo a corpo e moral; Jurados aplicam choque moral em inimigo próximo
+    praetorian.x = enemy.x - 40;
+    praetorian.facing = 0;
+    enemy.facing = Math.PI;
+    const meleeBeforeWarcry = calculateMeleeDamage(battle, praetorian, enemy, 1);
+    praetorian.morale = 60;
+    const warcryRes = activateUnitAbility(battle, [praetorian.id], 'grito_guerra', 'player');
+    expect(warcryRes.activatedCount).toBe(1);
+    expect(praetorian.morale).toBe(70);
+    const meleeAfterWarcry = calculateMeleeDamage(battle, praetorian, enemy, 1);
+    expect(meleeAfterWarcry.casualties).toBeGreaterThan(meleeBeforeWarcry.casualties);
+
+    const oathsworn = structuredClone(praetorian);
+    oathsworn.id = 'test_jurados';
+    oathsworn.typeId = 'guerreiros_jurados';
+    oathsworn.activeAbilities = [];
+    oathsworn.abilityCooldowns = {};
+    oathsworn.x = enemy.x - 80;
+    battle.units.push(oathsworn);
+    const enemyMoraleBeforeOath = enemy.morale;
+    expect(activateUnitAbility(battle, [oathsworn.id], 'grito_guerra', 'player').activatedCount).toBe(1);
+    expect(enemy.morale).toBeCloseTo(enemyMoraleBeforeOath - 8, 3);
+
+    // 3. muralha_ferro aumenta defesa e reduz dano moral recebido
+    const defBeforeWall = calculateMeleeDamage(battle, enemy, praetorian, 1);
+    expect(activateUnitAbility(battle, [praetorian.id], 'muralha_ferro', 'player').activatedCount).toBe(1);
+    const defAfterWall = calculateMeleeDamage(battle, enemy, praetorian, 1);
+    expect(defAfterWall.casualties).toBeLessThan(defBeforeWall.casualties);
+    expect(defAfterWall.moraleDamage).toBeLessThan(defBeforeWall.moraleDamage * 0.65);
+
+    // 4. flechas_incendiarias dispara fire_arrow e dá bônus extra contra elefantes/carros
+    const chariotTarget = structuredClone(enemy);
+    chariotTarget.id = 'test_chariot';
+    chariotTarget.typeId = 'carros_guerra';
+    chariotTarget.x = archer.x + 220;
+    chariotTarget.y = archer.y;
+    battle.units.push(chariotTarget);
+
+    const normalVsInf = calculateMissileDamage(battle, archer, enemy);
+    const normalVsChariot = calculateMissileDamage(battle, archer, chariotTarget);
+    expect(activateUnitAbility(battle, [archer.id], 'flechas_incendiarias', 'player').activatedCount).toBe(1);
+    const fireVsInf = calculateMissileDamage(battle, archer, enemy);
+    const fireVsChariot = calculateMissileDamage(battle, archer, chariotTarget);
+    expect(fireVsInf).toBeGreaterThan(normalVsInf * 1.25);
+    expect(fireVsChariot).toBeGreaterThan(normalVsChariot * 1.7);
+
+    archer.attackCooldown = 0;
+    archer.order = 'attack';
+    archer.targetUnitId = chariotTarget.id;
+    stepBattleSimulation(battle, 0.05);
+    expect(battle.projectiles.some((p) => p.kind === 'fire_arrow')).toBe(true);
+
+    // 5. investida_trovao ativa carga, reduz fadiga e eleva impacto
+    cav.x = enemy.x - 40;
+    cav.facing = 0;
+    cav.fatigue = 30;
+    cav.isCharging = false;
+    const cavNormal = calculateMeleeDamage(battle, cav, enemy, 1);
+    cav.isCharging = true;
+    const cavChargeOnly = calculateMeleeDamage(battle, cav, enemy, 1);
+    cav.isCharging = false;
+    expect(activateUnitAbility(battle, [cav.id], 'investida_trovao', 'player').activatedCount).toBe(1);
+    expect(cav.isCharging).toBe(true);
+    expect(cav.fatigue).toBeCloseTo(18, 1);
+    expect(getUnitAbilityCooldown(cav, 'investida_trovao')).toBe(24);
+    const cavThunder = calculateMeleeDamage(battle, cav, enemy, 1);
+    expect(cavThunder.casualties).toBeGreaterThan(cavChargeOnly.casualties);
+    expect(cavThunder.casualties).toBeGreaterThan(cavNormal.casualties * 1.15);
+
+    // 6. tocar_cornu reagrupa unidade em fuga, restaura moral/fadiga e ativa recarga global
+    praetorian.isRouting = true;
+    praetorian.order = 'retreat';
+    praetorian.morale = 25;
+    praetorian.fatigue = 40;
+    praetorian.soldiers = Math.max(praetorian.initialSoldiers * 0.5, 40);
+    expect(activateCommanderHorn(battle, 'player')).toBe(true);
+    expect(praetorian.isRouting).toBe(false);
+    expect(praetorian.order).toBe('defend');
+    expect(praetorian.morale).toBe(39);
+    expect(praetorian.fatigue).toBe(28);
+    expect(battle.playerHornCooldown).toBe(32);
+    expect(activateCommanderHorn(battle, 'player')).toBe(false);
   });
 });

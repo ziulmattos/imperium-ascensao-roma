@@ -1,5 +1,33 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.6.0] — 2026-12-25 — Pacote 3 de Batalha: 6 Unidades de Elite Exclusivas, 6 Habilidades Táticas Ativas e Polimento Visual
+### Ajustes Visuais de QA (`BattleScene.ts`, `BattleReportModal.tsx`, `ToastContainer.tsx`)
+- **Rótulo `FLORESTA` no topo da arena**: bosques próximos à borda superior (`f.y < 240`) agora exibem o rótulo abaixo da copa (`f.y + f.radiusY + 12`), evitando proximidade com a barra de presets pré-batalha.
+- **Anti-colisão real nos flashes de combate**: substituído o deslocamento fixo por empilhamento vertical baseado em `placedLabels` (`Math.abs(p.x - fl.x) < 92 && Math.abs(p.y - floatY) < 18`), eliminando sobreposição entre avisos como `CARGA!`, `PILUM!`, `REAGRUPAR!` e `GRITO DE GUERRA!`.
+- **Fallback no banner do relatório de batalha**: `BattleReportModal.tsx` trata erros de carga com `bannerError` e gradiente imperial/bronze sem ícone de imagem quebrada.
+- **Posição de avisos (`ToastContainer.tsx`)**: durante a batalha, toasts agora aparecem acima do rodapé (`bottom-[204px]`) sem cobrir cartões de unidade em `1280×712`.
+
+### 6 Unidades de Elite Exclusivas (`types.ts`, `units.json`, `createInitialState.ts`, `battleSpriteFactory.ts`, `RomanIcons.tsx`, `TerritoryDrawer.tsx`)
+- **1 tropa exclusiva por potência** (com selo dourado `Elite` e lista de `Habilidades:` no painel de recrutamento e filtro `UNIT_BY_ID[ut].factions.includes(fac.id)` mantendo o atlas em **52 pares <= 2048px**, único *draw call* `Blitter`):
+  - **Roma — Guarda Pretoriana**: couraça muscular dourada, manto púrpura-carmesim, *scutum* alado dourado e pilo/gládio; habilidades `Salva de Pilos`, `Muralha de Ferro` e `Grito de Guerra`.
+  - **Cartago — Batalhão Sagrado**: túnica branca, elmo coríntio com pluma turquesa, escudo branco *aspis* de Tanit e lança longa; `Muralha de Ferro`.
+  - **Gália — Guerreiros Jurados**: cota de malha, manto xadrez dourado, elmo com chifres dourados, espada celta larga e escudo hexagonal pintado; `Grito de Guerra` com choque moral (`-8`) em inimigos próximos.
+  - **Macedônia — Companheiros Reais**: cavalaria pesada de choque com gualdrapa púrpura-dourada, elmo beócio dourado e lança *xyston*; `Investida Trovão`.
+  - **Egito — Carros de Guerra**: biga ptolomaica de dois cavalos com rodas raiadas, **foices de bronze**, cabine dourada com disco solar, condutor de *nemes* e pose `fallen` de carro tombado; `Investida Trovão`.
+  - **Império Selêucida — Catafractários Reais**: cavalo e cavaleiro totalmente encouraçados em escamas, elmo mascarado e lança *kontos*; `Investida Trovão`.
+- Unidades exclusivas integradas aos exércitos iniciais preservando exatamente a contagem de coortes existente (`army_rome_1`: 5, `army_rome_2`: 4, fusão: 9).
+
+### 6 Habilidades Táticas Ativas & IA (`battleAbilities.ts`, `combatResolver.ts`, `battleAI.ts`, `battleEngine.ts`, `BattleHUD.tsx`, `BattleScene.ts`, `gameStore.ts`, `pt-BR.ts`)
+- **Novo módulo `src/battle/battleAbilities.ts`** com recargas, durações, auras no solo e atalhos `1`–`5` e `T`:
+  - **`Salva de Pilos` (`1`)**: disparo imediato de dardos (`+45%` dano, `-7` moral, alcance `175px`).
+  - **`Grito de Guerra` (`2`)**: `+28%` ataque (`+38%` Jurados), `+16%` velocidade e `+10` moral por `8s`.
+  - **`Muralha de Ferro` (`3`)**: `+40%` defesa, `+35%` defesa contra projéteis, `-45%` dano moral recebido e `-35%` velocidade por `9s`.
+  - **`Flechas Incendiárias` (`4`)**: projéteis `fire_arrow`/`fire_stone` com halo de brasa e faíscas (`+30%` dano, bônus extra `+35%` contra elefantes/carros e dano moral ampliado) por `8s`.
+  - **`Investida Trovão` (`5`)**: ativa carga total, `+32%` velocidade, `+38%` impacto de carga e `-12` fadiga por `7s`.
+  - **`Tocar Cornu` (`T`)**: comando global (`+14` moral, `-12` fadiga, reagrupa tropas em fuga com `>18%` efetivo).
+- **IA inimiga tática**: utiliza `Tocar Cornu`, `Muralha de Ferro`, `Grito de Guerra`, `Investida Trovão`, `Flechas Incendiárias` e `Salva de Pilos` contextualmente.
+- **Testes e validação**: `npx tsc --noEmit` (0 erros) • Vitest **6/6 arquivos, 33/33 testes passando** (incluindo exclusividade de recrutamento e todas as 6 habilidades) • Varredura de emojis: `0` ocorrências • QA visual em `screenshots/pacote3/` (`1280×712` com `footerHeight: 155px`, `1920×1080` e `3440×1440` com `footerHeight: 130px`, 0 erros/overflows/avisos de atlas) • Playwright E2E **1/1 passando em 2.0m**.
+
 ## [0.5.0] — 2026-12-24 — Pacote 2 de Batalha: Linha Coesa, 10 Formações Históricas, Presets e Controle Tático
 ### Formações Históricas Ombro a Ombro (`types.ts`, `formations.json`, `formations.ts`, `combatResolver.ts`)
 - **Espaçamento cerrado e frentes largas**: recalibração das 7 formações originais (`Linha`, `Coluna`, `Cunha`, `Defensiva`, `Testudo`, `Flancos Reforçados`, `Reserva Estratégica`) para blocos coesos escudo-a-escudo sem buracos.

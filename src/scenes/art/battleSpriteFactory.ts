@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { UNIT_BY_ID } from '@/core/dataRegistry';
 import type { FactionId, UnitTypeId } from '@/core/types';
 
 export const BATTLE_ATLAS_KEY = 'battle_sprites_atlas';
@@ -124,6 +125,12 @@ const UNIT_TYPES: UnitTypeId[] = [
   'auxiliares',
   'elefantes_guerra',
   'maquinas_cerco',
+  'guarda_pretoriana',
+  'batalhao_sagrado',
+  'guerreiros_jurados',
+  'companheiros_reais',
+  'carros_guerra',
+  'catafractarios',
 ];
 
 function getStridePhase(pose: PoseId): number {
@@ -217,7 +224,79 @@ function drawFactionShield(
   ctx.lineWidth = 1.3 * scale;
   ctx.strokeStyle = faction.shieldRim;
 
-  if (faction.id === 'rome' && (unitType === 'legionarios' || unitType === 'infantaria_pesada')) {
+  if (unitType === 'guarda_pretoriana') {
+    const g = ctx.createLinearGradient(-5.5 * scale, -10.5 * scale, 5.5 * scale, 10.5 * scale);
+    g.addColorStop(0, '#9E1F46');
+    g.addColorStop(0.5, '#6C1333');
+    g.addColorStop(1, '#3D091D');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#F2CE6B';
+    ctx.lineWidth = 1.6 * scale;
+    ctx.beginPath();
+    ctx.roundRect(-5.5 * scale, -10.5 * scale, 11 * scale, 21 * scale, 2.4 * scale);
+    ctx.fill();
+    ctx.stroke();
+    // Golden winged wreath & boss
+    ctx.strokeStyle = '#F5DA82';
+    ctx.lineWidth = 1.0 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-4 * scale, -4.5 * scale);
+    ctx.lineTo(0, -1 * scale);
+    ctx.lineTo(4 * scale, -4.5 * scale);
+    ctx.moveTo(-3.8 * scale, 4.5 * scale);
+    ctx.lineTo(0, 1 * scale);
+    ctx.lineTo(3.8 * scale, 4.5 * scale);
+    ctx.stroke();
+    ctx.fillStyle = '#F5DA82';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.3 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (unitType === 'batalhao_sagrado') {
+    const g = ctx.createRadialGradient(-2 * scale, -3 * scale, 1, 0, 0, 8.8 * scale);
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.75, '#EAE2CF');
+    g.addColorStop(1, '#C9BE9F');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#DFBA50';
+    ctx.lineWidth = 1.6 * scale;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.6 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Golden Tanit crescent & solar disc on white aspis
+    ctx.fillStyle = '#C9962B';
+    ctx.strokeStyle = '#C9962B';
+    ctx.beginPath();
+    ctx.arc(0, -1.6 * scale, 2.2 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.3 * scale;
+    ctx.beginPath();
+    ctx.arc(0, 1.0 * scale, 3.8 * scale, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  } else if (unitType === 'guerreiros_jurados') {
+    const g = ctx.createLinearGradient(-6.5 * scale, -10.5 * scale, 6.5 * scale, 10.5 * scale);
+    g.addColorStop(0, '#447A3C');
+    g.addColorStop(0.55, '#2B5326');
+    g.addColorStop(1, '#1A3417');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#E6C45A';
+    ctx.lineWidth = 1.5 * scale;
+    ctx.beginPath();
+    ctx.moveTo(0, -10.6 * scale);
+    ctx.lineTo(6.2 * scale, -6.2 * scale);
+    ctx.lineTo(6.2 * scale, 6.2 * scale);
+    ctx.lineTo(0, 10.6 * scale);
+    ctx.lineTo(-6.2 * scale, 6.2 * scale);
+    ctx.lineTo(-6.2 * scale, -6.2 * scale);
+    ctx.closePath();
+    ctx.fill();
+    // Painted ivory-gold war stripes
+    ctx.fillStyle = 'rgba(242, 224, 174, 0.55)';
+    ctx.fillRect(-4.4 * scale, -6.2 * scale, 1.9 * scale, 12.4 * scale);
+    ctx.fillRect(2.5 * scale, -6.2 * scale, 1.9 * scale, 12.4 * scale);
+    ctx.stroke();
+    drawShieldEmblem(ctx, faction, 0, 0, scale * 0.9);
+  } else if (faction.id === 'rome' && (unitType === 'legionarios' || unitType === 'infantaria_pesada')) {
     const g = ctx.createLinearGradient(-5 * scale, -10 * scale, 5 * scale, 10 * scale);
     g.addColorStop(0, '#B92929');
     g.addColorStop(0.55, faction.primary);
@@ -302,9 +381,13 @@ function drawSoldierFigure(
   w: number,
   h: number,
 ): void {
-  const isSpear = unitType === 'lanceiros';
+  const isSpear = unitType === 'lanceiros' || unitType === 'batalhao_sagrado';
   const isEle = unitType === 'elefantes_guerra';
-  const isCav = unitType === 'cavalaria';
+  const isChariot = unitType === 'carros_guerra';
+  const isCav =
+    unitType === 'cavalaria' ||
+    unitType === 'companheiros_reais' ||
+    unitType === 'catafractarios';
   const isSiege = unitType === 'maquinas_cerco';
 
   // Shift spearmen slightly left so long sarissa/pike fits forward inside frame
@@ -312,6 +395,42 @@ function drawSoldierFigure(
   const footY = h - 8;
 
   if (pose === 'fallen') {
+    if (isChariot) {
+      ctx.fillStyle = 'rgba(18, 12, 8, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5, footY - 4, 28, 8, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(w * 0.48, footY - 12);
+      ctx.rotate(-0.28);
+      // Overturned gilded Egyptian cab
+      ctx.fillStyle = '#B88B2A';
+      ctx.strokeStyle = '#4A340C';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-14, -8, 22, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#247296';
+      ctx.fillRect(-10, -4, 14, 5);
+      // Broken spoked wheel + bronze scythe
+      ctx.fillStyle = '#4C3016';
+      ctx.beginPath();
+      ctx.arc(8, 2, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#E6C45A';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.strokeStyle = '#ECE6DA';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, 2);
+      ctx.lineTo(22, 8);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     ctx.fillStyle = 'rgba(18, 12, 8, 0.28)';
     ctx.beginPath();
     ctx.ellipse(w * 0.5, footY - 4, 16, 6, 0.16, 0, Math.PI * 2);
@@ -319,9 +438,9 @@ function drawSoldierFigure(
     ctx.save();
     ctx.translate(w * 0.5 - 2, footY - 6);
     ctx.rotate(-0.18);
-    ctx.fillStyle = faction.tunic;
+    ctx.fillStyle = unitType === 'batalhao_sagrado' ? '#F2EEE2' : faction.tunic;
     ctx.fillRect(-11, -4.5, 18, 8.5);
-    ctx.fillStyle = faction.metal;
+    ctx.fillStyle = unitType === 'guarda_pretoriana' ? '#D9B14C' : faction.metal;
     ctx.fillRect(-4, -4.5, 9, 8.5);
     ctx.fillStyle = '#D7B892';
     ctx.beginPath();
@@ -335,7 +454,15 @@ function drawSoldierFigure(
   // Ground ambient shadow
   ctx.fillStyle = 'rgba(16, 11, 7, 0.38)';
   ctx.beginPath();
-  ctx.ellipse(cx + 1, footY + 1.5, isEle ? 28 : isSiege ? 26 : isCav ? 21 : 12, isEle ? 10 : 5.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx + 1,
+    footY + 1.5,
+    isEle ? 28 : isChariot ? 32 : isSiege ? 26 : isCav ? 21 : 12,
+    isEle ? 10 : isChariot ? 7.5 : 5.5,
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
 
   const phase = getStridePhase(pose);
@@ -523,13 +650,210 @@ function drawSoldierFigure(
     return;
   }
 
-  // === CAVALRY (INCLUDING SELEUCID CATAPHRACTS!) ===
+  // === EGYPTIAN SCYTHED WAR CHARIOT (CARROS DE GUERRA) ===
+  if (isChariot) {
+    const gallop = isMarch ? Math.sin(phase) * 4.2 : isStrike ? 2.8 : 0;
+    const wheelRot = isMarch ? phase * 1.4 : isStrike ? 0.6 : 0;
+
+    // Far (background) twin horse silhouette
+    ctx.strokeStyle = '#6A5337';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + 2, footY - 15);
+    ctx.lineTo(cx - 1 - gallop * 0.8, footY);
+    ctx.moveTo(cx + 19, footY - 15);
+    ctx.lineTo(cx + 23 + gallop * 0.8, footY);
+    ctx.stroke();
+    ctx.fillStyle = '#9E825E';
+    ctx.beginPath();
+    ctx.ellipse(cx + 10, footY - 21 - bob * 0.7, 14, 7.5, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx + 17, footY - 24 - bob * 0.7);
+    ctx.lineTo(cx + 25, footY - 36 - bob * 0.7);
+    ctx.lineTo(cx + 31, footY - 31 - bob * 0.7);
+    ctx.lineTo(cx + 23, footY - 18 - bob * 0.7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Wooden draught pole & reins linking chariot cab to horses
+    ctx.strokeStyle = '#734B24';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, footY - 15 - bob * 0.4);
+    ctx.lineTo(cx + 21, footY - 20 - bob * 0.6);
+    ctx.stroke();
+    ctx.strokeStyle = '#E8CA6E';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, footY - 30 - bob * 0.4);
+    ctx.lineTo(cx + 22, footY - 29 - bob * 0.6);
+    ctx.stroke();
+
+    // Near (foreground) horse with Egyptian plumed bridle
+    ctx.strokeStyle = '#4B341E';
+    ctx.lineWidth = 2.9;
+    ctx.beginPath();
+    ctx.moveTo(cx + 4, footY - 14);
+    ctx.lineTo(cx + 1 + gallop, footY + 1);
+    ctx.moveTo(cx + 10, footY - 14);
+    ctx.lineTo(cx + 9 - gallop, footY + 1);
+    ctx.moveTo(cx + 20, footY - 14);
+    ctx.lineTo(cx + 24 - gallop, footY + 1);
+    ctx.moveTo(cx + 24, footY - 14);
+    ctx.lineTo(cx + 28 + gallop, footY + 1);
+    ctx.stroke();
+    ctx.strokeStyle = faction.horseMane;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 2, footY - 20 - bob);
+    ctx.quadraticCurveTo(cx - 8, footY - 15 - bob, cx - 6, footY - 8);
+    ctx.stroke();
+
+    const hg = ctx.createLinearGradient(cx + 4, footY - 26, cx + 22, footY - 10);
+    hg.addColorStop(0, faction.horseHi);
+    hg.addColorStop(0.55, faction.horseBody);
+    hg.addColorStop(1, '#7B603C');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.ellipse(cx + 13, footY - 18 - bob, 14.5, 7.8, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2B1D10';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+
+    // Horse lapis-and-gold chest harness
+    ctx.fillStyle = faction.secondary;
+    ctx.fillRect(cx + 14, footY - 24 - bob, 8, 9);
+    ctx.strokeStyle = faction.shieldRim;
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(cx + 14, footY - 24 - bob, 8, 9);
+
+    ctx.fillStyle = faction.horseBody;
+    ctx.beginPath();
+    ctx.moveTo(cx + 19, footY - 21 - bob);
+    ctx.lineTo(cx + 28, footY - 34 - bob);
+    ctx.lineTo(cx + 34, footY - 29 - bob);
+    ctx.lineTo(cx + 25, footY - 16 - bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#2B1D10';
+    ctx.stroke();
+    // Egyptian royal horse plume
+    ctx.fillStyle = '#E8CA6E';
+    ctx.beginPath();
+    ctx.ellipse(cx + 28, footY - 37 - bob, 3.2, 2.2, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chariot crew: driver (nemes) + warrior with bronze spear
+    // Driver
+    ctx.fillStyle = '#EAE0C6';
+    ctx.fillRect(cx - 21, footY - 34 - bob * 0.4, 7, 10);
+    ctx.fillStyle = '#DFC098';
+    ctx.beginPath();
+    ctx.arc(cx - 17.5, footY - 37 - bob * 0.4, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#247296';
+    ctx.beginPath();
+    ctx.arc(cx - 17.5, footY - 38.2 - bob * 0.4, 4.1, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#E8CA6E';
+    ctx.fillRect(cx - 21.5, footY - 38.8 - bob * 0.4, 8, 1.3);
+
+    // Armored warrior leaning forward
+    ctx.fillStyle = '#C9A858';
+    ctx.fillRect(cx - 13, footY - 35 - bob * 0.4, 8, 11);
+    ctx.fillStyle = '#DFC098';
+    ctx.beginPath();
+    ctx.arc(cx - 9, footY - 38 - bob * 0.4, 3.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#D9B44C';
+    ctx.beginPath();
+    ctx.arc(cx - 9, footY - 39.2 - bob * 0.4, 4.2, Math.PI, 0);
+    ctx.fill();
+    // Forward thrusting bronze spear
+    ctx.strokeStyle = '#5E3D1E';
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(cx - 14, footY - 30 - bob * 0.4);
+    ctx.lineTo(cx + 12 + lunge, isStrike ? footY - 28 : footY - 35 - bob * 0.4);
+    ctx.stroke();
+    ctx.fillStyle = '#F5DDA2';
+    ctx.beginPath();
+    ctx.moveTo(cx + 12 + lunge, isStrike ? footY - 28 : footY - 35 - bob * 0.4);
+    ctx.lineTo(cx + 17 + lunge, (isStrike ? footY - 27 : footY - 36 - bob * 0.4));
+    ctx.lineTo(cx + 11 + lunge, (isStrike ? footY - 25 : footY - 32 - bob * 0.4));
+    ctx.closePath();
+    ctx.fill();
+
+    // Gilded Egyptian curved chariot cab with winged solar disc
+    const cg = ctx.createLinearGradient(cx - 22, footY - 28, cx - 6, footY - 12);
+    cg.addColorStop(0, '#E8C45E');
+    cg.addColorStop(0.55, '#BA892A');
+    cg.addColorStop(1, '#704E14');
+    ctx.fillStyle = cg;
+    ctx.strokeStyle = '#3B270A';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, footY - 11 - bob * 0.3);
+    ctx.lineTo(cx - 22, footY - 26 - bob * 0.3);
+    ctx.quadraticCurveTo(cx - 12, footY - 29 - bob * 0.3, cx - 6, footY - 21 - bob * 0.3);
+    ctx.lineTo(cx - 6, footY - 11 - bob * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Lapis stripe & solar disc on cab
+    ctx.fillStyle = '#247296';
+    ctx.fillRect(cx - 20, footY - 22 - bob * 0.3, 12, 3.2);
+    ctx.fillStyle = '#F8E398';
+    ctx.beginPath();
+    ctx.arc(cx - 14, footY - 17 - bob * 0.3, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spinning spoked chariot wheel
+    const wx = cx - 18;
+    const wy = footY - 9;
+    ctx.fillStyle = '#3E2612';
+    ctx.beginPath();
+    ctx.arc(wx, wy, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#E8C662';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.strokeStyle = '#9C7036';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 6; i++) {
+      const a = wheelRot + (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(wx - Math.cos(a) * 8.2, wy - Math.sin(a) * 8.2);
+      ctx.lineTo(wx + Math.cos(a) * 8.2, wy + Math.sin(a) * 8.2);
+      ctx.stroke();
+    }
+    // Iconic projecting bronze scythe blade mounted on wheel hub!
+    ctx.strokeStyle = '#F2EFE6';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy);
+    ctx.quadraticCurveTo(wx + 9, wy + 1, wx + 15, wy + 6);
+    ctx.moveTo(wx, wy);
+    ctx.quadraticCurveTo(wx - 7, wy - 2, wx - 11, wy + 4);
+    ctx.stroke();
+    ctx.fillStyle = '#E8C662';
+    ctx.beginPath();
+    ctx.arc(wx, wy, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  // === CAVALRY (INCLUDING COMPANION CAVALRY & CATAPHRACTS!) ===
   if (isCav) {
-    const isCataphract = faction.id === 'seleucid';
+    const isCataphract = unitType === 'catafractarios' || faction.id === 'seleucid';
+    const isCompanion = unitType === 'companheiros_reais';
     const gallop = isMarch ? Math.sin(phase) * 4.5 : isStrike ? 2.5 : 0;
-    // Horse legs
-    ctx.strokeStyle = isCataphract ? '#8E734A' : '#3C2312';
-    ctx.lineWidth = 3.0;
+    // Horse legs (armored greaves on catafractarios)
+    ctx.strokeStyle = isCataphract ? '#A69062' : '#3C2312';
+    ctx.lineWidth = isCataphract ? 3.3 : 3.0;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(cx - 11, footY - 14);
@@ -550,12 +874,12 @@ function drawSoldierFigure(
     ctx.quadraticCurveTo(cx - 26, footY - 16 - bob, cx - 23 - gallop * 0.4, footY - 7);
     ctx.stroke();
 
-    // Horse body with metallic barding for Seleucid cataphracts!
+    // Horse body with metallic scale barding for Cataphracts!
     const hg = ctx.createLinearGradient(cx - 10, footY - 26, cx + 10, footY - 10);
     if (isCataphract) {
-      hg.addColorStop(0, faction.metalHi);
-      hg.addColorStop(0.5, faction.metal);
-      hg.addColorStop(1, faction.metalDark);
+      hg.addColorStop(0, '#F4ECD8');
+      hg.addColorStop(0.45, faction.metal);
+      hg.addColorStop(1, '#584938');
     } else {
       hg.addColorStop(0, faction.horseHi);
       hg.addColorStop(0.55, faction.horseBody);
@@ -569,12 +893,34 @@ function drawSoldierFigure(
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
-    // Saddle cloth in faction color
-    ctx.fillStyle = faction.primary;
-    ctx.fillRect(cx - 8, footY - 25 - bob, 14, 10);
-    ctx.strokeStyle = faction.secondary;
-    ctx.lineWidth = 1.1;
-    ctx.strokeRect(cx - 8, footY - 25 - bob, 14, 10);
+    if (unitType === 'catafractarios') {
+      // Shimmering scale barding pattern along horse flank
+      ctx.strokeStyle = 'rgba(255, 240, 200, 0.52)';
+      ctx.lineWidth = 0.85;
+      for (const sx of [-10, -4, 2, 8]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + sx, footY - 23 - bob);
+        ctx.lineTo(cx + sx + 2, footY - 13 - bob);
+        ctx.stroke();
+      }
+    }
+
+    // Saddle cloth / royal caparison
+    if (isCompanion) {
+      ctx.fillStyle = '#5B2B85';
+      ctx.beginPath();
+      ctx.roundRect(cx - 13, footY - 26 - bob, 22, 13, 2);
+      ctx.fill();
+      ctx.strokeStyle = '#F0CF68';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = isCataphract ? '#7B2C1D' : faction.primary;
+      ctx.fillRect(cx - 8, footY - 25 - bob, 14, 10);
+      ctx.strokeStyle = faction.secondary;
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(cx - 8, footY - 25 - bob, 14, 10);
+    }
 
     // Horse neck and head
     ctx.fillStyle = isCataphract ? faction.metal : faction.horseBody;
@@ -587,63 +933,72 @@ function drawSoldierFigure(
     ctx.fill();
     ctx.strokeStyle = '#25180E';
     ctx.stroke();
-    // Scale neck armor pattern on Cataphract
-    if (isCataphract) {
-      ctx.strokeStyle = faction.secondary;
-      ctx.lineWidth = 0.8;
+    // Armored chanfron on Companion / Cataphract horse head
+    if (isCataphract || isCompanion) {
+      ctx.strokeStyle = isCompanion ? '#F0CF68' : faction.secondary;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(cx + 14, footY - 26 - bob);
-      ctx.lineTo(cx + 20, footY - 24 - bob);
+      ctx.moveTo(cx + 15, footY - 27 - bob);
+      ctx.lineTo(cx + 23, footY - 29 - bob);
       ctx.stroke();
     }
 
     // Rider cloak
-    ctx.fillStyle = faction.cloak;
+    ctx.fillStyle = isCompanion ? '#692C96' : unitType === 'catafractarios' ? '#8C251B' : faction.cloak;
     ctx.beginPath();
     ctx.moveTo(cx - 3, footY - 36 - bob);
-    ctx.lineTo(cx - 20 - Math.abs(stride) * 0.7, footY - 26 - bob);
+    ctx.lineTo(cx - (isCompanion ? 23 : 20) - Math.abs(stride) * 0.7, footY - 26 - bob);
     ctx.lineTo(cx - 12, footY - 19 - bob);
     ctx.closePath();
     ctx.fill();
 
     // Rider torso
-    ctx.fillStyle = isCataphract || faction.id === 'rome' ? faction.metal : faction.tunic;
+    ctx.fillStyle =
+      isCataphract || isCompanion || faction.id === 'rome' ? faction.metal : faction.tunic;
     ctx.fillRect(cx - 5, footY - 36 - bob, 10, 14);
-    ctx.strokeStyle = '#2A1D12';
+    ctx.strokeStyle = isCompanion || unitType === 'catafractarios' ? '#F0CF68' : '#2A1D12';
     ctx.lineWidth = 1;
     ctx.strokeRect(cx - 5, footY - 36 - bob, 10, 14);
 
-    // Head + helmet + crest
-    ctx.fillStyle = '#DFC098';
+    // Head + helmet + plume (masked helm for Cataphract, Boeotian golden helm for Companion)
+    ctx.fillStyle = unitType === 'catafractarios' ? '#9C9488' : '#DFC098';
     ctx.beginPath();
     ctx.arc(cx, footY - 40 - bob, 4.3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = faction.metal;
+    ctx.fillStyle = isCompanion ? '#E8C55E' : faction.metal;
     ctx.beginPath();
     ctx.arc(cx, footY - 41.5 - bob, 4.8, Math.PI, 0);
     ctx.fill();
-    ctx.fillStyle = faction.primary;
+    if (unitType === 'catafractarios') {
+      // Mask faceplate visor slit
+      ctx.fillStyle = '#332C24';
+      ctx.fillRect(cx + 1.2, footY - 41 - bob, 3.2, 1.4);
+    }
+    ctx.fillStyle = isCompanion ? '#833FB8' : unitType === 'catafractarios' ? '#A32B1D' : faction.primary;
     ctx.beginPath();
-    ctx.ellipse(cx - 1, footY - 47.5 - bob, 6, 2.5, -0.22, 0, Math.PI * 2);
+    ctx.ellipse(cx - 1, footY - 47.5 - bob, isCompanion || unitType === 'catafractarios' ? 7.2 : 6, 2.7, -0.22, 0, Math.PI * 2);
     ctx.fill();
 
-    // Long cavalry spear/kontos
+    // Long cavalry spear / Xyston / Kontos
+    const lanceLen = unitType === 'catafractarios' ? 32 : isCompanion ? 29 : 26;
     const spearY = isStrike ? footY - 26 : isWindup ? footY - 38 : footY - 33;
     ctx.strokeStyle = '#5B391A';
-    ctx.lineWidth = 2.0;
+    ctx.lineWidth = isCataphract || isCompanion ? 2.2 : 2.0;
     ctx.beginPath();
-    ctx.moveTo(cx - 10, footY - 28 - bob);
-    ctx.lineTo(cx + 26 + lunge, spearY - bob);
+    ctx.moveTo(cx - 12, footY - 28 - bob);
+    ctx.lineTo(cx + lanceLen + lunge, spearY - bob);
     ctx.stroke();
-    ctx.fillStyle = '#F0ECE0';
+    ctx.fillStyle = '#F5F0E4';
     ctx.beginPath();
-    ctx.moveTo(cx + 26 + lunge, spearY - bob);
-    ctx.lineTo(cx + 31 + lunge, spearY - bob + 1);
-    ctx.lineTo(cx + 24 + lunge, spearY - bob - 2.6);
+    ctx.moveTo(cx + lanceLen + lunge, spearY - bob);
+    ctx.lineTo(cx + lanceLen + 5 + lunge, spearY - bob + 1);
+    ctx.lineTo(cx + lanceLen - 2 + lunge, spearY - bob - 2.6);
     ctx.closePath();
     ctx.fill();
 
-    drawFactionShield(ctx, faction, unitType, cx + 4, footY - 26 - bob, 0.72);
+    if (unitType !== 'catafractarios') {
+      drawFactionShield(ctx, faction, unitType, cx + 4, footY - 26 - bob, 0.72);
+    }
     return;
   }
 
@@ -663,19 +1018,36 @@ function drawSoldierFigure(
   ctx.fillRect(cx - 6 + stride, footY - 1, 4.5, 2.5);
   ctx.fillRect(cx + 2 - stride, footY - 1, 4.5, 2.5);
 
-  // Flowing cloak for heavy infantry & legionaries
-  if (unitType === 'legionarios' || unitType === 'infantaria_pesada') {
-    ctx.fillStyle = faction.cloak;
+  // Flowing cloak for heavy infantry, legionaries & elites
+  if (
+    unitType === 'legionarios' ||
+    unitType === 'infantaria_pesada' ||
+    unitType === 'guarda_pretoriana' ||
+    unitType === 'guerreiros_jurados'
+  ) {
+    ctx.fillStyle = unitType === 'guarda_pretoriana' ? '#6E1535' : faction.cloak;
     ctx.beginPath();
     ctx.moveTo(cx - 5, footY - 30 - bob);
-    ctx.lineTo(cx - 12 - Math.abs(stride) * 0.4, footY - 13 - bob);
-    ctx.lineTo(cx + 2, footY - 13 - bob);
+    ctx.lineTo(cx - (unitType === 'guarda_pretoriana' ? 14 : 12) - Math.abs(stride) * 0.4, footY - 12 - bob);
+    ctx.lineTo(cx + 2, footY - 12 - bob);
     ctx.closePath();
     ctx.fill();
-    if (faction.id === 'gaul') {
+    if (unitType === 'guarda_pretoriana') {
+      // Gold imperial hem
+      ctx.strokeStyle = '#F2CE6B';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 14 - Math.abs(stride) * 0.4, footY - 12 - bob);
+      ctx.lineTo(cx + 2, footY - 12 - bob);
+      ctx.stroke();
+    } else if (faction.id === 'gaul') {
       // Checkered Celtic cloak stripe
-      ctx.fillStyle = 'rgba(223, 192, 122, 0.45)';
+      ctx.fillStyle =
+        unitType === 'guerreiros_jurados' ? 'rgba(240, 208, 108, 0.72)' : 'rgba(223, 192, 122, 0.45)';
       ctx.fillRect(cx - 9, footY - 22 - bob, 6, 2.2);
+      if (unitType === 'guerreiros_jurados') {
+        ctx.fillRect(cx - 10, footY - 17 - bob, 7, 2.0);
+      }
     }
   }
 
@@ -689,21 +1061,54 @@ function drawSoldierFigure(
     ctx.fillStyle = faction.tunic;
     ctx.fillRect(cx - 6, footY - 19 - bob, 12, 7);
   } else {
-    ctx.fillStyle = faction.tunic;
+    ctx.fillStyle =
+      unitType === 'batalhao_sagrado'
+        ? '#F2EEE2'
+        : unitType === 'guarda_pretoriana'
+          ? '#6E1535'
+          : faction.tunic;
     ctx.fillRect(cx - 6, footY - 30 - bob, 12, 18);
     // Pteruges skirt trim for Mediterranean heavy troops
-    if (faction.id === 'rome' || faction.id === 'macedon' || faction.id === 'seleucid') {
-      ctx.fillStyle = '#E5D8B8';
+    if (
+      faction.id === 'rome' ||
+      faction.id === 'macedon' ||
+      faction.id === 'seleucid' ||
+      unitType === 'batalhao_sagrado'
+    ) {
+      ctx.fillStyle = unitType === 'guarda_pretoriana' ? '#F2CE6B' : '#E5D8B8';
       ctx.fillRect(cx - 5.5, footY - 16 - bob, 11, 3.5);
     }
-    if (unitType === 'legionarios' || unitType === 'infantaria_pesada' || unitType === 'lanceiros') {
+    if (
+      unitType === 'legionarios' ||
+      unitType === 'infantaria_pesada' ||
+      unitType === 'lanceiros' ||
+      unitType === 'guarda_pretoriana' ||
+      unitType === 'batalhao_sagrado' ||
+      unitType === 'guerreiros_jurados'
+    ) {
       const ag = ctx.createLinearGradient(cx - 6, footY - 30 - bob, cx + 6, footY - 17 - bob);
-      ag.addColorStop(0, faction.metalHi);
-      ag.addColorStop(0.5, faction.metal);
-      ag.addColorStop(1, faction.metalDark);
+      if (unitType === 'guarda_pretoriana' || unitType === 'batalhao_sagrado') {
+        ag.addColorStop(0, '#F5DE8F');
+        ag.addColorStop(0.5, '#CFA03E');
+        ag.addColorStop(1, '#7A571A');
+      } else {
+        ag.addColorStop(0, faction.metalHi);
+        ag.addColorStop(0.5, faction.metal);
+        ag.addColorStop(1, faction.metalDark);
+      }
       ctx.fillStyle = ag;
       ctx.fillRect(cx - 6, footY - 30 - bob, 12, 13);
-      if (faction.id === 'rome' && unitType === 'legionarios') {
+      if (unitType === 'guarda_pretoriana') {
+        // Muscular bronze-gold cuirass embossing
+        ctx.strokeStyle = '#6E4C14';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(cx - 4.5, footY - 25 - bob);
+        ctx.lineTo(cx + 4.5, footY - 25 - bob);
+        ctx.moveTo(cx, footY - 29 - bob);
+        ctx.lineTo(cx, footY - 20 - bob);
+        ctx.stroke();
+      } else if (faction.id === 'rome' && unitType === 'legionarios') {
         // Horizontal lorica segmentata bands
         ctx.strokeStyle = '#554E46';
         ctx.lineWidth = 0.8;
@@ -712,6 +1117,14 @@ function drawSoldierFigure(
           ctx.moveTo(cx - 6, footY - by - bob);
           ctx.lineTo(cx + 6, footY - by - bob);
           ctx.stroke();
+        }
+      } else if (unitType === 'guerreiros_jurados') {
+        // Textured Celtic chainmail rings
+        ctx.fillStyle = 'rgba(255, 250, 232, 0.35)';
+        for (let my = 28; my >= 20; my -= 3) {
+          for (let mx = -4; mx <= 3; mx += 3) {
+            ctx.fillRect(cx + mx + (my % 2), footY - my - bob, 1.4, 1.4);
+          }
         }
       }
       if (faction.id === 'seleucid') {
@@ -741,19 +1154,56 @@ function drawSoldierFigure(
     ctx.fillRect(cx - 4.8, footY - 35.8 - bob, 9.6, 1.5);
   } else {
     const hg = ctx.createLinearGradient(cx - 5, footY - 39 - bob, cx + 5, footY - 33 - bob);
-    hg.addColorStop(0, faction.metalHi);
-    hg.addColorStop(1, faction.metalDark);
+    if (
+      unitType === 'guarda_pretoriana' ||
+      unitType === 'batalhao_sagrado' ||
+      unitType === 'guerreiros_jurados'
+    ) {
+      hg.addColorStop(0, '#F7E199');
+      hg.addColorStop(1, '#8C641E');
+    } else {
+      hg.addColorStop(0, faction.metalHi);
+      hg.addColorStop(1, faction.metalDark);
+    }
     ctx.fillStyle = hg;
     ctx.beginPath();
     ctx.arc(cx, footY - 35 - bob, 5.0, Math.PI, 0);
     ctx.closePath();
     ctx.fill();
     // Cheek guards
-    ctx.fillRect(cx + 2.5, footY - 35 - bob, 2.3, 4);
+    ctx.fillRect(cx + 2.5, footY - 35 - bob, 2.3, unitType === 'batalhao_sagrado' ? 5.2 : 4);
   }
 
   // Distinctive helmet crests / horns / plumes
-  if (unitType === 'legionarios') {
+  if (unitType === 'guarda_pretoriana') {
+    // Tall imperial purple-crimson crest
+    ctx.fillStyle = '#8F1940';
+    ctx.beginPath();
+    ctx.ellipse(cx - 0.5, footY - 42.5 - bob, 7.6, 3.6, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#F2CE6B';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  } else if (unitType === 'batalhao_sagrado') {
+    // Flowing turquoise-blue Corinthian plume
+    ctx.fillStyle = '#2C8BAE';
+    ctx.beginPath();
+    ctx.ellipse(cx - 1.2, footY - 42 - bob, 6.8, 3.0, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#F2CE6B';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  } else if (unitType === 'guerreiros_jurados') {
+    // Iconic golden horned/winged Celtic helmet
+    ctx.strokeStyle = '#F5DF96';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, footY - 37.5 - bob);
+    ctx.quadraticCurveTo(cx - 11.5, footY - 44.5 - bob, cx - 5.5, footY - 47.5 - bob);
+    ctx.moveTo(cx + 4, footY - 37.5 - bob);
+    ctx.quadraticCurveTo(cx + 11.5, footY - 44.5 - bob, cx + 5.5, footY - 47.5 - bob);
+    ctx.stroke();
+  } else if (unitType === 'legionarios') {
     ctx.fillStyle = '#B82121';
     ctx.beginPath();
     ctx.ellipse(cx - 0.5, footY - 41.5 - bob, 6.2, 2.8, -0.08, 0, Math.PI * 2);
@@ -777,12 +1227,24 @@ function drawSoldierFigure(
 
   // === TESTUDO (Interlocked Shield Roof & Wall!) ===
   if (pose === 'testudo') {
+    const isPraet = unitType === 'guarda_pretoriana';
+    const isSacred = unitType === 'batalhao_sagrado';
     const sg = ctx.createLinearGradient(cx - 11, footY - 31, cx + 11, footY - 8);
-    sg.addColorStop(0, '#BC2E2E');
-    sg.addColorStop(0.5, faction.primary);
-    sg.addColorStop(1, faction.primaryDark);
+    if (isPraet) {
+      sg.addColorStop(0, '#9E1F46');
+      sg.addColorStop(0.5, '#6C1333');
+      sg.addColorStop(1, '#3D091D');
+    } else if (isSacred) {
+      sg.addColorStop(0, '#FFFFFF');
+      sg.addColorStop(0.6, '#E8DFCA');
+      sg.addColorStop(1, '#C9BE9F');
+    } else {
+      sg.addColorStop(0, '#BC2E2E');
+      sg.addColorStop(0.5, faction.primary);
+      sg.addColorStop(1, faction.primaryDark);
+    }
     ctx.fillStyle = sg;
-    ctx.strokeStyle = faction.shieldRim;
+    ctx.strokeStyle = isPraet || isSacred ? '#F2CE6B' : faction.shieldRim;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.roundRect(cx - 11, footY - 29, 22, 20, 2);
@@ -791,9 +1253,9 @@ function drawSoldierFigure(
     drawShieldEmblem(ctx, faction, cx, footY - 19, 0.95);
     // Overhead overlapping roof shield
     const tg = ctx.createLinearGradient(cx - 12, footY - 41, cx + 12, footY - 30);
-    tg.addColorStop(0, faction.metalHi);
-    tg.addColorStop(0.3, faction.primary);
-    tg.addColorStop(1, faction.primaryDark);
+    tg.addColorStop(0, isPraet ? '#F5DA82' : faction.metalHi);
+    tg.addColorStop(0.3, isPraet ? '#7D173A' : isSacred ? '#F2EEE2' : faction.primary);
+    tg.addColorStop(1, isPraet ? '#3D091D' : isSacred ? '#C9BE9F' : faction.primaryDark);
     ctx.fillStyle = tg;
     ctx.beginPath();
     ctx.moveTo(cx - 13, footY - 30);
@@ -837,18 +1299,19 @@ function drawSoldierFigure(
   }
 
   if (isSpear) {
-    // Macedonian Sarissa (ultra-long angled pike!) vs regular spear
+    // Macedonian Sarissa (ultra-long angled pike!), Sacred Band hoplite spear, or regular spear
     const isSarissa = faction.id === 'macedon';
-    const len = isSarissa ? 33 : 22;
+    const isSacred = unitType === 'batalhao_sagrado';
+    const len = isSarissa ? 33 : isSacred ? 27 : 22;
     const tipY = isStrike ? footY - 25 : isWindup ? footY - 34 : isSarissa ? footY - 36 : footY - 40;
     ctx.strokeStyle = '#5E3D1E';
-    ctx.lineWidth = isSarissa ? 2.1 : 1.9;
+    ctx.lineWidth = isSarissa || isSacred ? 2.1 : 1.9;
     ctx.beginPath();
     ctx.moveTo(cx - 9, footY - 18 - bob);
     ctx.lineTo(cx + len + lunge, tipY - bob);
     ctx.stroke();
     // Iron leaf spearhead
-    ctx.fillStyle = '#F2EDE2';
+    ctx.fillStyle = isSacred ? '#F5DE8F' : '#F2EDE2';
     ctx.beginPath();
     ctx.moveTo(cx + len + lunge, tipY - bob);
     ctx.lineTo(cx + len + 5 + lunge, tipY - bob + (isStrike ? 1 : -2));
@@ -867,25 +1330,29 @@ function drawSoldierFigure(
     ctx.beginPath();
     ctx.arc(cx + 16 + lunge, isStrike ? footY - 28 - bob : footY - 36 - bob, 1.8, 0, Math.PI * 2);
     ctx.fill();
-  } else if (unitType === 'legionarios' && (pose === 'march0' || pose === 'march2')) {
-    // Roman legionary carrying pilum on march!
+  } else if (
+    (unitType === 'legionarios' || unitType === 'guarda_pretoriana') &&
+    (pose === 'march0' || pose === 'march2')
+  ) {
+    // Roman legionary / Praetorian carrying pilum on march!
     ctx.strokeStyle = '#6B4622';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(cx + 6, footY - 8 - bob);
     ctx.lineTo(cx + 9, footY - 41 - bob);
     ctx.stroke();
-    ctx.fillStyle = '#EAE4D8';
+    ctx.fillStyle = unitType === 'guarda_pretoriana' ? '#F5DE8F' : '#EAE4D8';
     ctx.fillRect(cx + 8.3, footY - 47 - bob, 1.5, 6);
   } else {
-    // Sword / Khopesh / Gladius
-    ctx.strokeStyle = faction.id === 'egypt' ? '#E8D594' : '#ECE8DF';
-    ctx.lineWidth = faction.id === 'gaul' ? 2.6 : 2.3;
+    // Sword / Khopesh / Gladius / Broad Celtic blade
+    ctx.strokeStyle =
+      faction.id === 'egypt' || unitType === 'guarda_pretoriana' ? '#F2DF98' : '#ECE8DF';
+    ctx.lineWidth = unitType === 'guerreiros_jurados' ? 3.0 : faction.id === 'gaul' ? 2.6 : 2.3;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(cx + 4.5, footY - 22 - bob);
     ctx.lineTo(
-      cx + (isStrike ? 17 : isWindup ? 9 : 13),
+      cx + (unitType === 'guerreiros_jurados' ? (isStrike ? 20 : isWindup ? 10 : 16) : isStrike ? 17 : isWindup ? 9 : 13),
       isStrike ? footY - 24 - bob : isWindup ? footY - 39 - bob : footY - 34 - bob,
     );
     ctx.stroke();
@@ -1179,15 +1646,22 @@ function drawBattleTree(
 
 export function getUnitFrameSize(unitType: UnitTypeId): { w: number; h: number } {
   if (unitType === 'elefantes_guerra') return { w: 82, h: 68 };
+  if (unitType === 'carros_guerra') return { w: 78, h: 60 };
   if (unitType === 'maquinas_cerco') return { w: 76, h: 62 };
-  if (unitType === 'cavalaria') return { w: 64, h: 56 };
-  if (unitType === 'lanceiros') return { w: 60, h: 56 };
+  if (
+    unitType === 'cavalaria' ||
+    unitType === 'companheiros_reais' ||
+    unitType === 'catafractarios'
+  ) {
+    return { w: 64, h: 56 };
+  }
+  if (unitType === 'lanceiros' || unitType === 'batalhao_sagrado') return { w: 60, h: 56 };
   return { w: 48, h: 54 };
 }
 
 export function getUnitAnchorX(unitType: UnitTypeId, facingRight: boolean): number {
   const { w } = getUnitFrameSize(unitType);
-  if (unitType === 'lanceiros') {
+  if (unitType === 'lanceiros' || unitType === 'batalhao_sagrado') {
     return facingRight ? w * 0.38 : w * 0.62;
   }
   return w * 0.5;
@@ -1229,9 +1703,16 @@ export function registerBattleSprites(scene: Phaser.Scene): void {
 
   for (const fac of FACTIONS) {
     for (const ut of UNIT_TYPES) {
+      if (!UNIT_BY_ID[ut]?.factions.includes(fac.id)) continue;
       const { w, h } = getUnitFrameSize(ut);
       const poses: PoseId[] =
-        ut === 'cavalaria' || ut === 'elefantes_guerra' || ut === 'maquinas_cerco' || ut === 'arqueiros'
+        ut === 'cavalaria' ||
+        ut === 'companheiros_reais' ||
+        ut === 'carros_guerra' ||
+        ut === 'catafractarios' ||
+        ut === 'elefantes_guerra' ||
+        ut === 'maquinas_cerco' ||
+        ut === 'arqueiros'
           ? ['march0', 'march1', 'march2', 'march3', 'fight0', 'fight1', 'fallen']
           : ['march0', 'march1', 'march2', 'march3', 'fight0', 'fight1', 'testudo', 'fallen'];
 

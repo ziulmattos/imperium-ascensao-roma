@@ -13,7 +13,11 @@ import {
   applyDeploymentPreset,
   assignFrontLineTargets,
   computeLineFormationSlots,
+  isCavalryUnitType,
+  isMountedOrBeastType,
+  isSpearUnitType,
 } from './armyDeployment';
+import { hasActiveAbility, tickBattleAbilities } from './battleAbilities';
 import {
   applyMoraleAndRouting,
   calculateMeleeDamage,
@@ -94,12 +98,11 @@ function buildBattleUnit(
   sourceArmyId?: string,
 ): BattleUnit {
   const def = UNIT_BY_ID[unit.typeId];
-  const formation: FormationId =
-    unit.typeId === 'cavalaria' || unit.typeId === 'elefantes_guerra'
-      ? 'cunha'
-      : unit.typeId === 'lanceiros'
-        ? 'falange'
-        : 'linha';
+  const formation: FormationId = isMountedOrBeastType(unit.typeId)
+    ? 'cunha'
+    : isSpearUnitType(unit.typeId)
+      ? 'falange'
+      : 'linha';
 
   return {
     id: `${side}_${unit.id}`,
@@ -144,6 +147,8 @@ function buildBattleUnit(
     isGarrison,
     desiredFacing: side === 'player' ? 0 : Math.PI,
     groupMoveSpeed: null,
+    abilityCooldowns: {},
+    activeAbilities: [],
   };
 }
 
@@ -267,6 +272,8 @@ export function createBattleState(
     result: null,
     formationLock: true,
     deploymentPreset: 'acies',
+    playerHornCooldown: 0,
+    enemyHornCooldown: 0,
   };
 
   applyDeploymentPreset(battle, 'player', 'acies');
@@ -478,8 +485,8 @@ export function issueAttackOrder(battle: BattleState, unitIds: string[], targetU
     unit.targetUnitId = target.id;
     unit.groupMoveSpeed = null;
     unit.desiredFacing = null;
-    unit.isCharging = isCharge && (unit.typeId === 'cavalaria' || unit.typeId === 'elefantes_guerra');
-    if (isCharge && unit.typeId === 'cavalaria') unit.formation = 'cunha';
+    unit.isCharging = isCharge && isMountedOrBeastType(unit.typeId);
+    if (isCharge && isCavalryUnitType(unit.typeId)) unit.formation = 'cunha';
     if (unit.range === 0) {
       unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
         x: target.x,
@@ -513,14 +520,13 @@ export function issueAttackNearestOrder(battle: BattleState, unitIds: string[]):
 
     for (const unit of meleeUnits) {
       const chosen = targetMap.get(unit.id) ?? enemies[0];
-      const shouldCharge =
-        !syncSpeed && (unit.typeId === 'cavalaria' || unit.typeId === 'elefantes_guerra');
+      const shouldCharge = !syncSpeed && isMountedOrBeastType(unit.typeId);
       unit.order = shouldCharge ? 'charge' : 'attack';
       unit.targetUnitId = chosen.id;
       unit.isCharging = shouldCharge;
       unit.desiredFacing = null;
       unit.groupMoveSpeed = syncSpeed;
-      if (shouldCharge && unit.typeId === 'cavalaria') unit.formation = 'cunha';
+      if (shouldCharge && isCavalryUnitType(unit.typeId)) unit.formation = 'cunha';
       unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, {
         x: chosen.x,
         y: chosen.y,
@@ -668,10 +674,11 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
   const dt = clamp(rawDt, 0.001, 0.05) * battle.speedMultiplier;
   battle.elapsedTime += dt;
 
-  // Atualizar timers de flashes de combate
+  // Atualizar timers de flashes de combate e habilidades táticas
   battle.flashes = battle.flashes
     .map((f) => ({ ...f, timer: f.timer - dt }))
     .filter((f) => f.timer > 0);
+  tickBattleAbilities(battle, dt);
 
   // Atualizar IA periodicamente
   battle.aiDecisionTimer -= dt;
@@ -757,6 +764,17 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
       if (unit.attackCooldown <= 0) {
         unit.attackCooldown = unit.typeId === 'maquinas_cerco' ? 2.8 : 1.75;
         const dmg = calculateMissileDamage(battle, unit, target);
+        const isFire = hasActiveAbility(unit, 'flechas_incendiarias');
+        const kind =
+          unit.typeId === 'maquinas_cerco'
+            ? isFire
+              ? 'fire_stone'
+              : 'stone'
+            : unit.typeId === 'auxiliares'
+              ? 'javelin'
+              : isFire
+                ? 'fire_arrow'
+                : 'arrow';
         battle.projectiles.push({
           id: `proj_${battle.elapsedTime}_${unit.id}_${battle.projectiles.length}`,
           side: unit.side,
@@ -771,7 +789,7 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
           speed: unit.typeId === 'maquinas_cerco' ? 1.05 : unit.typeId === 'auxiliares' ? 2.1 : 1.9,
           damage: dmg,
           arcHeight: unit.typeId === 'maquinas_cerco' ? 95 : unit.typeId === 'auxiliares' ? 34 : 52,
-          kind: unit.typeId === 'maquinas_cerco' ? 'stone' : unit.typeId === 'auxiliares' ? 'javelin' : 'arrow',
+          kind,
         });
         unit.fatigue = clamp(unit.fatigue + 1.2 * weatherFatigue, 0, 100);
       }
@@ -871,7 +889,13 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
       const dy = dest.y - unit.y;
       const distLen = Math.hypot(dx, dy);
       if (distLen > 2) {
-        const rawSpeed = unit.speed * fDef.speedMod * (1 / Math.max(1, terrain.cost * 0.85));
+        let abilitySpeedMod = 1.0;
+        if (hasActiveAbility(unit, 'grito_guerra')) abilitySpeedMod *= 1.16;
+        if (hasActiveAbility(unit, 'investida_trovao')) abilitySpeedMod *= 1.32;
+        if (hasActiveAbility(unit, 'muralha_ferro')) abilitySpeedMod *= 0.65;
+
+        const rawSpeed =
+          unit.speed * fDef.speedMod * abilitySpeedMod * (1 / Math.max(1, terrain.cost * 0.85));
         const moveSpeed =
           unit.groupMoveSpeed != null ? Math.min(rawSpeed, unit.groupMoveSpeed) : rawSpeed;
         const step = Math.min(distLen, moveSpeed * dt);
@@ -933,13 +957,26 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
       const target = battle.units.find((u) => u.id === proj.targetUnitId && !u.isDestroyed && !u.isRetreated);
       if (target) {
         target.soldiers = Math.max(0, target.soldiers - proj.damage);
-        applyMoraleAndRouting(target, proj.kind === 'stone' ? 5.5 : 2.2, 1);
-        if (battle.flashes.length < 16) {
+        const moraleHit =
+          proj.kind === 'fire_stone'
+            ? 10.0
+            : proj.kind === 'stone'
+              ? 5.5
+              : proj.kind === 'fire_arrow'
+                ? 5.0
+                : 2.2;
+        applyMoraleAndRouting(target, moraleHit, 1);
+        if (battle.flashes.length < 18) {
           battle.flashes.push({
             x: target.x,
             y: target.y,
-            timer: 0.25,
-            color: proj.kind === 'stone' ? '#C9A227' : '#EAE2D3',
+            timer: proj.kind === 'fire_arrow' || proj.kind === 'fire_stone' ? 0.36 : 0.25,
+            color:
+              proj.kind === 'fire_arrow' || proj.kind === 'fire_stone'
+                ? '#FF9B3D'
+                : proj.kind === 'stone'
+                  ? '#C9A227'
+                  : '#EAE2D3',
           });
         }
         if (target.soldiers <= 0.5) {

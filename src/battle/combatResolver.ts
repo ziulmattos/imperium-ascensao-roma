@@ -1,5 +1,7 @@
 import { BALANCE, FORMATION_BY_ID, UNIT_BY_ID } from '@/core/dataRegistry';
 import { clamp } from '@/core/rng';
+import { isCavalryUnitType, isMountedOrBeastType } from './armyDeployment';
+import { hasActiveAbility } from './battleAbilities';
 import { getTerrainAt } from './battlePathfinding';
 import type { BattleState, BattleUnit } from '@/core/types';
 
@@ -54,23 +56,32 @@ export function calculateMeleeDamage(
     aTerrain.elevation > dTerrain.elevation + 0.15 ? 1 + BALANCE.battle.elevationBonus : 1.0;
 
   const forestCavPenalty =
-    attacker.typeId === 'cavalaria' && (aTerrain.inForest || dTerrain.inForest)
+    isCavalryUnitType(attacker.typeId) && (aTerrain.inForest || dTerrain.inForest)
       ? 1 - BALANCE.battle.forestCavalryPenalty
       : 1.0;
 
-  const isAttackerMountedOrBeast =
-    attacker.typeId === 'cavalaria' || attacker.typeId === 'elefantes_guerra';
-  const isDefenderMountedOrBeast =
-    defender.typeId === 'cavalaria' || defender.typeId === 'elefantes_guerra';
+  const isAttackerMountedOrBeast = isMountedOrBeastType(attacker.typeId);
+  const isDefenderMountedOrBeast = isMountedOrBeastType(defender.typeId);
 
   const bonusVs = aDef.bonusVs[defender.typeId] ?? aDef.bonusVs[dDef.category] ?? 1.0;
   let chargeMult = attacker.isCharging ? aForm.chargeMod * 1.45 : 1.0;
+  if (hasActiveAbility(attacker, 'investida_trovao') && attacker.isCharging) {
+    chargeMult *= 1.38;
+  }
   if (effectiveAngle === 'front' && dForm.antiCavalryMod && isAttackerMountedOrBeast) {
     chargeMult = 1 + (chargeMult - 1) * 0.25;
   }
 
   const attackerAntiCavBonus =
     aForm.antiCavalryMod && isDefenderMountedOrBeast ? 1.22 : 1.0;
+
+  const warcryMod = hasActiveAbility(attacker, 'grito_guerra')
+    ? attacker.typeId === 'guerreiros_jurados'
+      ? 1.38
+      : 1.28
+    : 1.0;
+  const thunderSustainedMod =
+    hasActiveAbility(attacker, 'investida_trovao') && !attacker.isCharging ? 1.24 : 1.0;
 
   const fatiguePenalty = 1 - clamp(attacker.fatigue / 240, 0, 0.35);
   const xpBonus = 1 + attacker.experience * 0.06;
@@ -85,6 +96,8 @@ export function calculateMeleeDamage(
     aForm.attackMod *
     bonusVs *
     attackerAntiCavBonus *
+    warcryMod *
+    thunderSustainedMod *
     angleMult *
     elevationMult *
     forestCavPenalty *
@@ -104,11 +117,14 @@ export function calculateMeleeDamage(
       ? Math.min(1.0, dForm.defenseMod)
       : dForm.defenseMod;
 
+  const ironWallDefMod = hasActiveAbility(defender, 'muralha_ferro') ? 1.4 : 1.0;
+
   const effectiveDefense = Math.max(
     4,
     defender.defense *
       directionalDefenseMod *
       defenderAntiCavMult *
+      ironWallDefMod *
       (1 + defender.experience * 0.04) *
       (1 - clamp(defender.fatigue / 300, 0, 0.25)),
   );
@@ -119,8 +135,13 @@ export function calculateMeleeDamage(
   let moraleDamage = casualties * 0.48;
   if (effectiveAngle === 'flank') moraleDamage += 6.5 * dt;
   if (effectiveAngle === 'rear') moraleDamage += 13 * dt;
-  if (attacker.typeId === 'elefantes_guerra') moraleDamage += 5.5 * dt;
+  if (attacker.typeId === 'elefantes_guerra' || attacker.typeId === 'carros_guerra') {
+    moraleDamage += 5.5 * dt;
+  }
   if (attacker.isCharging) moraleDamage += 7.5 * dt;
+  if (hasActiveAbility(defender, 'muralha_ferro')) {
+    moraleDamage *= 0.55;
+  }
   moraleDamage *= 100 / Math.max(50, defender.discipline + 25);
 
   return { casualties, moraleDamage, angle: effectiveAngle };
@@ -146,16 +167,26 @@ export function calculateMissileDamage(
   const bonusVs = aDef.bonusVs[defender.typeId] ?? aDef.bonusVs[dDef.category] ?? 1.0;
   const sideMod = attacker.side === 'player' ? battle.playerCombatMod : battle.enemyCombatMod;
 
+  let fireMod = 1.0;
+  if (hasActiveAbility(attacker, 'flechas_incendiarias')) {
+    fireMod = 1.3;
+    if (defender.typeId === 'elefantes_guerra' || defender.typeId === 'carros_guerra') {
+      fireMod *= 1.35;
+    }
+  }
+
   const base =
     attacker.attack *
     0.42 *
     (attacker.soldiers / Math.max(20, attacker.maxSoldiers)) *
     bonusVs *
+    fireMod *
     forestMod *
     weatherMod *
     sideMod;
 
-  return Math.max(1, base / Math.max(0.75, dForm.missileDefenseMod));
+  const ironWallMissileMod = hasActiveAbility(defender, 'muralha_ferro') ? 1.35 : 1.0;
+  return Math.max(1, base / Math.max(0.75, dForm.missileDefenseMod * ironWallMissileMod));
 }
 
 export function applyMoraleAndRouting(unit: BattleUnit, moraleLoss: number, dt: number): void {

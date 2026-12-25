@@ -85,6 +85,12 @@
 - [x] Criar `BattleMinimap.tsx`, integrar prévia dourada de arraste de linha, seleção dinâmica ajustada à coorte, `Shift+Clique` e barra de presets em `BattleHUD.tsx` / `BattleScene.ts`
 - [x] Validar screenshots visuais (`screenshots/pacote2/`), barras `depth 7`, Playwright E2E (`1280×712` a `3840×2160`, `2.1m`, 0 erros) e deploy no GitHub Pages
 
+### Pacote 3 — Unidades de Elite Exclusivas, Habilidades Táticas Ativas & Polimento Visual (`v0.6.0`)
+- [x] Corrigir rótulo `FLORESTA` no topo pré-batalha, anti-colisão real de labels flutuantes em `BattleScene.ts`, fallback `bannerError` em `BattleReportModal.tsx` e posição de `ToastContainer.tsx` acima do rodapé em batalha
+- [x] Adicionar 6 unidades de elite exclusivas (`guarda_pretoriana`, `batalhao_sagrado`, `guerreiros_jurados`, `companheiros_reais`, `carros_guerra` com foices, `catafractarios`) em `units.json`, `createInitialState.ts`, `battleSpriteFactory.ts` (atlas filtrado: 52 pares `<= 2048px`), `RomanIcons.tsx` e `TerritoryDrawer.tsx`
+- [x] Criar `src/battle/battleAbilities.ts` e integrar 6 habilidades ativas (`salva_pilos` `1`, `grito_guerra` `2`, `muralha_ferro` `3`, `flechas_incendiarias` `4`, `investida_trovao` `5`, `tocar_cornu` `T`) em `combatResolver.ts`, `battleEngine.ts`, `battleAI.ts`, `gameStore.ts`, `BattleScene.ts` (auras/projéteis incendiários) e `BattleHUD.tsx`
+- [x] Adicionar testes unitários em `military.test.ts` e `battle.test.ts` (`33/33` passando), inspecionar screenshots (`screenshots/pacote3/`), validar `tsc`, `build`, varredura de emojis (`0`), Playwright E2E (`1/1`, `2.0m`) e preparar deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

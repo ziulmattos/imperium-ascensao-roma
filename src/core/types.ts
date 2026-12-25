@@ -41,7 +41,26 @@ export type UnitTypeId =
   | 'lanceiros'
   | 'auxiliares'
   | 'elefantes_guerra'
-  | 'maquinas_cerco';
+  | 'maquinas_cerco'
+  | 'guarda_pretoriana'
+  | 'batalhao_sagrado'
+  | 'guerreiros_jurados'
+  | 'companheiros_reais'
+  | 'carros_guerra'
+  | 'catafractarios';
+
+export type BattleAbilityId =
+  | 'salva_pilos'
+  | 'grito_guerra'
+  | 'muralha_ferro'
+  | 'flechas_incendiarias'
+  | 'investida_trovao'
+  | 'tocar_cornu';
+
+export interface ActiveUnitAbility {
+  id: BattleAbilityId;
+  remaining: number;
+}
 
 export type FormationId =
   | 'linha'
@@ -156,6 +175,8 @@ export interface UnitDefinition {
   upkeep: number;
   recruitTurns: number;
   factions: FactionId[];
+  exclusiveFaction?: FactionId;
+  abilities?: BattleAbilityId[];
   bonusVs: Partial<Record<UnitTypeId | string, number>>;
   description: string;
 }
@@ -492,6 +513,8 @@ export interface BattleUnit {
   isGarrison?: boolean;
   desiredFacing?: number | null;
   groupMoveSpeed?: number | null;
+  abilityCooldowns?: Partial<Record<BattleAbilityId, number>>;
+  activeAbilities?: ActiveUnitAbility[];
 }
 
 export interface BattleProjectile {
@@ -508,7 +531,7 @@ export interface BattleProjectile {
   speed: number;
   damage: number;
   arcHeight: number;
-  kind: 'arrow' | 'javelin' | 'stone';
+  kind: 'arrow' | 'fire_arrow' | 'javelin' | 'stone' | 'fire_stone';
 }
 
 export interface BattleCombatFlash {
@@ -572,6 +595,8 @@ export interface BattleState {
   result: BattleResult | null;
   formationLock: boolean;
   deploymentPreset: DeploymentPresetId;
+  playerHornCooldown: number;
+  enemyHornCooldown: number;
 }
 
 export interface SaveSlotMeta {

@@ -1,13 +1,30 @@
 import { BALANCE } from '@/core/dataRegistry';
 import { clamp } from '@/core/rng';
-import type { BattleState, BattleUnit, DeploymentPresetId, Vec2 } from '@/core/types';
+import type { BattleState, BattleUnit, DeploymentPresetId, UnitTypeId, Vec2 } from '@/core/types';
+
+export function isCavalryUnitType(typeId: UnitTypeId): boolean {
+  return (
+    typeId === 'cavalaria' ||
+    typeId === 'companheiros_reais' ||
+    typeId === 'carros_guerra' ||
+    typeId === 'catafractarios'
+  );
+}
+
+export function isMountedOrBeastType(typeId: UnitTypeId): boolean {
+  return isCavalryUnitType(typeId) || typeId === 'elefantes_guerra';
+}
+
+export function isSpearUnitType(typeId: UnitTypeId): boolean {
+  return typeId === 'lanceiros' || typeId === 'batalhao_sagrado';
+}
 
 export function isRangedSupport(unit: BattleUnit): boolean {
   return unit.range > 0;
 }
 
 export function isCavalryWing(unit: BattleUnit): boolean {
-  return unit.typeId === 'cavalaria';
+  return isCavalryUnitType(unit.typeId);
 }
 
 export function isFrontLine(unit: BattleUnit): boolean {
@@ -15,19 +32,19 @@ export function isFrontLine(unit: BattleUnit): boolean {
 }
 
 /**
- * Ordena a infantaria de frente colocando tropas de choque/pesadas no centro
+ * Ordena a infantaria de frente colocando tropas de choque/pesadas/elite no centro
  * e lanceiros/leves nas bordas da linha principal.
  */
 function sortFrontCenterOut(units: BattleUnit[]): BattleUnit[] {
   const priority = (u: BattleUnit): number => {
     if (u.typeId === 'elefantes_guerra') return 0;
-    if (u.typeId === 'legionarios') return 1;
-    if (u.typeId === 'infantaria_pesada') return 2;
-    if (u.typeId === 'infantaria_leve') return 3;
-    return 4; // lanceiros nas pontas para proteger contra cavalaria
+    if (u.typeId === 'guarda_pretoriana' || u.typeId === 'guerreiros_jurados') return 1;
+    if (u.typeId === 'legionarios') return 2;
+    if (u.typeId === 'infantaria_pesada') return 3;
+    if (u.typeId === 'infantaria_leve') return 4;
+    return 5; // lanceiros e batalhao sagrado nas pontas para proteger contra cavalaria
   };
   const sorted = [...units].sort((a, b) => priority(a) - priority(b));
-  // Distribui alternadamente do centro para fora: [c0, c1, c2, c3, c4] -> [c4, c2, c0, c1, c3]
   const arranged: BattleUnit[] = new Array(sorted.length);
   let left = Math.floor((sorted.length - 1) / 2);
   let right = left + 1;
@@ -137,12 +154,11 @@ export function applyDeploymentPreset(
     const halfSpan1 = ((firstLine.length - 1) * stepY) / 2;
     firstLine.forEach((u, idx) => {
       const y = centerY - halfSpan1 + idx * stepY;
-      const form =
-        u.typeId === 'lanceiros'
-          ? 'falange'
-          : u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'
-            ? 'cunha'
-            : 'linha';
+      const form = isSpearUnitType(u.typeId)
+        ? 'falange'
+        : isMountedOrBeastType(u.typeId)
+          ? 'cunha'
+          : 'linha';
       place(u, frontX, y, form);
     });
 
@@ -150,12 +166,11 @@ export function applyDeploymentPreset(
     const stagger = secondLine.length === firstLine.length ? stepY * 0.45 : 0;
     secondLine.forEach((u, idx) => {
       const y = centerY - halfSpan2 + idx * stepY + (idx % 2 === 0 ? -stagger * 0.4 : stagger * 0.4);
-      const form =
-        u.typeId === 'lanceiros'
-          ? 'falange'
-          : u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'
-            ? 'cunha'
-            : 'reserva_estrategica';
+      const form = isSpearUnitType(u.typeId)
+        ? 'falange'
+        : isMountedOrBeastType(u.typeId)
+          ? 'cunha'
+          : 'reserva_estrategica';
       place(u, frontX - dir * 74, y, form);
     });
 
@@ -170,12 +185,11 @@ export function applyDeploymentPreset(
     const halfSpan = ((mainLine.length - 1) * stepY) / 2;
     mainLine.forEach((u, idx) => {
       const y = centerY - halfSpan + idx * stepY;
-      const form =
-        u.typeId === 'lanceiros'
-          ? 'falange'
-          : u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'
-            ? 'cunha'
-            : 'defensiva';
+      const form = isSpearUnitType(u.typeId)
+        ? 'falange'
+        : isMountedOrBeastType(u.typeId)
+          ? 'cunha'
+          : 'defensiva';
       place(u, frontX, y, form);
     });
     placeRangedBehind(frontX - dir * 68);
@@ -193,14 +207,13 @@ export function applyDeploymentPreset(
       const y = centerY - halfSpan + idx * stepY;
       const curveX = (36 - Math.abs(norm) * Math.abs(norm) * 64) * dir;
       const isEdge = mainLine.length >= 3 && Math.abs(norm) >= 0.72;
-      const form =
-        u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'
-          ? 'cunha'
-          : u.typeId === 'lanceiros'
-            ? 'falange'
-            : isEdge
-              ? 'flancos_reforcados'
-              : 'linha';
+      const form = isMountedOrBeastType(u.typeId)
+        ? 'cunha'
+        : isSpearUnitType(u.typeId)
+          ? 'falange'
+          : isEdge
+            ? 'flancos_reforcados'
+            : 'linha';
       place(u, frontX + curveX, y, form);
     });
     placeRangedBehind(frontX - dir * 72);
@@ -214,12 +227,11 @@ export function applyDeploymentPreset(
   const halfSpan = ((mainLine.length - 1) * stepY) / 2;
   mainLine.forEach((u, idx) => {
     const y = centerY - halfSpan + idx * stepY;
-    const form =
-      u.typeId === 'lanceiros'
-        ? 'falange'
-        : u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'
-          ? 'cunha'
-          : 'linha';
+    const form = isSpearUnitType(u.typeId)
+      ? 'falange'
+      : isMountedOrBeastType(u.typeId)
+        ? 'cunha'
+        : 'linha';
     place(u, frontX, y, form);
   });
   placeRangedBehind(frontX - dir * 72);

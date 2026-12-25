@@ -3,17 +3,26 @@ import {
   ArcherIcon,
   FlankIcon,
   FlagIcon,
+  FlameIcon,
   GladiusIcon,
+  HornIcon,
   PauseIcon,
   PlayIcon,
   ScutumIcon,
   UnitIcon,
 } from '@/components/icons/RomanIcons';
 import { BattleMinimap } from './BattleMinimap';
+import { isMountedOrBeastType } from '@/battle/armyDeployment';
+import {
+  BATTLE_ABILITY_DEFS,
+  UNIT_ABILITY_ORDER,
+  getUnitAbilities,
+  getUnitAbilityCooldown,
+} from '@/battle/battleAbilities';
 import { FACTION_BY_ID, FORMATION_DEFS } from '@/core/dataRegistry';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
-import type { DeploymentPresetId } from '@/core/types';
+import type { BattleAbilityId, DeploymentPresetId } from '@/core/types';
 
 const SPEEDS: Array<0.5 | 1 | 2 | 3> = [0.5, 1, 2, 3];
 const PRESETS: DeploymentPresetId[] = ['acies', 'triplex_acies', 'falange_cerrada', 'meia_lua'];
@@ -35,6 +44,8 @@ export function BattleHUD() {
   const commandChargeUnits = useGameStore((s) => s.commandChargeUnits);
   const commandFireVolley = useGameStore((s) => s.commandFireVolley);
   const commandRetreatUnits = useGameStore((s) => s.commandRetreatUnits);
+  const triggerUnitAbility = useGameStore((s) => s.triggerUnitAbility);
+  const triggerCommanderHorn = useGameStore((s) => s.triggerCommanderHorn);
 
   const [showCombatTip, setShowCombatTip] = useState(true);
 
@@ -58,9 +69,16 @@ export function BattleHUD() {
   const sum = Math.max(1, playerTotal + enemyTotal);
   const playerShare = (playerTotal / sum) * 100;
 
-  const hasAliveRanged = playerUnits.some((u) => !u.isDestroyed && !u.isRetreated && !u.isRouting && u.range > 0);
-  const hasAliveCavalry = playerUnits.some(
-    (u) => !u.isDestroyed && !u.isRetreated && !u.isRouting && (u.typeId === 'cavalaria' || u.typeId === 'elefantes_guerra'),
+  const activePlayerUnits = playerUnits.filter((u) => !u.isDestroyed && !u.isRetreated && !u.isRouting);
+  const selectedUnits = activePlayerUnits.filter((u) => selectedIds.includes(u.id));
+  const abilityPool = selectedUnits.length > 0 ? selectedUnits : activePlayerUnits;
+
+  const hasAliveRanged = activePlayerUnits.some((u) => u.range > 0);
+  const hasAliveCavalry = activePlayerUnits.some((u) => isMountedOrBeastType(u.typeId));
+  const hornCd = Math.ceil(battle.playerHornCooldown ?? 0);
+
+  const availableAbilities: BattleAbilityId[] = UNIT_ABILITY_ORDER.filter((abId) =>
+    abilityPool.some((u) => getUnitAbilities(u).includes(abId)),
   );
 
   const handleUnitCardClick = (unitId: string, shiftKey: boolean) => {
@@ -198,15 +216,15 @@ export function BattleHUD() {
         </div>
       )}
 
-      {/* Painel Inferior de Unidades, 10 Formações e Ordens */}
+      {/* Painel Inferior de Unidades, 10 Formações, Ordens e Habilidades Ativas */}
       <footer
         data-testid="battle-bottom-bar"
-        className="fixed bottom-0 left-0 right-0 z-30 surface-warroom border-t-2 border-bronze-600 px-3 py-2 flex flex-col gap-1.5"
+        className="fixed bottom-0 left-0 right-0 z-30 surface-warroom border-t-2 border-bronze-600 px-3 py-1.5 flex flex-col gap-1"
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           {/* Formações (10) */}
           <div className="flex items-center gap-1 flex-wrap">
-            <span className="font-display text-[10px] uppercase text-gold-400 mr-0.5">
+            <span className="font-display text-[9.5px] uppercase text-gold-400 mr-0.5">
               {ptBR.battle.formationsTitle}:
             </span>
             {FORMATION_DEFS.map((f) => {
@@ -218,7 +236,7 @@ export function BattleHUD() {
                   type="button"
                   data-testid={`btn-formation-${f.id}`}
                   onClick={() => changeSelectedFormation(f.id)}
-                  className={`px-1.5 xl:px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] font-semibold uppercase rounded-sm border transition ${
+                  className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-semibold uppercase rounded-sm border transition ${
                     isActive
                       ? 'bg-imperial-800 text-gold-300 border-gold-400'
                       : 'btn-bronze'
@@ -237,7 +255,7 @@ export function BattleHUD() {
               type="button"
               data-testid="btn-toggle-formation-lock"
               onClick={toggleFormationLock}
-              className={`px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] font-bold uppercase rounded-sm border transition flex items-center gap-1 ${
+              className={`px-2 py-0.5 text-[9.5px] xl:text-[10px] font-bold uppercase rounded-sm border transition flex items-center gap-1 ${
                 battle.formationLock
                   ? 'bg-imperial-800 text-gold-300 border-gold-400'
                   : 'btn-bronze opacity-75'
@@ -255,7 +273,7 @@ export function BattleHUD() {
                   playerUnits.filter((u) => !u.isDestroyed && !u.isRetreated).map((u) => u.id),
                 )
               }
-              className="btn-bronze px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] uppercase rounded-sm"
+              className="btn-bronze px-2 py-0.5 text-[9.5px] xl:text-[10px] uppercase rounded-sm"
             >
               {ptBR.battle.selectAll}
             </button>
@@ -263,7 +281,7 @@ export function BattleHUD() {
               type="button"
               data-testid="btn-order-attack"
               onClick={commandAttackNearest}
-              className="btn-imperial px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] font-bold uppercase rounded-sm flex items-center gap-1"
+              className="btn-imperial px-2 py-0.5 text-[9.5px] xl:text-[10px] font-bold uppercase rounded-sm flex items-center gap-1"
             >
               <GladiusIcon size={11} />
               {ptBR.battle.orders.attackNearest}
@@ -272,7 +290,7 @@ export function BattleHUD() {
               type="button"
               data-testid="btn-order-defend"
               onClick={commandDefendUnits}
-              className="btn-bronze px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1"
+              className="btn-bronze px-2 py-0.5 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1"
             >
               <ScutumIcon size={11} />
               {ptBR.battle.orders.defend}
@@ -281,7 +299,7 @@ export function BattleHUD() {
               type="button"
               data-testid="btn-order-flank"
               onClick={commandFlankUnits}
-              className="btn-bronze px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1"
+              className="btn-bronze px-2 py-0.5 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1"
             >
               <FlankIcon size={11} />
               {ptBR.battle.orders.flank}
@@ -291,7 +309,7 @@ export function BattleHUD() {
               data-testid="btn-order-charge"
               onClick={commandChargeUnits}
               disabled={!hasAliveCavalry}
-              className={`px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] font-bold uppercase rounded-sm transition ${
+              className={`px-2 py-0.5 text-[9.5px] xl:text-[10px] font-bold uppercase rounded-sm transition ${
                 hasAliveCavalry
                   ? 'btn-bronze border-gold-400/80 text-gold-300 hover:bg-imperial-800'
                   : 'btn-bronze opacity-45'
@@ -305,7 +323,7 @@ export function BattleHUD() {
               data-testid="btn-order-fire-arrows"
               onClick={commandFireVolley}
               disabled={!hasAliveRanged}
-              className="btn-bronze px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1"
+              className="btn-bronze px-2 py-0.5 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1"
             >
               <ArcherIcon size={11} />
               {ptBR.battle.orders.fireArrows}
@@ -314,13 +332,77 @@ export function BattleHUD() {
               type="button"
               data-testid="btn-order-retreat"
               onClick={commandRetreatUnits}
-              className="btn-bronze px-2 py-0.5 xl:py-1 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1 hover:bg-imperial-800"
+              className="btn-bronze px-2 py-0.5 text-[9.5px] xl:text-[10px] uppercase rounded-sm flex items-center gap-1 hover:bg-imperial-800"
             >
               <FlagIcon size={11} />
               {ptBR.battle.orders.retreat}
             </button>
           </div>
         </div>
+
+        {/* Faixa de Habilidades Táticas Ativas durante o Combate */}
+        {battle.phase === 'active' && (
+          <div className="flex items-center gap-1.5 flex-wrap border-t border-bronze-800/70 pt-1">
+            <span className="font-display text-[9.5px] uppercase text-gold-400 mr-0.5">
+              {ptBR.battle.abilitiesTitle}:
+            </span>
+            <button
+              type="button"
+              data-testid="btn-ability-tocar_cornu"
+              disabled={hornCd > 0}
+              onClick={triggerCommanderHorn}
+              title={BATTLE_ABILITY_DEFS.tocar_cornu.description}
+              className={`px-2 py-0.5 text-[9.5px] xl:text-[10px] font-bold uppercase rounded-sm border transition flex items-center gap-1 ${
+                hornCd > 0
+                  ? 'btn-bronze opacity-50'
+                  : 'bg-imperial-900 text-gold-300 border-gold-400 hover:bg-imperial-800'
+              }`}
+            >
+              <HornIcon size={11} />
+              {hornCd > 0 ? `Cornu (${hornCd}s)` : ptBR.battle.hornReady}
+            </button>
+            {availableAbilities.map((abId) => {
+              const def = BATTLE_ABILITY_DEFS[abId];
+              const eligible = abilityPool.filter((u) => getUnitAbilities(u).includes(abId));
+              const readyCount = eligible.filter((u) => getUnitAbilityCooldown(u, abId) <= 0).length;
+              const minCd = Math.ceil(
+                Math.min(...eligible.map((u) => getUnitAbilityCooldown(u, abId))),
+              );
+              const activeRemaining = eligible.reduce((max, u) => {
+                const hit = u.activeAbilities?.find((a) => a.id === abId);
+                return hit ? Math.max(max, Math.ceil(hit.remaining)) : max;
+              }, 0);
+              const isActive = activeRemaining > 0;
+              return (
+                <button
+                  key={abId}
+                  type="button"
+                  data-testid={`btn-ability-${abId}`}
+                  disabled={readyCount === 0}
+                  onClick={() => triggerUnitAbility(abId)}
+                  title={def.description}
+                  className={`px-2 py-0.5 text-[9.5px] xl:text-[10px] font-semibold uppercase rounded-sm border transition flex items-center gap-1 ${
+                    isActive
+                      ? 'bg-imperial-800 text-gold-200 border-gold-300 animate-pulse'
+                      : readyCount === 0
+                        ? 'btn-bronze opacity-50'
+                        : 'btn-bronze border-gold-500/70 text-ivory-100 hover:bg-imperial-800'
+                  }`}
+                >
+                  {abId === 'flechas_incendiarias' && <FlameIcon size={11} />}
+                  <span>
+                    {def.shortName} ({def.hotkey})
+                    {isActive
+                      ? ` • ${activeRemaining}s`
+                      : readyCount === 0 && Number.isFinite(minCd) && minCd > 0
+                        ? ` (${minCd}s)`
+                        : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Cartões das Unidades Romanas (Shift+Clique para seleção múltipla) */}
         <div className="flex items-center gap-2 overflow-x-auto roman-scroll pb-0.5">
@@ -329,6 +411,9 @@ export function BattleHUD() {
             const hpPct = u.initialSoldiers > 0 ? Math.max(0, (u.soldiers / u.initialSoldiers) * 100) : 0;
             const moralePct = u.maxMorale > 0 ? Math.max(0, (u.morale / u.maxMorale) * 100) : 0;
             const inactive = u.isDestroyed || u.isRetreated;
+            const activeBadge = u.activeAbilities && u.activeAbilities[0]
+              ? BATTLE_ABILITY_DEFS[u.activeAbilities[0].id]?.shortName
+              : null;
             return (
               <button
                 key={u.id}
@@ -336,7 +421,7 @@ export function BattleHUD() {
                 data-testid={`battle-unit-card-${u.id}`}
                 disabled={inactive}
                 onClick={(e) => handleUnitCardClick(u.id, e.shiftKey)}
-                className={`min-w-[140px] xl:min-w-[148px] px-2.5 py-1.5 rounded-sm border text-left transition shrink-0 ${
+                className={`min-w-[140px] xl:min-w-[152px] px-2.5 py-1 rounded-sm border text-left transition shrink-0 ${
                   inactive
                     ? 'bg-warroom-950/60 border-bronze-900 opacity-55'
                     : selected
@@ -351,7 +436,7 @@ export function BattleHUD() {
                   </span>
                   <span>{Math.round(u.soldiers)}</span>
                 </div>
-                <div className="h-1.5 w-full bg-warroom-950 mt-1 rounded-xs overflow-hidden">
+                <div className="h-1.5 w-full bg-warroom-950 mt-0.5 rounded-xs overflow-hidden">
                   <div className="h-full bg-imperial-500" style={{ width: `${hpPct}%` }} />
                 </div>
                 <div className="h-1 w-full bg-warroom-950 mt-0.5 rounded-xs overflow-hidden">
@@ -360,9 +445,14 @@ export function BattleHUD() {
                     style={{ width: `${moralePct}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-marble-400 flex justify-between mt-0.5">
-                  <span>{FORMATION_DEFS.find((f) => f.id === u.formation)?.name}</span>
-                  <span>
+                <div className="text-[10px] text-marble-400 flex justify-between items-center gap-1 mt-0.5">
+                  <span className="truncate">
+                    {FORMATION_DEFS.find((f) => f.id === u.formation)?.name}
+                    {activeBadge && !inactive && !u.isRouting && (
+                      <span className="ml-1 text-gold-300 font-semibold">• {activeBadge}</span>
+                    )}
+                  </span>
+                  <span className="shrink-0">
                     {u.isDestroyed
                       ? ptBR.battle.destroyed
                       : u.isRetreated
