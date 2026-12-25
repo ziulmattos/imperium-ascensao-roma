@@ -1,5 +1,21 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.9.0] — 2026-12-25 — Elevação Gráfica Total War HD dos Soldados e Unidades de Batalha
+### Miniaturas Históricas Pintadas em Alta Definição (`scripts/build-hd-unit-atlas.py`, `public/assets/sprites/hd_units_atlas.webp`, `hd_units_atlas.json`)
+- **Atlas único WebP `2048×1604` (`708 KB`, 124 quadros, zero halos verdes)** empacotando miniaturas realistas no estilo *Total War: Rome II* com ângulo isométrico 3/4, iluminação solar superior esquerda e recorte alfa via BFS exterior + *despill* + segmentação por componentes conectados 2D (preservando lanças, arcos, cordas e a pedra do onagro):
+  - **10 pranchas nativas de Roma**: *Guarda Pretoriana* (`march`/`fight`/`testudo`), *Legionários* em *lorica segmentata* (`march`/`fight`/`testudo`), *Infantaria Pesada* republicana (`march`/`fight`/`testudo`), *Infantaria Leve (Vélites)* com pele de lobo, *Lanceiros (Triários)*, *Arqueiros (Sagittarii)*, *Auxiliares* com dardos *veruta*, *Cavalaria (Equites)*, *Máquinas de Cerco (Onagro)* com artilheiro, e Comando (*Centurião* com *phaleræ* + *Aquilifer* com pele de leão e estandarte *SPQR*).
+  - **4 pranchas nativas rivais**: *Elefantes de Guerra* de Cartago (com torre *howdah*), *Batalhão Sagrado* (escudo branco de Tanit), *Guerreiros Jurados* gauleses (torque dourado e escudo hexagonal) e *Carros de Guerra* egípcios com foices de bronze.
+  - **Derivações HD preservando luminância (HSV)**: recoloração seletiva das classes compartilhadas para as 5 facções rivais (sem alterar pele, metal ou madeira) e 3 derivações exclusivas (*Companheiros Reais* em cavalo negro/púrpura real, *Catafractários Reais* em barda metálica aço-bronze/âmbar, e *Falangitas* helenísticos macedônios/selêucidas) devido ao limite temporário da quota de geração de imagem.
+
+### Integração WebGL, Sombras de Contato e Animação Cinética (`BootScene.ts`, `battleSpriteFactory.ts`, `units.json`, `BattleScene.ts`)
+- **`BootScene.ts`**: pré-carregamento do atlas `hd_units_atlas` (`.webp` + `.json` em formato TexturePacker JSON Hash).
+- **`battleSpriteFactory.ts`**: exportação de `HD_UNITS_ATLAS_KEY`, `getHdSoldierFrameName`, `getHdOfficerFrameName`, `getHdBannerFrameName`, `getHdUnitRenderScale` e `getHdShadowMetrics` (mantendo o atlas procedural legado como fallback e para projéteis/VFX/árvores).
+- **`units.json`**: recalibração apenas de `visualSoldiers` (`32` legionários, `30` pretorianos/lanceiros, `28` pesada/leve/jurados, `26` auxiliares, `24` arqueiros, `16` cavalarias, `8` carros, `6` elefantes, `4` máquinas de cerco) mantendo todos os atributos de combate inalterados.
+- **`BattleScene.ts`**: pool reutilizável `unitSpritePool` (1 único *batch* WebGL na `depth 6`), camada de sombras ovais direcionais `shadowGraphics` (`depth 5.5`), animação cinética por soldado (salto/inclinação na marcha, estocada e alternância `march`/`fight` no corpo a corpo, pose de disparo à distância, `testudo`, balanço ao vento do *Aquilifer*) e carimbo de baixas realistas via `fallenStampImg` separado de `decalStampImg`.
+
+### Verificações
+- `npx tsc --noEmit`: 0 erros • Vitest: **8/8 arquivos, 43/43 testes passando** • Build de produção limpo (`hd_units_atlas.webp` `708 KB` + `.json` `44 KB`) • Varredura de emojis: `0` ocorrências • QA visual (`00_cutout_contact_sheet.png`, `soldados_romanos_catalogo.png`, close-up em **Zama**, **Pidna**, **Nilo** e `1280×712`): zero halos verdes, zero overflow, zero erros de console/página/HTTP • Playwright E2E executado antes do deploy.
+
 ## [0.8.0] — 2026-12-25 — Plano de Batalha Estratégico Pré-Batalha (Conselho de Guerra)
 ### Estratégias por Arma, Doutrinas de Abertura e Rotas Planejadas (`types.ts`, `battlePlan.ts`, `battleEngine.ts`, `historicalBattleEngine.ts`, `gameStore.ts`)
 - **Novo módulo puro `src/battle/battlePlan.ts`** (compatível com Campanha e Batalhas Históricas):

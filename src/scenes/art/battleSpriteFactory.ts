@@ -3,8 +3,67 @@ import { UNIT_BY_ID } from '@/core/dataRegistry';
 import type { FactionId, UnitTypeId } from '@/core/types';
 
 export const BATTLE_ATLAS_KEY = 'battle_sprites_atlas';
+export const HD_UNITS_ATLAS_KEY = 'hd_units_atlas';
 
 export type PoseId = 'march0' | 'march1' | 'march2' | 'march3' | 'fight0' | 'fight1' | 'testudo' | 'fallen';
+
+const HD_TESTUDO_UNITS: ReadonlySet<UnitTypeId> = new Set([
+  'guarda_pretoriana',
+  'legionarios',
+  'infantaria_pesada',
+]);
+
+export function getHdSoldierFrameName(
+  factionId: FactionId,
+  unitType: UnitTypeId,
+  pose: PoseId,
+): string {
+  if (pose === 'testudo' && HD_TESTUDO_UNITS.has(unitType)) {
+    return `hd_${factionId}_${unitType}_testudo`;
+  }
+  if (pose === 'fight0' || pose === 'fight1' || pose === 'fallen') {
+    return `hd_${factionId}_${unitType}_fight`;
+  }
+  return `hd_${factionId}_${unitType}_march`;
+}
+
+export function getHdOfficerFrameName(factionId: FactionId): string {
+  return `hd_${factionId}_officer`;
+}
+
+export function getHdBannerFrameName(factionId: FactionId): string {
+  return `hd_${factionId}_banner`;
+}
+
+export function getHdUnitRenderScale(unitType: UnitTypeId, factionId?: FactionId): number {
+  if (unitType === 'elefantes_guerra') return 0.50;
+  if (unitType === 'carros_guerra' || unitType === 'maquinas_cerco') return 0.42;
+  if (
+    unitType === 'cavalaria' ||
+    unitType === 'companheiros_reais' ||
+    unitType === 'catafractarios'
+  ) {
+    return 0.38;
+  }
+  if (unitType === 'lanceiros' && (factionId === 'macedon' || factionId === 'seleucid')) {
+    return 0.35;
+  }
+  return 0.32;
+}
+
+export function getHdShadowMetrics(unitType: UnitTypeId): { rx: number; ry: number } {
+  if (unitType === 'elefantes_guerra') return { rx: 34, ry: 14 };
+  if (unitType === 'carros_guerra') return { rx: 28, ry: 11 };
+  if (unitType === 'maquinas_cerco') return { rx: 26, ry: 10 };
+  if (
+    unitType === 'cavalaria' ||
+    unitType === 'companheiros_reais' ||
+    unitType === 'catafractarios'
+  ) {
+    return { rx: 22, ry: 9 };
+  }
+  return { rx: 13, ry: 5.5 };
+}
 
 interface FactionPalette {
   id: FactionId;

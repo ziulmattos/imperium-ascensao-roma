@@ -107,6 +107,13 @@
 - [x] Atualizar `pt-BR.ts` e `BattleHUD.tsx` com painel compacto `battle-war-plan-panel` (`w-max max-w-[calc(100vw-464px)]`) e selos nos cartões de unidade
 - [x] Adicionar `src/tests/battlePlan.test.ts`, estender `e2e/imperium.spec.ts`, validar `tsc`, Vitest (`8/8`, `43/43`), build, emojis (`0`), screenshots (`screenshots/battle_plan/`), E2E (`2/2` em `2.5m`) e deploy no GitHub Pages
 
+### Elevação Gráfica Total War HD das Tropas (`v0.9.0`)
+- [x] Gerar 14 pranchas mestras em estilo *Total War: Rome II* sobre fundo `#00FF00` (10 romanas completas + Elefantes de Cartago, Batalhão Sagrado, Guerreiros Jurados e Carros de Guerra egípcios)
+- [x] Criar `scripts/build-hd-unit-atlas.py` (BFS exterior, limpeza de bolsões neon, *despill* verde, segmentação 2D CC, recoloração HSV preservando luminância e 3 derivações HD: Companheiros Reais, Catafractários e Falangitas)
+- [x] Gerar `public/assets/sprites/hd_units_atlas.webp` (`2048×1604`, `708 KB`, 124 quadros) e `hd_units_atlas.json`, validando `00_cutout_contact_sheet.png` sem halos
+- [x] Integrar `hd_units_atlas` em `BootScene.ts`, `battleSpriteFactory.ts`, `units.json` (apenas `visualSoldiers`) e `BattleScene.ts` (`unitSpritePool`, `shadowGraphics`, animação cinética e `fallenStampImg`)
+- [x] Atualizar `soldados_romanos.md`, inspecionar Zama/Pidna/Nilo/`1280×712`, validar `tsc`, Vitest (`43/43`), build, emojis (`0`), E2E Playwright e deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

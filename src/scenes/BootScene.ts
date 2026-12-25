@@ -17,6 +17,11 @@ export class BootScene extends Phaser.Scene {
     this.load.image('battle_terrain_hills', './assets/images/battle_terrain_hills.jpg');
     this.load.image('battle_terrain_forest', './assets/images/battle_terrain_forest.jpg');
     this.load.image('battle_terrain_desert', './assets/images/battle_terrain_desert.jpg');
+    this.load.atlas(
+      'hd_units_atlas',
+      './assets/sprites/hd_units_atlas.webp',
+      './assets/sprites/hd_units_atlas.json',
+    );
   }
 
   create(): void {

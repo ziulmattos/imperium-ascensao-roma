@@ -7,7 +7,13 @@ import { stepBattleSimulation } from '@/battle/battleEngine';
 import { useGameStore } from '@/store/gameStore';
 import {
   BATTLE_ATLAS_KEY,
+  HD_UNITS_ATLAS_KEY,
   getBannerFrameName,
+  getHdBannerFrameName,
+  getHdOfficerFrameName,
+  getHdShadowMetrics,
+  getHdSoldierFrameName,
+  getHdUnitRenderScale,
   getOfficerFrameName,
   getSoldierFrameName,
   getUnitAnchorX,
@@ -49,8 +55,11 @@ export class BattleScene extends Phaser.Scene {
   private riverAnimGraphics!: Phaser.GameObjects.Graphics;
   private decalRT!: Phaser.GameObjects.RenderTexture;
   private decalStampImg!: Phaser.GameObjects.Image;
+  private fallenStampImg?: Phaser.GameObjects.Image;
   private overlayGraphics!: Phaser.GameObjects.Graphics;
+  private shadowGraphics!: Phaser.GameObjects.Graphics;
   private unitBlitter!: Phaser.GameObjects.Blitter;
+  private unitSpritePool: Phaser.GameObjects.Image[] = [];
   private barGraphics!: Phaser.GameObjects.Graphics;
   private fxBlitter!: Phaser.GameObjects.Blitter;
   private weatherGraphics!: Phaser.GameObjects.Graphics;
@@ -111,6 +120,8 @@ export class BattleScene extends Phaser.Scene {
     this.seenProjectileIds.clear();
     this.routingLabels.clear();
     this.flashLabels.clear();
+    this.unitSpritePool = [];
+    this.fallenStampImg = undefined;
     this.isMarquee = false;
     this.isLineDrag = false;
     this.draggingDeployUnitId = null;
@@ -155,6 +166,9 @@ export class BattleScene extends Phaser.Scene {
     // 3. RenderTexture persistente no solo para baixas, crateras, lanças e flechas cravadas
     this.decalRT = this.add.renderTexture(0, 0, fw, fh).setOrigin(0, 0).setDepth(3);
     this.decalStampImg = this.make.image({ x: 0, y: 0, key: BATTLE_ATLAS_KEY, add: false });
+    if (this.textures.exists(HD_UNITS_ATLAS_KEY)) {
+      this.fallenStampImg = this.make.image({ x: 0, y: 0, key: HD_UNITS_ATLAS_KEY, add: false });
+    }
 
     // 4. Seleção, alcance de disparo, linhas de ordem, destino e barras de efetivo/moral
     this.overlayGraphics = this.add.graphics().setDepth(4);
@@ -165,7 +179,10 @@ export class BattleScene extends Phaser.Scene {
       this.spawnBattleTrees(battle);
     }
 
-    // 6. Blitter em lote único para centenas de soldados, oficiais, estandartes e Signifers (1 draw call WebGL!)
+    // 5.5. Sombras de contato suaves direcionais sob cada soldado HD
+    this.shadowGraphics = this.add.graphics().setDepth(5.5);
+
+    // 6. Blitter fallback (usado apenas se hd_units_atlas não estiver carregado)
     this.unitBlitter = this.add.blitter(0, 0, BATTLE_ATLAS_KEY).setDepth(6);
     // 6.5. Barras de efetivo/moral sempre visíveis sobre coortes próximas
     this.barGraphics = this.add.graphics().setDepth(7);
@@ -214,8 +231,12 @@ export class BattleScene extends Phaser.Scene {
       this.scale.off('resize', this.resizeHandler);
       for (const lbl of this.terrainLabels) lbl.destroy();
       this.terrainLabels = [];
+      for (const spr of this.unitSpritePool) spr.destroy();
+      this.unitSpritePool = [];
       this.unitSoldierOffsets.clear();
       this.decalStampImg?.destroy();
+      this.fallenStampImg?.destroy();
+      this.fallenStampImg = undefined;
     });
   }
 
@@ -775,6 +796,7 @@ export class BattleScene extends Phaser.Scene {
     rg.clear();
     wg.clear();
     lo.clear();
+    this.shadowGraphics.clear();
     this.unitBlitter.clear();
     this.fxBlitter.clear();
 
@@ -929,7 +951,22 @@ export class BattleScene extends Phaser.Scene {
       ox: number;
       oy: number;
     }
+    interface HdDrawItem {
+      x: number;
+      y: number;
+      sortY: number;
+      frame: string;
+      scale: number;
+      flipX: boolean;
+      rot: number;
+      shadowRx: number;
+      shadowRy: number;
+    }
+    const useHd = this.textures.exists(HD_UNITS_ATLAS_KEY);
+    const hdAtlasTex = useHd ? this.textures.get(HD_UNITS_ATLAS_KEY) : null;
+    const sg = this.shadowGraphics;
     const drawQueue: DrawItem[] = [];
+    const hdDrawQueue: HdDrawItem[] = [];
     const lerpRate = Math.min(1, dt * 6.5);
     const pulse = 0.65 + Math.sin(this.animTime * 5) * 0.35;
 
@@ -945,14 +982,34 @@ export class BattleScene extends Phaser.Scene {
       if (prevCount !== undefined && aliveVisualCount < prevCount) {
         const diff = Math.min(4, prevCount - aliveVisualCount);
         const facingRight = Math.cos(unit.facing) >= 0;
-        const fallenFrame = getSoldierFrameName(unit.factionId, unit.typeId, 'fallen', facingRight);
-        this.decalStampImg.setFrame(fallenFrame);
-        this.decalStampImg.setOrigin(0.5, 0.78);
-        this.decalStampImg.setAlpha(0.88);
-        for (let k = 0; k < diff; k++) {
-          const sx = unit.x + (Math.random() - 0.5) * 44;
-          const sy = unit.y + (Math.random() - 0.5) * 28;
-          this.decalRT.draw(this.decalStampImg, sx, sy);
+        if (useHd && this.fallenStampImg && hdAtlasTex) {
+          const hdFallenFrame = getHdSoldierFrameName(unit.factionId, unit.typeId, 'fight0');
+          if (hdAtlasTex.has(hdFallenFrame)) {
+            const fScale = getHdUnitRenderScale(unit.typeId, unit.factionId) * 0.88;
+            this.fallenStampImg
+              .setFrame(hdFallenFrame)
+              .setOrigin(0.5, 0.62)
+              .setScale(fScale)
+              .setFlipX(!facingRight)
+              .setRotation(facingRight ? -1.42 : 1.42)
+              .setTint(0xa89d8e)
+              .setAlpha(0.84);
+            for (let k = 0; k < diff; k++) {
+              const sx = unit.x + (Math.random() - 0.5) * 44;
+              const sy = unit.y + (Math.random() - 0.5) * 26;
+              this.decalRT.draw(this.fallenStampImg, sx, sy);
+            }
+          }
+        } else {
+          const fallenFrame = getSoldierFrameName(unit.factionId, unit.typeId, 'fallen', facingRight);
+          this.decalStampImg.setFrame(fallenFrame);
+          this.decalStampImg.setOrigin(0.5, 0.78);
+          this.decalStampImg.setAlpha(0.88);
+          for (let k = 0; k < diff; k++) {
+            const sx = unit.x + (Math.random() - 0.5) * 44;
+            const sy = unit.y + (Math.random() - 0.5) * 28;
+            this.decalRT.draw(this.decalStampImg, sx, sy);
+          }
         }
       }
       this.lastVisualCount.set(unit.id, aliveVisualCount);
@@ -1047,6 +1104,8 @@ export class BattleScene extends Phaser.Scene {
       const targetOffsetsRaw = getFormationOffsets(unit.formation, aliveVisualCount);
       const facingRight = Math.cos(unit.facing) >= 0;
       const fSize = getUnitFrameSize(unit.typeId);
+      const hdScale = getHdUnitRenderScale(unit.typeId, unit.factionId);
+      const hdShadow = getHdShadowMetrics(unit.typeId);
       const isUnitMoving = unit.waypoints.length > 0 && !unit.isEngaged;
       const isRangedFiring = unit.range > 0 && unit.attackCooldown > 1.1;
       const canTestudo =
@@ -1100,32 +1159,78 @@ export class BattleScene extends Phaser.Scene {
 
         const isTransitioning = moveDist > 2.2;
         const isMoving = isUnitMoving || isTransitioning;
-        const bob = Math.sin(unit.animPhase + i * 0.85) * (unit.isEngaged ? 1.5 : isMoving ? 1.1 : 0.35);
-        const sx = unit.x + cur.x;
-        const sy = unit.y + cur.y + bob;
-
-        let pose: PoseId;
-        if (canTestudo) {
-          pose = 'testudo';
-        } else if (unit.isEngaged || isRangedFiring) {
-          pose = Math.floor(this.animTime * 4.5 + i * 0.6) % 2 === 0 ? 'fight0' : 'fight1';
-        } else if (isMoving) {
-          const m = (marchIdx + (i % 4)) % 4;
-          pose = (`march${m}` as PoseId);
-        } else {
-          pose = i % 2 === 0 ? 'march0' : 'march2';
-        }
-
         const soldierFacingRight = unit.formation === 'orbis' ? cur.x >= 0 : facingRight;
-        const anchorX = getUnitAnchorX(unit.typeId, soldierFacingRight);
-        const frame = getSoldierFrameName(unit.factionId, unit.typeId, pose, soldierFacingRight);
-        drawQueue.push({
-          x: sx,
-          y: sy,
-          frame,
-          ox: anchorX,
-          oy: fSize.h - 8,
-        });
+        const dir = soldierFacingRight ? 1 : -1;
+
+        if (useHd && hdAtlasTex) {
+          const kinPhase = unit.animPhase + i * 0.95;
+          let pose: PoseId = 'march0';
+          let kx = 0;
+          let ky = 0;
+          let kRot = 0;
+
+          if (canTestudo) {
+            pose = 'testudo';
+            ky = isMoving ? -Math.abs(Math.sin(kinPhase)) * 1.2 : 0;
+            kRot = isMoving ? Math.sin(kinPhase) * 0.018 : 0;
+          } else if (unit.isEngaged) {
+            const strikeWave = Math.sin(this.animTime * 7.2 + i * 1.15);
+            pose = strikeWave > -0.15 ? 'fight0' : 'march0';
+            const lunge = Math.max(0, strikeWave);
+            kx = dir * lunge * 3.5;
+            ky = -Math.abs(strikeWave) * 1.1;
+            kRot = dir * 0.075 * lunge;
+          } else if (isRangedFiring) {
+            pose = 'fight0';
+            kRot = dir * 0.025;
+          } else if (isMoving) {
+            pose = 'march0';
+            ky = -Math.abs(Math.sin(kinPhase)) * 2.5;
+            kRot = Math.sin(kinPhase) * 0.042;
+          } else {
+            pose = 'march0';
+            kRot = Math.sin(this.animTime * 1.4 + i * 0.7) * 0.012;
+          }
+
+          const frame = getHdSoldierFrameName(unit.factionId, unit.typeId, pose);
+          hdDrawQueue.push({
+            x: unit.x + cur.x + kx,
+            y: unit.y + cur.y + ky,
+            sortY: unit.y + cur.y,
+            frame,
+            scale: hdScale,
+            flipX: !soldierFacingRight,
+            rot: kRot,
+            shadowRx: hdShadow.rx,
+            shadowRy: hdShadow.ry,
+          });
+        } else {
+          const bob = Math.sin(unit.animPhase + i * 0.85) * (unit.isEngaged ? 1.5 : isMoving ? 1.1 : 0.35);
+          const sx = unit.x + cur.x;
+          const sy = unit.y + cur.y + bob;
+
+          let pose: PoseId;
+          if (canTestudo) {
+            pose = 'testudo';
+          } else if (unit.isEngaged || isRangedFiring) {
+            pose = Math.floor(this.animTime * 4.5 + i * 0.6) % 2 === 0 ? 'fight0' : 'fight1';
+          } else if (isMoving) {
+            const m = (marchIdx + (i % 4)) % 4;
+            pose = (`march${m}` as PoseId);
+          } else {
+            pose = i % 2 === 0 ? 'march0' : 'march2';
+          }
+
+          const anchorX = getUnitAnchorX(unit.typeId, soldierFacingRight);
+          const frame = getSoldierFrameName(unit.factionId, unit.typeId, pose, soldierFacingRight);
+          drawQueue.push({
+            x: sx,
+            y: sy,
+            frame,
+            ox: anchorX,
+            oy: fSize.h - 8,
+          });
+        }
       }
 
       // Auras visuais sutis de habilidades táticas ativas
@@ -1172,32 +1277,60 @@ export class BattleScene extends Phaser.Scene {
         unit.typeId !== 'maquinas_cerco'
       ) {
         const offRot = rotateOffset({ x: 18, y: 14 }, unit.facing);
-        const offFrame = getOfficerFrameName(
-          unit.factionId,
-          (Math.floor(this.animTime * 2.8 + unit.x * 0.01) % 2) as 0 | 1,
-          facingRight,
-        );
-        drawQueue.push({
-          x: unit.x + offRot.x,
-          y: unit.y + offRot.y * 0.65,
-          frame: offFrame,
-          ox: 26,
-          oy: 50,
-        });
+        if (useHd && hdAtlasTex) {
+          hdDrawQueue.push({
+            x: unit.x + offRot.x,
+            y: unit.y + offRot.y * 0.65,
+            sortY: unit.y + offRot.y * 0.65 + 1,
+            frame: getHdOfficerFrameName(unit.factionId),
+            scale: 0.35,
+            flipX: !facingRight,
+            rot: Math.sin(this.animTime * 2.4 + unit.y * 0.03) * 0.03,
+            shadowRx: 14,
+            shadowRy: 6,
+          });
+        } else {
+          const offFrame = getOfficerFrameName(
+            unit.factionId,
+            (Math.floor(this.animTime * 2.8 + unit.x * 0.01) % 2) as 0 | 1,
+            facingRight,
+          );
+          drawQueue.push({
+            x: unit.x + offRot.x,
+            y: unit.y + offRot.y * 0.65,
+            frame: offFrame,
+            ox: 26,
+            oy: 50,
+          });
+        }
       }
 
-      // Porta-Estandarte (Signifer) + bandeira animada em 4 quadros
-      const bannerFrame = getBannerFrameName(
-        unit.factionId,
-        (Math.floor(this.animTime * 5.2 + unit.x * 0.02) % 4) as 0 | 1 | 2 | 3,
-      );
-      drawQueue.push({
-        x: unit.x,
-        y: unit.y - 2,
-        frame: bannerFrame,
-        ox: 12,
-        oy: 61,
-      });
+      // Porta-Estandarte (Aquilifer / Signifer) + bandeira SPQR
+      if (useHd && hdAtlasTex) {
+        hdDrawQueue.push({
+          x: unit.x,
+          y: unit.y - 2,
+          sortY: unit.y - 1,
+          frame: getHdBannerFrameName(unit.factionId),
+          scale: 0.37,
+          flipX: !facingRight,
+          rot: Math.sin(this.animTime * 3.6 + unit.x * 0.03) * 0.045,
+          shadowRx: 13,
+          shadowRy: 5.5,
+        });
+      } else {
+        const bannerFrame = getBannerFrameName(
+          unit.factionId,
+          (Math.floor(this.animTime * 5.2 + unit.x * 0.02) % 4) as 0 | 1 | 2 | 3,
+        );
+        drawQueue.push({
+          x: unit.x,
+          y: unit.y - 2,
+          frame: bannerFrame,
+          ox: 12,
+          oy: 61,
+        });
+      }
 
       // Barras compactas de efetivo/moral posicionadas abaixo da última fileira real (depth 7)
       const barW = 48;
@@ -1235,12 +1368,40 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Ordenar globalmente por Y para profundidade 2.5D exata (1 único draw call WebGL!)
-    const atlasTex = this.textures.get(BATTLE_ATLAS_KEY);
-    drawQueue.sort((a, b) => a.y - b.y);
-    for (const item of drawQueue) {
-      if (atlasTex.has(item.frame)) {
-        this.unitBlitter.create(item.x - item.ox, item.y - item.oy, item.frame);
+    // Ordenar globalmente por Y para profundidade 2.5D exata (1 único batch WebGL!)
+    if (useHd && hdAtlasTex) {
+      hdDrawQueue.sort((a, b) => a.sortY - b.sortY);
+      sg.fillStyle(0x140d07, 0.30);
+      let used = 0;
+      for (const item of hdDrawQueue) {
+        if (!hdAtlasTex.has(item.frame)) continue;
+        sg.fillEllipse(item.x + 3, item.sortY + 1, item.shadowRx * 2, item.shadowRy * 2);
+        let spr = this.unitSpritePool[used];
+        if (!spr) {
+          spr = this.add.image(item.x, item.y, HD_UNITS_ATLAS_KEY, item.frame);
+          spr.setOrigin(0.5, 0.96).setDepth(6);
+          this.unitSpritePool.push(spr);
+        } else {
+          spr.setFrame(item.frame);
+        }
+        spr
+          .setPosition(item.x, item.y)
+          .setScale(item.scale)
+          .setFlipX(item.flipX)
+          .setRotation(item.rot)
+          .setVisible(true);
+        used++;
+      }
+      for (let i = used; i < this.unitSpritePool.length; i++) {
+        this.unitSpritePool[i].setVisible(false);
+      }
+    } else {
+      const atlasTex = this.textures.get(BATTLE_ATLAS_KEY);
+      drawQueue.sort((a, b) => a.y - b.y);
+      for (const item of drawQueue) {
+        if (atlasTex.has(item.frame)) {
+          this.unitBlitter.create(item.x - item.ox, item.y - item.oy, item.frame);
+        }
       }
     }
 
