@@ -208,4 +208,91 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
       `Console errors: ${consoleErrors.join('\n')}\nFailed URLs: ${failedUrls.join('\n')}`,
     ).toHaveLength(0);
   });
+
+  test('módulo avulso de Batalhas Históricas: filtros, responsividade, combate, relatório e replay', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const failedUrls: string[] = [];
+    const pageErrors: string[] = [];
+
+    page.on('response', (res) => {
+      if (res.status() >= 400) {
+        failedUrls.push(`${res.status()} ${res.url()}`);
+      }
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const text = msg.text();
+        if (!text.includes('fonts.googleapis.com') && !text.includes('fonts.gstatic.com')) {
+          consoleErrors.push(text);
+        }
+      }
+    });
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    await page.goto('/');
+    await expect(page.getByTestId('btn-historical-battles')).toBeVisible();
+    await page.getByTestId('btn-historical-battles').click();
+    await expect(page.getByTestId('historical-battles-screen')).toBeVisible();
+    await expect(page.getByTestId('historical-progress-badge')).toContainText('0 / 8');
+
+    // Filtros por potência e seleção de Zama / Nilo
+    await page.getByTestId('btn-filter-faction-carthage').click();
+    await expect(page.getByTestId('historical-battle-card-zama_202')).toBeVisible();
+    await page.getByTestId('historical-battle-card-zama_202').click();
+    await expect(page.getByText('Públio Cornélio Cipião Africano')).toBeVisible();
+
+    await page.getByTestId('btn-filter-faction-all').click();
+    await page.getByTestId('historical-battle-card-nilo_47').click();
+    await expect(page.getByTestId('btn-launch-historical-battle')).toBeVisible();
+
+    // Checagem responsiva sem overflow horizontal (1280x712, 1920x1080, 3440x1440)
+    for (const vp of [
+      { width: 1280, height: 712 },
+      { width: 1920, height: 1080 },
+      { width: 3440, height: 1440 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(200);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(hasOverflow).toBe(false);
+      await expect(page.getByTestId('btn-launch-historical-battle')).toBeVisible();
+    }
+
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.getByTestId('btn-hist-diff-recruta').click();
+    await page.getByTestId('btn-launch-historical-battle').click();
+    await expect(page.getByTestId('battle-top-bar')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('battle-top-bar')).toContainText('Batalha do Nilo');
+    await expect(page.getByTestId('btn-exit-historical-battle')).toBeVisible();
+
+    await page.getByTestId('btn-start-battle').click();
+    await expect(page.getByTestId('btn-ability-tocar_cornu')).toBeVisible();
+
+    // Retirada total abre relatório histórico com Desfecho Histórico e Jogar Novamente
+    await page.getByTestId('btn-order-select-all').click();
+    await page.getByTestId('btn-order-retreat').click();
+    await expect(page.getByTestId('modal-battle-report')).toBeVisible();
+    await expect(page.getByText('Desfecho Histórico')).toBeVisible();
+
+    // Replay reinicia BattleScene limpo
+    await page.getByTestId('btn-replay-historical').click();
+    await expect(page.getByTestId('modal-battle-report')).toHaveCount(0);
+    await expect(page.getByTestId('btn-start-battle')).toBeVisible();
+
+    // Sair de volta ao catálogo e menu principal
+    await page.getByTestId('btn-exit-historical-battle').click();
+    await expect(page.getByTestId('historical-battles-screen')).toBeVisible();
+    await page.getByTestId('btn-back-to-menu').click();
+    await expect(page.getByTestId('main-menu-screen')).toBeVisible();
+
+    expect(pageErrors, `Page errors: ${pageErrors.join('\n')}`).toHaveLength(0);
+    expect(
+      consoleErrors,
+      `Console errors: ${consoleErrors.join('\n')}\nFailed URLs: ${failedUrls.join('\n')}`,
+    ).toHaveLength(0);
+  });
 });

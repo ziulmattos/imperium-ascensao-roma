@@ -6,6 +6,7 @@ import { useGameStore } from '@/store/gameStore';
 export function BattleReportModal() {
   const result = useGameStore((s) => s.lastBattleResult);
   const concludeBattleAndReturn = useGameStore((s) => s.concludeBattleAndReturn);
+  const replayHistoricalBattle = useGameStore((s) => s.replayHistoricalBattle);
   const [bannerError, setBannerError] = useState(false);
 
   useEffect(() => {
@@ -14,13 +15,38 @@ export function BattleReportModal() {
 
   if (!result) return null;
 
-  const outcomeLine = result.territoryConquered
-    ? formatText(ptBR.battle.territoryCaptured, { name: result.territoryName })
-    : result.territoryLost
-      ? formatText(ptBR.battle.territoryLost, { name: result.territoryName })
-      : result.playerWon
-        ? formatText(ptBR.battle.territoryDefended, { name: result.territoryName })
-        : formatText(ptBR.battle.attackRepulsed, { name: result.territoryName });
+  const isHistorical = Boolean(result.historicalBattleId && result.historicalMeta);
+  const histMeta = result.historicalMeta;
+
+  const outcomeLine =
+    isHistorical && histMeta
+      ? formatText(
+          result.playerWon ? ptBR.historical.victoryLine : ptBR.historical.defeatLine,
+          {
+            title: histMeta.title,
+            year: histMeta.yearLabel,
+            commander: result.playerWon ? histMeta.playerCommander : histMeta.enemyCommander,
+          },
+        )
+      : result.territoryConquered
+        ? formatText(ptBR.battle.territoryCaptured, { name: result.territoryName })
+        : result.territoryLost
+          ? formatText(ptBR.battle.territoryLost, { name: result.territoryName })
+          : result.playerWon
+            ? formatText(ptBR.battle.territoryDefended, { name: result.territoryName })
+            : formatText(ptBR.battle.attackRepulsed, { name: result.territoryName });
+
+  const initialSoldiers = Math.max(
+    1,
+    result.playerInitialSoldiers ?? result.playerSurvivors + result.playerLosses,
+  );
+  const survivorsPct = Math.round((result.playerSurvivors / initialSoldiers) * 100);
+  const difficultyLabel =
+    histMeta?.difficulty === 'consul'
+      ? 'Cônsul'
+      : histMeta?.difficulty === 'recruta'
+        ? 'Recruta'
+        : 'Legado';
 
   const bannerImg = result.playerWon
     ? './assets/images/victory_triumph.jpg'
@@ -54,7 +80,7 @@ export function BattleReportModal() {
         </div>
 
         <div className="p-6 relative z-10">
-          <div className="grid grid-cols-2 gap-4 mb-5">
+          <div className="grid grid-cols-2 gap-4 mb-4">
             <div className="surface-parchment p-4 rounded-sm border-t-4 border-t-imperial-700">
               <h3 className="font-display text-xs uppercase font-bold text-imperial-800 mb-2">
                 Legiões de Roma
@@ -80,28 +106,74 @@ export function BattleReportModal() {
             </div>
           </div>
 
-          <div className="surface-parchment p-4 rounded-sm flex flex-wrap justify-between gap-3 text-sm mb-6">
-            <span>
-              {ptBR.battle.xpGained}: <strong>+{result.xpGained}</strong>
-            </span>
-            <span>
-              {ptBR.battle.lootCaptured}: <strong>+{result.lootCaptured} den.</strong>
-            </span>
-            <span>
-              Duração: <strong>{result.durationSeconds}s</strong>
-            </span>
-          </div>
+          {isHistorical && histMeta ? (
+            <>
+              <div className="surface-parchment p-3.5 rounded-sm border-l-4 border-l-gold-600 mb-4">
+                <div className="font-display text-[10px] uppercase font-bold text-bronze-900 mb-1">
+                  {ptBR.historical.outcomeTitle}
+                </div>
+                <p className="text-xs text-warroom-950 leading-relaxed">
+                  {histMeta.historicalOutcome}
+                </p>
+              </div>
 
-          <div className="flex justify-center">
-            <button
-              type="button"
-              data-testid="btn-return-to-map"
-              onClick={concludeBattleAndReturn}
-              className="btn-imperial px-8 py-3 text-sm font-bold uppercase rounded-sm"
-            >
-              {ptBR.battle.returnToMap}
-            </button>
-          </div>
+              <div className="surface-parchment p-3.5 rounded-sm flex flex-wrap justify-between gap-3 text-sm mb-6">
+                <span>
+                  {ptBR.historical.survivorsPct}: <strong>{survivorsPct}%</strong>
+                </span>
+                <span>
+                  {ptBR.historical.difficultyLabel}: <strong>{difficultyLabel}</strong>
+                </span>
+                <span>
+                  Duração: <strong>{result.durationSeconds}s</strong>
+                </span>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  data-testid="btn-replay-historical"
+                  onClick={replayHistoricalBattle}
+                  className="btn-bronze px-6 py-3 text-sm font-bold uppercase rounded-sm border-gold-500/80 text-gold-200 hover:bg-imperial-900"
+                >
+                  {ptBR.historical.replayBattle}
+                </button>
+                <button
+                  type="button"
+                  data-testid="btn-return-historical"
+                  onClick={concludeBattleAndReturn}
+                  className="btn-imperial px-6 py-3 text-sm font-bold uppercase rounded-sm"
+                >
+                  {ptBR.historical.returnToCatalog}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="surface-parchment p-4 rounded-sm flex flex-wrap justify-between gap-3 text-sm mb-6">
+                <span>
+                  {ptBR.battle.xpGained}: <strong>+{result.xpGained}</strong>
+                </span>
+                <span>
+                  {ptBR.battle.lootCaptured}: <strong>+{result.lootCaptured} den.</strong>
+                </span>
+                <span>
+                  Duração: <strong>{result.durationSeconds}s</strong>
+                </span>
+              </div>
+
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  data-testid="btn-return-to-map"
+                  onClick={concludeBattleAndReturn}
+                  className="btn-imperial px-8 py-3 text-sm font-bold uppercase rounded-sm"
+                >
+                  {ptBR.battle.returnToMap}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

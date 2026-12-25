@@ -1,5 +1,11 @@
 import { openImperiumDB, SAVES_STORE, SETTINGS_STORE } from './indexedDb';
-import type { CampaignState, GameSettings, SaveRecord, SaveSlotMeta } from '@/core/types';
+import type {
+  CampaignState,
+  GameSettings,
+  HistoricalBattleRecord,
+  SaveRecord,
+  SaveSlotMeta,
+} from '@/core/types';
 
 export const DEFAULT_SETTINGS: GameSettings = {
   soundEnabled: true,
@@ -79,4 +85,21 @@ export async function loadSettings(): Promise<GameSettings> {
     tx.objectStore(SETTINGS_STORE).get('user_settings'),
   );
   return { ...DEFAULT_SETTINGS, ...(res?.value ?? {}) };
+}
+
+export async function saveHistoricalProgress(
+  records: Record<string, HistoricalBattleRecord>,
+): Promise<void> {
+  const db = await openImperiumDB();
+  const tx = db.transaction(SETTINGS_STORE, 'readwrite');
+  await wrapReq(tx.objectStore(SETTINGS_STORE).put({ key: 'historical_progress', value: records }));
+}
+
+export async function loadHistoricalProgress(): Promise<Record<string, HistoricalBattleRecord>> {
+  const db = await openImperiumDB();
+  const tx = db.transaction(SETTINGS_STORE, 'readonly');
+  const res = await wrapReq<
+    { key: string; value: Record<string, HistoricalBattleRecord> } | undefined
+  >(tx.objectStore(SETTINGS_STORE).get('historical_progress'));
+  return res?.value ?? {};
 }

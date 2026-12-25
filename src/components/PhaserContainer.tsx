@@ -6,11 +6,13 @@ import { BattleScene } from '@/scenes/BattleScene';
 
 interface PhaserContainerProps {
   mode: 'campaign' | 'battle';
+  battleSeq?: number;
 }
 
-export function PhaserContainer({ mode }: PhaserContainerProps) {
+export function PhaserContainer({ mode, battleSeq = 0 }: PhaserContainerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
+  const lastBattleSeqRef = useRef<number>(battleSeq);
 
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
@@ -35,6 +37,7 @@ export function PhaserContainer({ mode }: PhaserContainerProps) {
 
     game.registry.set('bootDone', false);
     game.registry.set('desiredScene', initialTarget);
+    lastBattleSeqRef.current = battleSeq;
     gameRef.current = game;
 
     return () => {
@@ -59,6 +62,13 @@ export function PhaserContainer({ mode }: PhaserContainerProps) {
       if (game.scene.isActive(other)) {
         game.scene.stop(other);
       }
+      const shouldRestartBattle =
+        target === 'BattleScene' && battleSeq !== lastBattleSeqRef.current;
+      if (shouldRestartBattle) {
+        lastBattleSeqRef.current = battleSeq;
+        game.scene.start('BattleScene');
+        return;
+      }
       if (!game.scene.isActive(target)) {
         game.scene.start(target);
       }
@@ -69,7 +79,7 @@ export function PhaserContainer({ mode }: PhaserContainerProps) {
     } else {
       game.events.once('ready', switchScene);
     }
-  }, [mode]);
+  }, [mode, battleSeq]);
 
   return (
     <div

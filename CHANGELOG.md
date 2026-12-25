@@ -1,5 +1,28 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.7.0] — 2026-12-25 — Módulo de Batalhas Históricas de Roma (8 Batalhas Avulsas)
+### Catálogo Histórico e Motor Autônomo (`types.ts`, `historicalBattles.json`, `dataRegistry.ts`, `historicalBattleEngine.ts`, `battleEngine.ts`)
+- **8 batalhas clássicas em ordem cronológica (`217 a.C. – 47 a.C.`)**, cobrindo todas as 5 potências rivais e todas as 6 unidades de elite exclusivas (+ `legionarios`), com topografia dedicada (vaus, rios, florestas, colinas, clima e bioma) e sem obstáculos nas zonas de desdobramento:
+  - **Lago Trasimeno (`217 a.C.`)** — Caio Flamínio vs Aníbal Barca (Cartago • Floresta/Neblina • Difícil)
+  - **Canas (`216 a.C.`)** — Lúcio Emílio Paulo vs Aníbal Barca (Cartago • Planície/Ensolarado • Lendária)
+  - **Zama (`202 a.C.`)** — Públio Cornélio Cipião Africano vs Aníbal Barca (Cartago • Deserto/Ensolarado • Moderada)
+  - **Cinoscéfalos (`197 a.C.`)** — Tito Quíncio Flaminino vs Filipe V (Macedônia • Colinas/Neblina • Moderada)
+  - **Magnésia (`190 a.C.`)** — Lúcio Cornélio Cipião Asiático vs Antíoco III (Selêucidas • Planície/Chuva • Difícil)
+  - **Pidna (`168 a.C.`)** — Lúcio Emílio Paulo Macedônico vs Perseu (Macedônia • Colinas/Ensolarado • Moderada)
+  - **Alésia (`52 a.C.`)** — Caio Júlio César vs Vercingetórix (Gália • Floresta do Norte/Chuva • Difícil)
+  - **Nilo (`47 a.C.`)** — Caio Júlio César vs Ptolomeu XIII (Egito • Deserto/2 Vaus • Moderada)
+- **Novo módulo `src/historical/historicalBattleEngine.ts`**: constrói `BattleState` autônomo (`createHistoricalBattleState`), resume tropas/elites (`summarizeHistoricalRoster`) e registra recordes preservando vitórias anteriores (`recordHistoricalBattleOutcome` + `getHistoricalCompletionSummary`).
+- **Persistência IndexedDB (`saveManager.ts`)**: `saveHistoricalProgress` / `loadHistoricalProgress` em `SETTINGS_STORE` (`key: 'historical_progress'`), salvando tentativas, vitórias, melhor dificuldade (`Cônsul > Legado > Recruta`), `%` de sobreviventes e melhor tempo.
+
+### Interface, Replay Limpo e Adaptações de Batalha (`MainMenuScreen.tsx`, `HistoricalBattlesScreen.tsx`, `BattleHUD.tsx`, `BattleReportModal.tsx`, `PhaserContainer.tsx`, `BattleScene.ts`, `gameStore.ts`, `pt-BR.ts`)
+- **Novo acesso no Menu Principal**: botão `Batalhas Históricas` com contador de vitórias (`X/8`), compacto para caber em `1280×712`.
+- **Nova tela `HistoricalBattlesScreen.tsx`**: cronologia filtrável por potência rival, dossiê completo com banner do terreno, comandantes frente a frente (sem truncar nomes longos), *Contexto Histórico*, *Nota Tática*, *Ordem de Batalha* com selos `Elite`, barra fixa inferior de dificuldade (`Recruta`, `Legado`, `Cônsul`) e `Comandar Batalha`. Contraste instantâneo nos cartões selecionados sem flash de transição CSS.
+- **HUD e Relatório dedicados**: `BattleHUD.tsx` exibe título/ano/local histórico e botão `Batalhas` para retornar ao catálogo; `BattleReportModal.tsx` apresenta *Desfecho Histórico*, `%` de sobreviventes, `Jogar Novamente` e `Voltar às Batalhas Históricas` sem alterar a campanha nem gravar autosave de campanha.
+- **Correção de ciclo de vida Phaser (`PhaserContainer.tsx`, `BattleScene.ts`)**: `battleSeq` reinicia `BattleScene` no replay e destrói `decalStampImg` no `shutdown`; `game.scene.stop(other)` agora sempre executa **antes** de `shouldRestartBattle`, impedindo que `StrategicMapScene` continue rodando por trás do combate.
+
+### Verificações
+- `npx tsc --noEmit`: 0 erros • Vitest: **7/7 arquivos, 36/36 testes passando** (incluindo `historicalBattles.test.ts`) • Varredura de emojis: `0` ocorrências • QA visual (`screenshots/historical/`, `1280×712`, `1920×1080`, `3440×1440`): zero overflow, zero erros de console/página/HTTP • Playwright E2E: **2/2 passando em 2.5m** (campanha `2.1m` + batalhas históricas `21.2s`).
+
 ## [0.6.0] — 2026-12-25 — Pacote 3 de Batalha: 6 Unidades de Elite Exclusivas, 6 Habilidades Táticas Ativas e Polimento Visual
 ### Ajustes Visuais de QA (`BattleScene.ts`, `BattleReportModal.tsx`, `ToastContainer.tsx`)
 - **Rótulo `FLORESTA` no topo da arena**: bosques próximos à borda superior (`f.y < 240`) agora exibem o rótulo abaixo da copa (`f.y + f.radiusY + 12`), evitando proximidade com a barra de presets pré-batalha.

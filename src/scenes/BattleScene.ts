@@ -215,6 +215,7 @@ export class BattleScene extends Phaser.Scene {
       for (const lbl of this.terrainLabels) lbl.destroy();
       this.terrainLabels = [];
       this.unitSoldierOffsets.clear();
+      this.decalStampImg?.destroy();
     });
   }
 

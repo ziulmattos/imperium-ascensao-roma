@@ -91,6 +91,13 @@
 - [x] Criar `src/battle/battleAbilities.ts` e integrar 6 habilidades ativas (`salva_pilos` `1`, `grito_guerra` `2`, `muralha_ferro` `3`, `flechas_incendiarias` `4`, `investida_trovao` `5`, `tocar_cornu` `T`) em `combatResolver.ts`, `battleEngine.ts`, `battleAI.ts`, `gameStore.ts`, `BattleScene.ts` (auras/projéteis incendiários) e `BattleHUD.tsx`
 - [x] Adicionar testes unitários em `military.test.ts` e `battle.test.ts` (`33/33` passando), inspecionar screenshots (`screenshots/pacote3/`), validar `tsc`, `build`, varredura de emojis (`0`), Playwright E2E (`1/1`, `2.0m`) e preparar deploy no GitHub Pages
 
+### Módulo de Batalhas Históricas de Roma (`v0.7.0`)
+- [x] Adicionar tipos (`types.ts`), dataset com 8 batalhas cronológicas (`historicalBattles.json`: Trasimeno, Canas, Zama, Cinoscéfalos, Magnésia, Pidna, Alésia, Nilo) e exports em `dataRegistry.ts`
+- [x] Exportar `buildBattleUnit` com nomes customizados e campos históricos em `BattleResult` (`battleEngine.ts`), criar `src/historical/historicalBattleEngine.ts` e persistência IndexedDB `historical_progress` (`saveManager.ts`)
+- [x] Implementar `HistoricalBattlesScreen.tsx`, botão `Batalhas Históricas (X/8)` em `MainMenuScreen.tsx`, adaptações em `BattleHUD.tsx` / `BattleReportModal.tsx`, localização `pt-BR.ts` e ações/replay no `gameStore.ts`
+- [x] Corrigir ordem de `game.scene.stop(other)` antes de `shouldRestartBattle` em `PhaserContainer.tsx` e limpeza de `decalStampImg` em `BattleScene.ts`
+- [x] Validar `tsc` (0 erros), Vitest (`7/7` arquivos, `36/36` testes), varredura de emojis (`0`), capturas visuais (`screenshots/historical/`), Playwright E2E (`2/2` em `2.5m`) e deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

@@ -566,6 +566,9 @@ export interface BattleResult {
   enemyRoutedCount: number;
   deployedPlayerUnitIds?: string[];
   deployedEnemyUnitIds?: string[];
+  historicalBattleId?: string;
+  historicalMeta?: HistoricalBattleMeta;
+  playerInitialSoldiers?: number;
 }
 
 export interface BattleState {
@@ -597,6 +600,69 @@ export interface BattleState {
   deploymentPreset: DeploymentPresetId;
   playerHornCooldown: number;
   enemyHornCooldown: number;
+  historicalMeta?: HistoricalBattleMeta;
+}
+
+export type HistoricalDifficultyRating = 'moderada' | 'dificil' | 'lendaria';
+
+export interface HistoricalBattleUnitSpec {
+  typeId: UnitTypeId;
+  soldiers?: number;
+  experience?: number;
+  name?: string;
+}
+
+export interface HistoricalBattleDefinition {
+  id: string;
+  order: number;
+  title: string;
+  yearLabel: string;
+  era: string;
+  location: string;
+  enemyFactionId: FactionId;
+  playerCommander: string;
+  enemyCommander: string;
+  playerCommanderSkill: number;
+  enemyCommanderSkill: number;
+  playerPortrait: string;
+  enemyPortrait: string;
+  difficultyRating: HistoricalDifficultyRating;
+  terrain: TerrainType;
+  biome: 'mediterranean' | 'forest' | 'arid';
+  treeStyle: 'cypress' | 'pine' | 'olive' | 'palm';
+  weather: WeatherType;
+  playerDefaultPreset: DeploymentPresetId;
+  enemyDefaultPreset: DeploymentPresetId;
+  summary: string;
+  historicalOutcome: string;
+  tacticalTip: string;
+  features: BattleTerrainFeature[];
+  playerUnits: HistoricalBattleUnitSpec[];
+  enemyUnits: HistoricalBattleUnitSpec[];
+  seed: number;
+}
+
+export interface HistoricalBattleMeta {
+  id: string;
+  title: string;
+  yearLabel: string;
+  location: string;
+  playerCommander: string;
+  enemyCommander: string;
+  historicalOutcome: string;
+  tacticalTip: string;
+  difficulty: DifficultyId;
+}
+
+export interface HistoricalBattleRecord {
+  battleId: string;
+  completed: boolean;
+  bestDifficulty: DifficultyId | null;
+  bestSurvivorsPct: number;
+  bestDurationSeconds: number | null;
+  attempts: number;
+  victories: number;
+  lastPlayedAt: number;
 }
 
 export interface SaveSlotMeta {

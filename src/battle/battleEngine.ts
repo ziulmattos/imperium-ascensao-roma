@@ -87,7 +87,7 @@ function createTerrainFeatures(terrain: TerrainType, seed: number): BattleTerrai
   return features;
 }
 
-function buildBattleUnit(
+export function buildBattleUnit(
   unit: UnitInstance,
   side: 'player' | 'enemy',
   factionId: BattleUnit['factionId'],
@@ -96,6 +96,7 @@ function buildBattleUnit(
   rankMoraleBonus: number,
   isGarrison = false,
   sourceArmyId?: string,
+  customName?: string,
 ): BattleUnit {
   const def = UNIT_BY_ID[unit.typeId];
   const formation: FormationId = isMountedOrBeastType(unit.typeId)
@@ -108,7 +109,7 @@ function buildBattleUnit(
     id: `${side}_${unit.id}`,
     sourceUnitId: unit.id,
     sourceArmyId,
-    name: isGarrison ? `Guarnição de ${def.name}` : def.name,
+    name: isGarrison ? `Guarnição de ${def.name}` : (customName ?? def.name),
     typeId: unit.typeId,
     factionId,
     side,
@@ -661,6 +662,9 @@ export function finishBattle(battle: BattleState, forcedWinner?: 'player' | 'ene
     enemyRoutedCount: enemyUnits.filter((u) => u.isRouting).length,
     deployedPlayerUnitIds: playerUnits.filter((u) => !u.isGarrison).map((u) => u.sourceUnitId),
     deployedEnemyUnitIds: enemyUnits.filter((u) => !u.isGarrison).map((u) => u.sourceUnitId),
+    historicalBattleId: battle.historicalMeta?.id,
+    historicalMeta: battle.historicalMeta,
+    playerInitialSoldiers: playerInitial,
   };
 
   battle.phase = 'finished';

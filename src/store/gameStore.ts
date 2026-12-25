@@ -1,4 +1,4 @@
-import { FACTION_DEFS, TERRITORY_DEFS } from '@/core/dataRegistry';
+import { FACTION_DEFS, HISTORICAL_BATTLE_BY_ID, TERRITORY_DEFS } from '@/core/dataRegistry';
 import { create } from 'zustand';
 import { createInitialCampaignState } from '@/core/createInitialState';
 import {
@@ -20,6 +20,10 @@ import {
 } from '@/battle/battleEngine';
 import { isMountedOrBeastType } from '@/battle/armyDeployment';
 import { activateCommanderHorn, activateUnitAbility } from '@/battle/battleAbilities';
+import {
+  createHistoricalBattleState,
+  recordHistoricalBattleOutcome,
+} from '@/historical/historicalBattleEngine';
 import {
   performDiplomaticAction,
   type DiplomaticActionType,
@@ -44,8 +48,10 @@ import {
   deleteSave,
   listSaves,
   loadGame,
+  loadHistoricalProgress,
   loadSettings,
   saveGame,
+  saveHistoricalProgress,
   saveSettings,
 } from '@/storage/saveManager';
 import { soundSystem } from '@/systems/soundSystem';
@@ -61,12 +67,19 @@ import type {
   FactionId,
   FormationId,
   GameSettings,
+  HistoricalBattleRecord,
   SaveSlotMeta,
   TaxLevel,
   UnitTypeId,
 } from '@/core/types';
 
-export type ScreenId = 'menu' | 'new_campaign' | 'campaign' | 'battle' | 'endgame';
+export type ScreenId =
+  | 'menu'
+  | 'new_campaign'
+  | 'historical_battles'
+  | 'campaign'
+  | 'battle'
+  | 'endgame';
 export type ActiveModalId =
   | 'none'
   | 'finance'
@@ -101,8 +114,12 @@ interface GameStoreState {
   hoverScreenPos: { x: number; y: number };
   battle: BattleState | null;
   battleSnapshotVersion: number;
+  battleInstanceSeq: number;
   selectedBattleUnitIds: string[];
   lastBattleResult: BattleResult | null;
+  historicalProgress: Record<string, HistoricalBattleRecord>;
+  activeHistoricalBattleId: string | null;
+  activeHistoricalDifficulty: DifficultyId;
   saves: SaveSlotMeta[];
   settings: GameSettings;
   toasts: ToastMessage[];
@@ -156,6 +173,11 @@ interface GameStoreState {
   politicsAction: (action: PoliticalActionId) => void;
   chooseEventOption: (choiceId: string) => void;
 
+  // Batalhas Históricas (Avulsas)
+  startHistoricalBattle: (battleId: string, difficulty: DifficultyId) => void;
+  replayHistoricalBattle: () => void;
+  exitHistoricalBattleToCatalog: () => void;
+
   // Batalha Tática
   openPendingBattle: () => void;
   bumpBattleSnapshot: () => void;
@@ -196,8 +218,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   hoverScreenPos: { x: 0, y: 0 },
   battle: null,
   battleSnapshotVersion: 0,
+  battleInstanceSeq: 0,
   selectedBattleUnitIds: [],
   lastBattleResult: null,
+  historicalProgress: {},
+  activeHistoricalBattleId: null,
+  activeHistoricalDifficulty: 'legado',
   saves: [],
   settings: DEFAULT_SETTINGS,
   toasts: [],
@@ -207,9 +233,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   initApp: async () => {
     try {
-      const [settings, saves] = await Promise.all([loadSettings(), listSaves()]);
+      const [settings, saves, historicalProgress] = await Promise.all([
+        loadSettings(),
+        listSaves(),
+        loadHistoricalProgress(),
+      ]);
       soundSystem.setConfig(settings.soundEnabled, settings.soundVolume);
-      set({ settings, saves });
+      set({ settings, saves, historicalProgress });
     } catch {
       // Fallback seguro caso IndexedDB não esteja disponível
     }
@@ -557,6 +587,47 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     get().pushToast(res.message, 'info');
   },
 
+  startHistoricalBattle: (battleId, difficulty) => {
+    const def = HISTORICAL_BATTLE_BY_ID[battleId];
+    if (!def) return;
+    const { settings } = get();
+    const battle = createHistoricalBattleState(def, difficulty, settings.defaultBattleSpeed);
+    const allPlayerIds = battle.units
+      .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated)
+      .map((u) => u.id);
+    soundSystem.play('horn');
+    set((s) => ({
+      battle,
+      screen: 'battle',
+      activeModal: 'none',
+      selectedBattleUnitIds: allPlayerIds,
+      lastBattleResult: null,
+      activeHistoricalBattleId: def.id,
+      activeHistoricalDifficulty: difficulty,
+      battleInstanceSeq: s.battleInstanceSeq + 1,
+      battleSnapshotVersion: 1,
+    }));
+  },
+
+  replayHistoricalBattle: () => {
+    const { activeHistoricalBattleId, activeHistoricalDifficulty, battle } = get();
+    const id = activeHistoricalBattleId ?? battle?.historicalMeta?.id;
+    const diff = battle?.historicalMeta?.difficulty ?? activeHistoricalDifficulty;
+    if (!id) return;
+    get().startHistoricalBattle(id, diff);
+  },
+
+  exitHistoricalBattleToCatalog: () => {
+    soundSystem.play('click');
+    set({
+      screen: 'historical_battles',
+      activeModal: 'none',
+      battle: null,
+      lastBattleResult: null,
+      selectedBattleUnitIds: [],
+    });
+  },
+
   openPendingBattle: () => {
     const { campaign, settings } = get();
     if (!campaign || !campaign.pendingBattle) return;
@@ -565,21 +636,38 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       .filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated)
       .map((u) => u.id);
     soundSystem.play('horn');
-    set({
+    set((s) => ({
       battle,
       screen: 'battle',
       activeModal: 'none',
       selectedBattleUnitIds: allPlayerIds,
       lastBattleResult: null,
+      battleInstanceSeq: s.battleInstanceSeq + 1,
       battleSnapshotVersion: 1,
-    });
+    }));
   },
 
   bumpBattleSnapshot: () => {
-    const { battle, activeModal } = get();
+    const { battle, activeModal, historicalProgress } = get();
     if (!battle) return;
     if (battle.phase === 'finished' && battle.result && activeModal !== 'battle_report') {
       soundSystem.play(battle.result.playerWon ? 'victory' : 'defeat');
+      if (battle.historicalMeta) {
+        const nextProgress = recordHistoricalBattleOutcome(
+          historicalProgress,
+          battle.historicalMeta.id,
+          battle.historicalMeta.difficulty,
+          battle.result,
+        );
+        void saveHistoricalProgress(nextProgress);
+        set({
+          historicalProgress: nextProgress,
+          lastBattleResult: battle.result,
+          activeModal: 'battle_report',
+          battleSnapshotVersion: get().battleSnapshotVersion + 1,
+        });
+        return;
+      }
       set({
         lastBattleResult: battle.result,
         activeModal: 'battle_report',
@@ -792,6 +880,22 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (selectedBattleUnitIds.length === 0 || selectedActiveCount >= playerAlive.length) {
       const res = finishBattle(battle, 'enemy');
       soundSystem.play('defeat');
+      if (battle.historicalMeta) {
+        const nextProgress = recordHistoricalBattleOutcome(
+          get().historicalProgress,
+          battle.historicalMeta.id,
+          battle.historicalMeta.difficulty,
+          res,
+        );
+        void saveHistoricalProgress(nextProgress);
+        set({
+          historicalProgress: nextProgress,
+          lastBattleResult: res,
+          activeModal: 'battle_report',
+          battleSnapshotVersion: get().battleSnapshotVersion + 1,
+        });
+        return;
+      }
       set({
         lastBattleResult: res,
         activeModal: 'battle_report',
@@ -833,7 +937,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   concludeBattleAndReturn: () => {
-    const { campaign, lastBattleResult } = get();
+    const { campaign, lastBattleResult, battle } = get();
+    if (lastBattleResult?.historicalBattleId || battle?.historicalMeta) {
+      set({
+        screen: 'historical_battles',
+        activeModal: 'none',
+        battle: null,
+        lastBattleResult: null,
+        selectedBattleUnitIds: [],
+      });
+      return;
+    }
     if (!campaign || !lastBattleResult) {
       set({ screen: 'campaign', activeModal: 'none', battle: null });
       return;

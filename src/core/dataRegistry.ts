@@ -5,6 +5,7 @@ import buildingsRaw from '@/data/buildings.json';
 import formationsRaw from '@/data/formations.json';
 import balanceRaw from '@/data/balance.json';
 import eventsRaw from '@/data/events.json';
+import historicalBattlesRaw from '@/data/historicalBattles.json';
 import type {
   BackdropLandDef,
   BuildingDefinition,
@@ -15,6 +16,7 @@ import type {
   FormationDefinition,
   FormationId,
   GameEventDefinition,
+  HistoricalBattleDefinition,
   MapLabelDef,
   RiverDef,
   SenateMissionDefinition,
@@ -95,3 +97,13 @@ export const RANKS = balanceRaw.ranks;
 
 export const EVENT_DEFS = eventsRaw.events as GameEventDefinition[];
 export const SENATE_MISSION_DEFS = eventsRaw.senateMissions as SenateMissionDefinition[];
+
+export const HISTORICAL_BATTLE_DEFS = (
+  historicalBattlesRaw.battles as HistoricalBattleDefinition[]
+)
+  .slice()
+  .sort((a, b) => a.order - b.order);
+
+export const HISTORICAL_BATTLE_BY_ID: Record<string, HistoricalBattleDefinition> = Object.fromEntries(
+  HISTORICAL_BATTLE_DEFS.map((b) => [b.id, b]),
+);

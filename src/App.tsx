@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { PhaserContainer } from '@/components/PhaserContainer';
 import { MainMenuScreen } from '@/components/screens/MainMenuScreen';
 import { NewCampaignScreen } from '@/components/screens/NewCampaignScreen';
+import { HistoricalBattlesScreen } from '@/components/screens/HistoricalBattlesScreen';
 import { EndGameScreen } from '@/components/screens/EndGameScreen';
 import { TopCommandBar } from '@/components/hud/TopCommandBar';
 import { TerritoryDrawer } from '@/components/hud/TerritoryDrawer';
@@ -24,6 +25,7 @@ import { useGameStore } from '@/store/gameStore';
 export function App() {
   const screen = useGameStore((s) => s.screen);
   const activeModal = useGameStore((s) => s.activeModal);
+  const battleInstanceSeq = useGameStore((s) => s.battleInstanceSeq);
   const initApp = useGameStore((s) => s.initApp);
   const issueCameraCommand = useGameStore((s) => s.issueCameraCommand);
 
@@ -35,10 +37,11 @@ export function App() {
     <main className="relative w-screen h-screen overflow-hidden bg-warroom-950 select-none">
       {screen === 'menu' && <MainMenuScreen />}
       {screen === 'new_campaign' && <NewCampaignScreen />}
+      {screen === 'historical_battles' && <HistoricalBattlesScreen />}
       {screen === 'endgame' && <EndGameScreen />}
 
       {(screen === 'campaign' || screen === 'battle') && (
-        <PhaserContainer mode={screen} />
+        <PhaserContainer mode={screen} battleSeq={battleInstanceSeq} />
       )}
 
       {screen === 'campaign' && (
