@@ -1,5 +1,24 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.8.0] — 2026-12-25 — Plano de Batalha Estratégico Pré-Batalha (Conselho de Guerra)
+### Estratégias por Arma, Doutrinas de Abertura e Rotas Planejadas (`types.ts`, `battlePlan.ts`, `battleEngine.ts`, `historicalBattleEngine.ts`, `gameStore.ts`)
+- **Novo módulo puro `src/battle/battlePlan.ts`** (compatível com Campanha e Batalhas Históricas):
+  - **Estratégias por Arma**:
+    - *Infantaria*: `Avançar Linha`, `Sustentar`, `Choque Central` e `Reserva (6s)` (atraso temporizado com liberação imediata se inimigo aproximar a `< 130px`).
+    - *Cavalaria*: `Flanco Norte`, `Flanco Sul`, `Pinça Alas`, `Proteger Flancos` (`guardFlank` interceptando cavalaria inimiga a `<= 280px` ou qualquer ameaça a `<= 160px`) e `Carga Frontal`.
+    - *Atiradores*: `Apoio de Linha`, `Alvos Prioritários` (`high_value`: prioriza elefantes, carros de guerra, máquinas de cerco, catafractários e elites) e `Escaramuça`.
+  - **4 Doutrinas de Abertura de 1 clique**: *Martelo e Bigorna*, *Pinça (Canas)*, *Defesa Firme* e *Assalto Geral* (combinando preset de disposição + estratégias das 3 armas).
+  - **Agendamento sem auto-início**: clicar em `Atacar`, `Defender`, `Flanquear`, `Carga de Cavalaria` ou `Disparar Flechas` durante o pré-batalha agora grava `battlePlan` nas unidades e mantém `phase === 'deployment'` até o jogador acionar `Iniciar Batalha`.
+  - **Execução fiel na simulação (`executeBattlePlansOnStart`)**: expande waypoints via A* (`findBattlePath`), respeita `Manter Linha` (`formationLock`), e faz unidades em `flank` engajarem automaticamente pela retaguarda/flanco ao concluir seus waypoints.
+
+### Mesa de Guerra Interativa e HUD (`BattleScene.ts`, `BattleHUD.tsx`, `pt-BR.ts`)
+- **Controles pré-batalha no canvas**: `Shift+Clique` multi-seleciona coortes, arraste esquerdo em espaço vazio faz seleção *marquee*, clique direito traça rota ou ataque planejado (`Shift+Clique Direito` encadeia até 5 waypoints + ataque), e arraste direito fora da zona dourada (`x > 580`) planeja linha de avanço futura sem teletransportar as tropas.
+- **Setas táticas da Mesa de Guerra**: renderização tracejada com contorno escuro para alto contraste sobre areia/grama (ouro: movimento, carmesim: ataque/carga + anel no alvo, âmbar: flanco/salva, azul aço: defesa/arco defensivo, anel duplo dourado: reserva temporizada).
+- **Painel compacto do Conselho de Guerra (`battle-war-plan-panel`)**: duas linhas enxutas (`w-max max-w-[calc(100vw-464px)]`) com `Disposição`, `Plano`, `Ordens por Arma`, `Limpar Plano`, contadores por arma e selos dourados do plano nos cartões de unidade.
+
+### Verificações
+- `npx tsc --noEmit`: 0 erros • Vitest: **8/8 arquivos, 43/43 testes passando** (incluindo 7 novos testes em `battlePlan.test.ts`) • Varredura de emojis: `0` ocorrências • QA visual (`screenshots/battle_plan/`, `1280×712` com painel `117px` e rodapé `125px`, `1920×1080` com painel `92px` e rodapé `100px`, `3440×1440`): zero overflow, zero colisão com minimapa, zero erros de console/página • Playwright E2E: **2/2 passando em 2.5m** (campanha `2.1m` + batalhas históricas `23.9s`).
+
 ## [0.7.0] — 2026-12-25 — Módulo de Batalhas Históricas de Roma (8 Batalhas Avulsas)
 ### Catálogo Histórico e Motor Autônomo (`types.ts`, `historicalBattles.json`, `dataRegistry.ts`, `historicalBattleEngine.ts`, `battleEngine.ts`)
 - **8 batalhas clássicas em ordem cronológica (`217 a.C. – 47 a.C.`)**, cobrindo todas as 5 potências rivais e todas as 6 unidades de elite exclusivas (+ `legionarios`), com topografia dedicada (vaus, rios, florestas, colinas, clima e bioma) e sem obstáculos nas zonas de desdobramento:

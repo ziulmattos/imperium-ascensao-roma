@@ -470,6 +470,60 @@ export type BattleUnitOrder =
   | 'charge'
   | 'retreat';
 
+export type BattleArmGroup = 'all' | 'infantry' | 'cavalry' | 'ranged';
+
+export type OpeningDoctrineId =
+  | 'custom'
+  | 'martelo_bigorna'
+  | 'pinca_canas'
+  | 'defesa_terreno'
+  | 'assalto_geral';
+
+export type InfantryStrategyId =
+  | 'avancar_linha'
+  | 'sustentar_posicao'
+  | 'choque_concentrado'
+  | 'reserva_tatica';
+
+export type CavalryStrategyId =
+  | 'flanquear_norte'
+  | 'flanquear_sul'
+  | 'pinca_alas'
+  | 'proteger_flancos'
+  | 'carga_frontal';
+
+export type RangedStrategyId =
+  | 'apoio_linha'
+  | 'focar_prioritarios'
+  | 'escaramuca_segura';
+
+export type PlannedOrderKind =
+  | 'move'
+  | 'attack'
+  | 'defend'
+  | 'flank'
+  | 'charge'
+  | 'fire_volley'
+  | 'guard_flank';
+
+export type TargetPriority = 'nearest' | 'high_value' | 'cavalry';
+
+export interface UnitBattlePlan {
+  kind: PlannedOrderKind;
+  waypoints: Vec2[];
+  targetUnitId?: string | null;
+  targetPriority?: TargetPriority;
+  delaySeconds?: number;
+  desiredFacing?: number | null;
+  label?: string;
+}
+
+export interface BattleArmStrategies {
+  infantry: InfantryStrategyId | null;
+  cavalry: CavalryStrategyId | null;
+  ranged: RangedStrategyId | null;
+}
+
 export interface BattleUnit {
   id: string;
   sourceUnitId: string;
@@ -515,6 +569,10 @@ export interface BattleUnit {
   groupMoveSpeed?: number | null;
   abilityCooldowns?: Partial<Record<BattleAbilityId, number>>;
   activeAbilities?: ActiveUnitAbility[];
+  battlePlan?: UnitBattlePlan | null;
+  planDelayRemaining?: number;
+  targetPriority?: TargetPriority;
+  guardFlank?: boolean;
 }
 
 export interface BattleProjectile {
@@ -601,6 +659,8 @@ export interface BattleState {
   playerHornCooldown: number;
   enemyHornCooldown: number;
   historicalMeta?: HistoricalBattleMeta;
+  openingDoctrine?: OpeningDoctrineId;
+  armStrategies?: BattleArmStrategies;
 }
 
 export type HistoricalDifficultyRating = 'moderada' | 'dificil' | 'lendaria';

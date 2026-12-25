@@ -463,9 +463,24 @@ export class BattleScene extends Phaser.Scene {
       if (battle.phase === 'deployment') {
         const hitPlayer = this.findUnitAt(battle, world.x, world.y, 'player');
         if (hitPlayer) {
-          store.setSelectedBattleUnits([hitPlayer.id]);
-          this.draggingDeployUnitId = hitPlayer.id;
+          if (pointer.event?.shiftKey) {
+            const cur = store.selectedBattleUnitIds;
+            const next = cur.includes(hitPlayer.id)
+              ? cur.filter((id) => id !== hitPlayer.id)
+              : [...cur, hitPlayer.id];
+            store.setSelectedBattleUnits(next);
+          } else {
+            if (!store.selectedBattleUnitIds.includes(hitPlayer.id)) {
+              store.setSelectedBattleUnits([hitPlayer.id]);
+            }
+            this.draggingDeployUnitId = hitPlayer.id;
+          }
+          return;
         }
+        // Espaço vazio no pré-batalha inicia seleção por retângulo (marquee)
+        this.isMarquee = true;
+        this.marqueeStart = { x: world.x, y: world.y };
+        this.marqueeEnd = { x: world.x, y: world.y };
         return;
       }
 
@@ -515,12 +530,29 @@ export class BattleScene extends Phaser.Scene {
               .map((u) => u.id);
             store.setSelectedBattleUnits(allPlayer);
           }
-          store.commandLineFormationMove(
-            this.lineDragStart.x,
-            this.lineDragStart.y,
-            this.lineDragEnd.x,
-            this.lineDragEnd.y,
-          );
+          if (battle.phase === 'deployment' && this.lineDragStart.x > 580) {
+            store.planLineFormationMove(
+              this.lineDragStart.x,
+              this.lineDragStart.y,
+              this.lineDragEnd.x,
+              this.lineDragEnd.y,
+            );
+          } else {
+            store.commandLineFormationMove(
+              this.lineDragStart.x,
+              this.lineDragStart.y,
+              this.lineDragEnd.x,
+              this.lineDragEnd.y,
+            );
+          }
+        } else if (battle.phase === 'deployment') {
+          const append = Boolean(pointer.event?.shiftKey);
+          const hitEnemy = this.findUnitAt(battle, world.x, world.y, 'enemy');
+          if (hitEnemy) {
+            store.planAttackUnit(hitEnemy.id, append);
+          } else {
+            store.planMoveWaypoint(world.x, world.y, append);
+          }
         } else if (battle.phase === 'active') {
           const hitEnemy = this.findUnitAt(battle, world.x, world.y, 'enemy');
           if (hitEnemy) {
@@ -570,7 +602,7 @@ export class BattleScene extends Phaser.Scene {
           } else {
             store.setSelectedBattleUnits([hitPlayer.id]);
           }
-        } else {
+        } else if (battle.phase === 'active') {
           const hitEnemy = this.findUnitAt(battle, world.x, world.y, 'enemy');
           if (hitEnemy && store.selectedBattleUnitIds.length > 0) {
             store.commandAttackUnit(hitEnemy.id, true);
@@ -599,6 +631,78 @@ export class BattleScene extends Phaser.Scene {
       if (Math.hypot(u.x - x, u.y - y) <= 46) return u;
     }
     return null;
+  }
+
+  private drawDashedLine(
+    g: Phaser.GameObjects.Graphics,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    dash = 12,
+    gap = 7,
+  ): void {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const nx = dx / len;
+    const ny = dy / len;
+    let dist = 0;
+    g.beginPath();
+    while (dist < len) {
+      const segEnd = Math.min(len, dist + dash);
+      g.moveTo(x1 + nx * dist, y1 + ny * dist);
+      g.lineTo(x1 + nx * segEnd, y1 + ny * segEnd);
+      dist += dash + gap;
+    }
+    g.strokePath();
+  }
+
+  private drawArrowHead(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    angle: number,
+    size: number,
+    color: number,
+    alpha: number,
+  ): void {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const baseL = {
+      x: x - cos * size - sin * (size * 0.58),
+      y: y - sin * size + cos * (size * 0.58),
+    };
+    const baseR = {
+      x: x - cos * size + sin * (size * 0.58),
+      y: y - sin * size - cos * (size * 0.58),
+    };
+    g.fillStyle(color, alpha);
+    g.fillTriangle(x, y, baseL.x, baseL.y, baseR.x, baseR.y);
+  }
+
+  private drawDefensiveArc(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    facing: number,
+    radius: number,
+    color: number,
+    alpha: number,
+  ): void {
+    const segments = 10;
+    const halfSpan = Math.PI * 0.48;
+    g.lineStyle(2.6, color, alpha);
+    g.beginPath();
+    for (let i = 0; i <= segments; i++) {
+      const a = facing - halfSpan + (i / segments) * (halfSpan * 2);
+      const px = x + Math.cos(a) * radius;
+      const py = y + Math.sin(a) * (radius * 0.72);
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.strokePath();
   }
 
   private pushVfx(p: VfxParticle): void {
@@ -692,12 +796,101 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Zona de posicionamento pré-batalha
+    // Zona de posicionamento pré-batalha + Setas Táticas da Mesa de Guerra
     if (battle.phase === 'deployment') {
-      og.fillStyle(0xc9a227, 0.11);
-      og.lineStyle(2.5, 0xe7c96e, 0.72);
+      og.fillStyle(0xc9a227, 0.09);
+      og.lineStyle(2.5, 0xe7c96e, 0.68);
       og.fillRect(60, 95, 520, battle.fieldHeight - 285);
       og.strokeRect(60, 95, 520, battle.fieldHeight - 285);
+
+      const pulsePlan = 0.65 + Math.sin(this.animTime * 4.5) * 0.35;
+      for (const unit of battle.units) {
+        if (unit.side !== 'player' || unit.isDestroyed || unit.isRetreated || unit.isRouting) continue;
+        const plan = unit.battlePlan;
+        if (!plan) continue;
+
+        const isSel = selectedIds.includes(unit.id);
+        const color =
+          plan.kind === 'move'
+            ? 0xf2d06b
+            : plan.kind === 'attack' || plan.kind === 'charge'
+              ? 0xe85a4a
+              : plan.kind === 'flank'
+                ? 0xf5a842
+                : plan.kind === 'defend' || plan.kind === 'guard_flank'
+                  ? 0x7ec2e8
+                  : 0xefb35a;
+        const alpha = isSel ? 0.94 : 0.52;
+        const lw = isSel ? 2.8 : 1.9;
+
+        // Reserva temporizada: anel duplo dourado sob a coorte
+        if (plan.delaySeconds && plan.delaySeconds > 0) {
+          og.lineStyle(3.4, 0x1b120c, alpha * 0.55);
+          og.strokeEllipse(unit.x, unit.y + 4, 68, 36);
+          og.lineStyle(1.8, 0xf2d06b, alpha * 0.92);
+          og.strokeEllipse(unit.x, unit.y + 4, 68, 36);
+          og.lineStyle(1.2, 0xfff0b0, alpha * 0.72);
+          og.strokeEllipse(unit.x, unit.y + 4, 78, 44);
+        }
+
+        const pts: Array<{ x: number; y: number }> = [{ x: unit.x, y: unit.y }];
+        for (const wp of plan.waypoints) pts.push(wp);
+
+        const targetEnemy = plan.targetUnitId
+          ? battle.units.find(
+              (e) => e.id === plan.targetUnitId && e.side === 'enemy' && !e.isDestroyed && !e.isRetreated,
+            )
+          : undefined;
+        if (targetEnemy) {
+          pts.push({ x: targetEnemy.x, y: targetEnemy.y });
+        }
+
+        if (pts.length >= 2) {
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[i];
+            const p1 = pts[i + 1];
+            const isLast = i === pts.length - 2;
+            let ex = p1.x;
+            let ey = p1.y;
+            const segDx = p1.x - p0.x;
+            const segDy = p1.y - p0.y;
+            const segLen = Math.hypot(segDx, segDy);
+            if (isLast && targetEnemy && segLen > 36) {
+              ex = p1.x - (segDx / segLen) * 28;
+              ey = p1.y - (segDy / segLen) * 28;
+            }
+            // Sombra escura para alto contraste sobre areia/grama
+            og.lineStyle(lw + 2.4, 0x1b120c, alpha * 0.52);
+            this.drawDashedLine(og, p0.x, p0.y, ex, ey, isSel ? 13 : 10, isSel ? 6 : 7);
+            og.lineStyle(lw, color, alpha);
+            this.drawDashedLine(og, p0.x, p0.y, ex, ey, isSel ? 13 : 10, isSel ? 6 : 7);
+
+            if (!isLast) {
+              og.fillStyle(color, alpha);
+              og.fillCircle(p1.x, p1.y, isSel ? 5.2 : 4.2);
+              og.lineStyle(1.6, 0x1b120c, alpha * 0.85);
+              og.strokeCircle(p1.x, p1.y, isSel ? 5.2 : 4.2);
+            } else if (segLen > 12) {
+              const angle = Math.atan2(segDy, segDx);
+              this.drawArrowHead(og, ex, ey, angle, isSel ? 16 : 13, 0x1b120c, alpha * 0.58);
+              this.drawArrowHead(og, ex, ey, angle, isSel ? 13 : 10, color, alpha);
+            }
+          }
+        }
+
+        if (targetEnemy) {
+          og.lineStyle(isSel ? 4.4 : 3.4, 0x1b120c, (isSel ? 0.5 : 0.35));
+          og.strokeEllipse(targetEnemy.x, targetEnemy.y + 4, 82, 42);
+          og.lineStyle(isSel ? 2.6 : 1.8, color, (isSel ? 0.72 : 0.45) + pulsePlan * 0.28);
+          og.strokeEllipse(targetEnemy.x, targetEnemy.y + 4, 82, 42);
+        }
+
+        if (plan.kind === 'defend' || plan.kind === 'guard_flank') {
+          const anchor = plan.waypoints.length > 0 ? plan.waypoints[plan.waypoints.length - 1] : unit;
+          this.drawDefensiveArc(og, anchor.x, anchor.y, plan.desiredFacing ?? 0, 32, 0x1b120c, alpha * 0.55);
+          this.drawDefensiveArc(og, anchor.x, anchor.y, plan.desiredFacing ?? 0, 32, 0x7ec2e8, alpha);
+        }
+      }
     }
 
     // Balanço suave das árvores ao vento
@@ -1220,14 +1413,18 @@ export class BattleScene extends Phaser.Scene {
             !u.isRouting &&
             (selectedIds.length === 0 || selectedIds.includes(u.id)),
         );
+        const isPlannedOutside = battle.phase === 'deployment' && this.lineDragStart.x > 580;
         const bounds =
-          battle.phase === 'deployment'
+          battle.phase === 'deployment' && !isPlannedOutside
             ? { minX: 85, maxX: 550, minY: 145, maxY: battle.fieldHeight - 215 }
-            : { minX: 60, maxX: battle.fieldWidth - 60, minY: 70, maxY: battle.fieldHeight - 70 };
+            : { minX: 60, maxX: battle.fieldWidth - 60, minY: 75, maxY: battle.fieldHeight - 75 };
         const slots = computeLineFormationSlots(activePool, this.lineDragStart, this.lineDragEnd, bounds);
+        const guideColor = isPlannedOutside ? 0xf5c85b : 0xe7c96e;
+        const fillColor = isPlannedOutside ? 0xf5a842 : 0xe7c96e;
+        const strokeColor = isPlannedOutside ? 0xffe08a : 0xf6de85;
 
-        // Linha guia dourada entre start e end
-        og.lineStyle(2, 0xe7c96e, 0.72);
+        // Linha guia dourada/âmbar entre start e end
+        og.lineStyle(2, guideColor, 0.78);
         og.beginPath();
         og.moveTo(this.lineDragStart.x, this.lineDragStart.y);
         og.lineTo(this.lineDragEnd.x, this.lineDragEnd.y);
@@ -1249,8 +1446,8 @@ export class BattleScene extends Phaser.Scene {
             y: slot.y + lx * sin + ly * cos,
           }));
 
-          og.fillStyle(0xe7c96e, 0.22);
-          og.lineStyle(1.8, 0xf6de85, 0.92);
+          og.fillStyle(fillColor, 0.24);
+          og.lineStyle(1.8, strokeColor, 0.94);
           og.beginPath();
           og.moveTo(corners[0].x, corners[0].y);
           og.lineTo(corners[1].x, corners[1].y);
@@ -1265,7 +1462,7 @@ export class BattleScene extends Phaser.Scene {
           const tipY = slot.y + sin * (hw + 12);
           const baseL = { x: slot.x + cos * (hw + 2) - sin * 6, y: slot.y + sin * (hw + 2) + cos * 6 };
           const baseR = { x: slot.x + cos * (hw + 2) + sin * 6, y: slot.y + sin * (hw + 2) - cos * 6 };
-          og.fillStyle(0xf6de85, 0.95);
+          og.fillStyle(strokeColor, 0.95);
           og.fillTriangle(tipX, tipY, baseL.x, baseL.y, baseR.x, baseR.y);
         }
       }

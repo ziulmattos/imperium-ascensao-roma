@@ -122,6 +122,8 @@ export function createHistoricalBattleState(
     deploymentPreset: def.playerDefaultPreset,
     playerHornCooldown: 0,
     enemyHornCooldown: 0,
+    openingDoctrine: 'custom',
+    armStrategies: { infantry: null, cavalry: null, ranged: null },
     historicalMeta: {
       id: def.id,
       title: def.title,

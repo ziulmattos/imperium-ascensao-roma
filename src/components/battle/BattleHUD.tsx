@@ -13,6 +13,7 @@ import {
 } from '@/components/icons/RomanIcons';
 import { BattleMinimap } from './BattleMinimap';
 import { isMountedOrBeastType } from '@/battle/armyDeployment';
+import { getUnitsByArm } from '@/battle/battlePlan';
 import {
   BATTLE_ABILITY_DEFS,
   UNIT_ABILITY_ORDER,
@@ -22,10 +23,42 @@ import {
 import { FACTION_BY_ID, FORMATION_DEFS } from '@/core/dataRegistry';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
-import type { BattleAbilityId, DeploymentPresetId } from '@/core/types';
+import type {
+  BattleAbilityId,
+  BattleArmGroup,
+  CavalryStrategyId,
+  DeploymentPresetId,
+  InfantryStrategyId,
+  OpeningDoctrineId,
+  RangedStrategyId,
+} from '@/core/types';
 
 const SPEEDS: Array<0.5 | 1 | 2 | 3> = [0.5, 1, 2, 3];
 const PRESETS: DeploymentPresetId[] = ['acies', 'triplex_acies', 'falange_cerrada', 'meia_lua'];
+const DOCTRINES: Exclude<OpeningDoctrineId, 'custom'>[] = [
+  'martelo_bigorna',
+  'pinca_canas',
+  'defesa_terreno',
+  'assalto_geral',
+];
+const INFANTRY_STRATEGIES: InfantryStrategyId[] = [
+  'avancar_linha',
+  'sustentar_posicao',
+  'choque_concentrado',
+  'reserva_tatica',
+];
+const CAVALRY_STRATEGIES: CavalryStrategyId[] = [
+  'flanquear_norte',
+  'flanquear_sul',
+  'pinca_alas',
+  'proteger_flancos',
+  'carga_frontal',
+];
+const RANGED_STRATEGIES: RangedStrategyId[] = [
+  'apoio_linha',
+  'focar_prioritarios',
+  'escaramuca_segura',
+];
 
 export function BattleHUD() {
   const battle = useGameStore((s) => s.battle);
@@ -36,6 +69,10 @@ export function BattleHUD() {
   const toggleBattlePause = useGameStore((s) => s.toggleBattlePause);
   const setBattleSpeed = useGameStore((s) => s.setBattleSpeed);
   const applyDeploymentPresetAction = useGameStore((s) => s.applyDeploymentPresetAction);
+  const selectBattleUnitsByArm = useGameStore((s) => s.selectBattleUnitsByArm);
+  const applyOpeningDoctrineAction = useGameStore((s) => s.applyOpeningDoctrineAction);
+  const applyArmStrategyAction = useGameStore((s) => s.applyArmStrategyAction);
+  const clearBattlePlanAction = useGameStore((s) => s.clearBattlePlanAction);
   const toggleFormationLock = useGameStore((s) => s.toggleFormationLock);
   const changeSelectedFormation = useGameStore((s) => s.changeSelectedFormation);
   const commandAttackNearest = useGameStore((s) => s.commandAttackNearest);
@@ -49,6 +86,8 @@ export function BattleHUD() {
   const exitHistoricalBattleToCatalog = useGameStore((s) => s.exitHistoricalBattleToCatalog);
 
   const [showCombatTip, setShowCombatTip] = useState(true);
+  const [focusedArm, setFocusedArm] = useState<'infantry' | 'cavalry' | 'ranged'>('infantry');
+  const [showArmBar, setShowArmBar] = useState(true);
 
   useEffect(() => {
     if (battle?.phase !== 'active') {
@@ -74,6 +113,11 @@ export function BattleHUD() {
   const selectedUnits = activePlayerUnits.filter((u) => selectedIds.includes(u.id));
   const abilityPool = selectedUnits.length > 0 ? selectedUnits : activePlayerUnits;
 
+  const infCount = getUnitsByArm(battle, 'infantry').length;
+  const cavCount = getUnitsByArm(battle, 'cavalry').length;
+  const rangedCount = getUnitsByArm(battle, 'ranged').length;
+  const hasAnyPlan = activePlayerUnits.some((u) => u.battlePlan != null);
+
   const hasAliveRanged = activePlayerUnits.some((u) => u.range > 0);
   const hasAliveCavalry = activePlayerUnits.some((u) => isMountedOrBeastType(u.typeId));
   const hornCd = Math.ceil(battle.playerHornCooldown ?? 0);
@@ -92,6 +136,16 @@ export function BattleHUD() {
       setSelectedBattleUnits([unitId]);
     }
   };
+
+  const handleArmSelect = (arm: BattleArmGroup) => {
+    selectBattleUnitsByArm(arm);
+    if (arm !== 'all') {
+      setFocusedArm(arm);
+    }
+  };
+
+  const activeArmCount =
+    focusedArm === 'infantry' ? infCount : focusedArm === 'cavalry' ? cavCount : rangedCount;
 
   return (
     <>
@@ -192,11 +246,15 @@ export function BattleHUD() {
       {/* Minimapa Tático Interativo */}
       <BattleMinimap />
 
-      {/* Presets de Disposição Pré-Batalha + Dica Compacta */}
+      {/* Conselho de Guerra Pré-Batalha: Disposição, Doutrinas e Estratégias por Arma */}
       {battle.phase === 'deployment' && (
-        <div className="fixed top-[74px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 max-w-[calc(100vw-410px)]">
-          <div className="surface-warroom border border-bronze-500 rounded-sm px-2.5 py-1.5 flex items-center gap-1.5 flex-wrap justify-center shadow-lg">
-            <span className="font-display text-[10px] uppercase text-gold-400 mr-0.5">
+        <div
+          data-testid="battle-war-plan-panel"
+          className="fixed top-[68px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 w-max max-w-[calc(100vw-464px)]"
+        >
+          {/* Linha 1: Disposição + Doutrina de Abertura + Toggle/Limpar */}
+          <div className="surface-warroom border border-bronze-500 rounded-sm px-2 py-1 flex items-center gap-1 flex-wrap justify-center shadow-lg">
+            <span className="font-display text-[9.5px] xl:text-[10px] uppercase text-gold-400 mr-0.5">
               {ptBR.battle.presetsTitle}:
             </span>
             {PRESETS.map((presetId) => {
@@ -207,7 +265,7 @@ export function BattleHUD() {
                   type="button"
                   data-testid={`btn-preset-${presetId}`}
                   onClick={() => applyDeploymentPresetAction(presetId)}
-                  className={`px-2.5 py-1 text-[10px] font-display font-semibold uppercase rounded-sm border transition ${
+                  className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-display font-semibold uppercase rounded-sm border transition ${
                     active
                       ? 'bg-imperial-800 text-gold-300 border-gold-400 shadow-sm'
                       : 'btn-bronze'
@@ -217,8 +275,162 @@ export function BattleHUD() {
                 </button>
               );
             })}
+
+            <span className="w-px h-4 bg-bronze-700 mx-1 hidden lg:inline-block" />
+
+            <span className="font-display text-[9.5px] xl:text-[10px] uppercase text-gold-400 mr-0.5">
+              {ptBR.battle.doctrinesTitle}:
+            </span>
+            {DOCTRINES.map((docId) => {
+              const active = battle.openingDoctrine === docId;
+              return (
+                <button
+                  key={docId}
+                  type="button"
+                  data-testid={`btn-doctrine-${docId}`}
+                  onClick={() => applyOpeningDoctrineAction(docId)}
+                  className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-display font-semibold uppercase rounded-sm border transition ${
+                    active
+                      ? 'bg-imperial-800 text-gold-200 border-gold-300 shadow-sm'
+                      : 'btn-bronze'
+                  }`}
+                >
+                  {ptBR.battle.doctrines[docId]}
+                </button>
+              );
+            })}
+
+            <span className="w-px h-4 bg-bronze-700 mx-0.5 hidden lg:inline-block" />
+
+            <button
+              type="button"
+              data-testid="btn-toggle-arm-strategies"
+              onClick={() => setShowArmBar((v) => !v)}
+              className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-display uppercase rounded-sm border transition ${
+                showArmBar
+                  ? 'bg-warroom-800 text-gold-300 border-gold-500/70'
+                  : 'btn-bronze opacity-85'
+              }`}
+            >
+              {ptBR.battle.armStrategiesToggle}
+            </button>
+            <button
+              type="button"
+              data-testid="btn-clear-battle-plan"
+              disabled={!hasAnyPlan}
+              onClick={() => clearBattlePlanAction(false)}
+              className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-display uppercase rounded-sm border transition ${
+                hasAnyPlan ? 'btn-bronze hover:bg-imperial-900' : 'btn-bronze opacity-45'
+              }`}
+            >
+              {ptBR.battle.clearPlan}
+            </button>
           </div>
-          <div className="px-3 py-0.5 bg-warroom-950/80 border border-bronze-700/70 rounded-sm text-[11px] text-marble-200 pointer-events-none text-center">
+
+          {/* Linha 2: Estratégias por Arma (Infantaria / Cavalaria / Atiradores) */}
+          {showArmBar && (
+            <div className="surface-warroom border border-bronze-600/90 rounded-sm px-2 py-1 flex items-center gap-1 flex-wrap justify-center shadow-md">
+              <button
+                type="button"
+                data-testid="btn-select-arm-all"
+                onClick={() => handleArmSelect('all')}
+                className="btn-bronze px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-display uppercase rounded-sm"
+              >
+                {ptBR.battle.arms.all} ({activePlayerUnits.length})
+              </button>
+              {(
+                [
+                  { id: 'infantry', count: infCount },
+                  { id: 'cavalry', count: cavCount },
+                  { id: 'ranged', count: rangedCount },
+                ] as const
+              ).map(({ id, count }) => {
+                const isFocused = focusedArm === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`btn-select-arm-${id}`}
+                    onClick={() => handleArmSelect(id)}
+                    className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-display font-semibold uppercase rounded-sm border transition ${
+                      isFocused
+                        ? 'bg-imperial-900 text-gold-300 border-gold-400'
+                        : 'btn-bronze'
+                    }`}
+                  >
+                    {ptBR.battle.arms[id]} ({count})
+                  </button>
+                );
+              })}
+
+              <span className="w-px h-4 bg-bronze-700 mx-1" />
+
+              {activeArmCount === 0 ? (
+                <span className="text-[10px] text-marble-400 px-1">
+                  {ptBR.battle.noArmUnits}
+                </span>
+              ) : focusedArm === 'infantry' ? (
+                INFANTRY_STRATEGIES.map((stratId) => {
+                  const active = battle.armStrategies?.infantry === stratId;
+                  return (
+                    <button
+                      key={stratId}
+                      type="button"
+                      data-testid={`btn-arm-strategy-infantry-${stratId}`}
+                      onClick={() => applyArmStrategyAction('infantry', stratId)}
+                      className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-semibold uppercase rounded-sm border transition ${
+                        active
+                          ? 'bg-imperial-800 text-gold-200 border-gold-300'
+                          : 'bg-warroom-900 text-marble-200 border-bronze-600 hover:border-gold-400'
+                      }`}
+                    >
+                      {ptBR.battle.infantryStrategies[stratId]}
+                    </button>
+                  );
+                })
+              ) : focusedArm === 'cavalry' ? (
+                CAVALRY_STRATEGIES.map((stratId) => {
+                  const active = battle.armStrategies?.cavalry === stratId;
+                  return (
+                    <button
+                      key={stratId}
+                      type="button"
+                      data-testid={`btn-arm-strategy-cavalry-${stratId}`}
+                      onClick={() => applyArmStrategyAction('cavalry', stratId)}
+                      className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-semibold uppercase rounded-sm border transition ${
+                        active
+                          ? 'bg-imperial-800 text-gold-200 border-gold-300'
+                          : 'bg-warroom-900 text-marble-200 border-bronze-600 hover:border-gold-400'
+                      }`}
+                    >
+                      {ptBR.battle.cavalryStrategies[stratId]}
+                    </button>
+                  );
+                })
+              ) : (
+                RANGED_STRATEGIES.map((stratId) => {
+                  const active = battle.armStrategies?.ranged === stratId;
+                  return (
+                    <button
+                      key={stratId}
+                      type="button"
+                      data-testid={`btn-arm-strategy-ranged-${stratId}`}
+                      onClick={() => applyArmStrategyAction('ranged', stratId)}
+                      className={`px-1.5 xl:px-2 py-0.5 text-[9.5px] xl:text-[10px] font-semibold uppercase rounded-sm border transition ${
+                        active
+                          ? 'bg-imperial-800 text-gold-200 border-gold-300'
+                          : 'bg-warroom-900 text-marble-200 border-bronze-600 hover:border-gold-400'
+                      }`}
+                    >
+                      {ptBR.battle.rangedStrategies[stratId]}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          <div className="px-2.5 py-0.5 bg-warroom-950/80 border border-bronze-700/70 rounded-sm text-[10px] xl:text-[10.5px] text-marble-200 pointer-events-none text-center">
             {ptBR.battle.deploymentTip}
           </div>
         </div>
@@ -425,9 +637,12 @@ export function BattleHUD() {
             const hpPct = u.initialSoldiers > 0 ? Math.max(0, (u.soldiers / u.initialSoldiers) * 100) : 0;
             const moralePct = u.maxMorale > 0 ? Math.max(0, (u.morale / u.maxMorale) * 100) : 0;
             const inactive = u.isDestroyed || u.isRetreated;
-            const activeBadge = u.activeAbilities && u.activeAbilities[0]
-              ? BATTLE_ABILITY_DEFS[u.activeAbilities[0].id]?.shortName
-              : null;
+            const activeBadge =
+              battle.phase === 'deployment'
+                ? u.battlePlan?.label ?? null
+                : u.activeAbilities && u.activeAbilities[0]
+                  ? BATTLE_ABILITY_DEFS[u.activeAbilities[0].id]?.shortName
+                  : null;
             return (
               <button
                 key={u.id}

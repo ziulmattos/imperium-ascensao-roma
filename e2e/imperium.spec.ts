@@ -268,6 +268,14 @@ test.describe('IMPERIUM — A Ascensão de Roma (E2E MVP)', () => {
     await expect(page.getByTestId('battle-top-bar')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('battle-top-bar')).toContainText('Batalha do Nilo');
     await expect(page.getByTestId('btn-exit-historical-battle')).toBeVisible();
+    await expect(page.getByTestId('battle-war-plan-panel')).toBeVisible();
+
+    // Plano estratégico pré-batalha: doutrina, ordem por arma e agendamento sem iniciar combate
+    await page.getByTestId('btn-doctrine-martelo_bigorna').click();
+    await page.getByTestId('btn-select-arm-cavalry').click();
+    await page.getByTestId('btn-arm-strategy-cavalry-flanquear_norte').click();
+    await page.getByTestId('btn-order-attack').click();
+    await expect(page.getByTestId('btn-start-battle')).toBeVisible();
 
     await page.getByTestId('btn-start-battle').click();
     await expect(page.getByTestId('btn-ability-tocar_cornu')).toBeVisible();

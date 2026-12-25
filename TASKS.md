@@ -98,6 +98,15 @@
 - [x] Corrigir ordem de `game.scene.stop(other)` antes de `shouldRestartBattle` em `PhaserContainer.tsx` e limpeza de `decalStampImg` em `BattleScene.ts`
 - [x] Validar `tsc` (0 erros), Vitest (`7/7` arquivos, `36/36` testes), varredura de emojis (`0`), capturas visuais (`screenshots/historical/`), Playwright E2E (`2/2` em `2.5m`) e deploy no GitHub Pages
 
+### Plano de Batalha Estratégico Pré-Batalha (`v0.8.0`)
+- [x] Adicionar tipos de plano (`UnitBattlePlan`, `OpeningDoctrineId`, estratégias de Infantaria/Cavalaria/Atiradores) em `src/core/types.ts`
+- [x] Criar `src/battle/battlePlan.ts` com 4 doutrinas de abertura, estratégias por arma, rotas encadeadas, linha prevista, `clearBattlePlan` e `executeBattlePlansOnStart`
+- [x] Integrar execução na simulação (`battleEngine.ts`, `historicalBattleEngine.ts`): reserva temporizada (`6s` com liberação por proximidade `< 130px`), `targetPriority: 'high_value'`, interceptação `guardFlank` e engajamento automático pós-flanco
+- [x] Atualizar `gameStore.ts` para agendar ordens da barra inferior no pré-batalha sem auto-iniciar combate e adicionar ações do Conselho de Guerra
+- [x] Implementar `Shift+Clique`, seleção *marquee*, clique direito / `Shift+Clique Direito` (waypoints encadeados e ataque planejado), linha prevista fora da zona e setas tracejadas de alto contraste em `BattleScene.ts`
+- [x] Atualizar `pt-BR.ts` e `BattleHUD.tsx` com painel compacto `battle-war-plan-panel` (`w-max max-w-[calc(100vw-464px)]`) e selos nos cartões de unidade
+- [x] Adicionar `src/tests/battlePlan.test.ts`, estender `e2e/imperium.spec.ts`, validar `tsc`, Vitest (`8/8`, `43/43`), build, emojis (`0`), screenshots (`screenshots/battle_plan/`), E2E (`2/2` em `2.5m`) e deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

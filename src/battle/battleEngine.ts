@@ -18,6 +18,7 @@ import {
   isSpearUnitType,
 } from './armyDeployment';
 import { hasActiveAbility, tickBattleAbilities } from './battleAbilities';
+import { executeBattlePlansOnStart, getUnitPriorityWeight } from './battlePlan';
 import {
   applyMoraleAndRouting,
   calculateMeleeDamage,
@@ -275,6 +276,8 @@ export function createBattleState(
     deploymentPreset: 'acies',
     playerHornCooldown: 0,
     enemyHornCooldown: 0,
+    openingDoctrine: 'custom',
+    armStrategies: { infantry: null, cavalry: null, ranged: null },
   };
 
   applyDeploymentPreset(battle, 'player', 'acies');
@@ -293,6 +296,7 @@ export function startBattleCombat(battle: BattleState): void {
   if (battle.phase === 'deployment') {
     battle.phase = 'active';
     battle.paused = false;
+    executeBattlePlansOnStart(battle);
     updateBattleAI(battle);
   }
 }
@@ -303,6 +307,7 @@ export function applyPlayerDeploymentPreset(
 ): void {
   if (battle.phase !== 'deployment') return;
   battle.deploymentPreset = preset;
+  battle.openingDoctrine = 'custom';
   applyDeploymentPreset(battle, 'player', preset);
 }
 
@@ -381,6 +386,8 @@ export function issueLineMoveOrder(
       unit.order = 'move';
       unit.targetUnitId = null;
       unit.isCharging = false;
+      unit.planDelayRemaining = 0;
+      unit.guardFlank = false;
       unit.targetX = slot.x;
       unit.targetY = slot.y;
       unit.desiredFacing = slot.facing;
@@ -410,6 +417,8 @@ export function issueMoveOrder(battle: BattleState, unitIds: string[], x: number
     unit.order = 'move';
     unit.targetUnitId = null;
     unit.isCharging = false;
+    unit.planDelayRemaining = 0;
+    unit.guardFlank = false;
     unit.targetX = targetX;
     unit.targetY = targetY;
     unit.desiredFacing = Math.atan2(targetY - unit.y, targetX - unit.x);
@@ -439,6 +448,8 @@ export function issueMoveOrder(battle: BattleState, unitIds: string[], x: number
       unit.order = 'move';
       unit.targetUnitId = null;
       unit.isCharging = false;
+      unit.planDelayRemaining = 0;
+      unit.guardFlank = false;
       unit.targetX = gx;
       unit.targetY = gy;
       unit.desiredFacing = marchAngle;
@@ -465,6 +476,8 @@ export function issueMoveOrder(battle: BattleState, unitIds: string[], x: number
     unit.order = 'move';
     unit.targetUnitId = null;
     unit.isCharging = false;
+    unit.planDelayRemaining = 0;
+    unit.guardFlank = false;
     unit.targetX = slot.x;
     unit.targetY = slot.y;
     unit.desiredFacing = marchAngle;
@@ -484,6 +497,8 @@ export function issueAttackOrder(battle: BattleState, unitIds: string[], targetU
     if (!unit || unit.side !== 'player' || unit.isDestroyed || unit.isRetreated || unit.isRouting) continue;
     unit.order = isCharge ? 'charge' : 'attack';
     unit.targetUnitId = target.id;
+    unit.planDelayRemaining = 0;
+    unit.guardFlank = false;
     unit.groupMoveSpeed = null;
     unit.desiredFacing = null;
     unit.isCharging = isCharge && isMountedOrBeastType(unit.typeId);
@@ -525,6 +540,8 @@ export function issueAttackNearestOrder(battle: BattleState, unitIds: string[]):
       unit.order = shouldCharge ? 'charge' : 'attack';
       unit.targetUnitId = chosen.id;
       unit.isCharging = shouldCharge;
+      unit.planDelayRemaining = 0;
+      unit.guardFlank = false;
       unit.desiredFacing = null;
       unit.groupMoveSpeed = syncSpeed;
       if (shouldCharge && isCavalryUnitType(unit.typeId)) unit.formation = 'cunha';
@@ -548,6 +565,8 @@ export function issueAttackNearestOrder(battle: BattleState, unitIds: string[]):
     unit.order = 'attack';
     unit.targetUnitId = nearest.id;
     unit.isCharging = false;
+    unit.planDelayRemaining = 0;
+    unit.guardFlank = false;
     unit.desiredFacing = null;
     unit.groupMoveSpeed = null;
     unit.waypoints = [];
@@ -562,6 +581,8 @@ export function issueDefendOrder(battle: BattleState, unitIds: string[]): void {
     unit.targetUnitId = null;
     unit.waypoints = [];
     unit.isCharging = false;
+    unit.planDelayRemaining = 0;
+    unit.guardFlank = false;
     unit.groupMoveSpeed = null;
     unit.desiredFacing = null;
     if (unit.range === 0 && unit.formation !== 'falange' && unit.formation !== 'orbis' && unit.formation !== 'testudo') {
@@ -580,6 +601,8 @@ export function issueFlankOrder(battle: BattleState, unitIds: string[]): void {
     const flankPt = computeFlankWaypoint(unit, target, battle.fieldWidth, battle.fieldHeight);
     unit.order = 'flank';
     unit.targetUnitId = target.id;
+    unit.planDelayRemaining = 0;
+    unit.guardFlank = false;
     unit.groupMoveSpeed = null;
     unit.desiredFacing = null;
     unit.waypoints = findBattlePath(battle.features, battle.fieldWidth, battle.fieldHeight, unit, flankPt);
@@ -593,6 +616,8 @@ export function issueRetreatOrder(battle: BattleState, unitIds: string[]): void 
     unit.order = 'retreat';
     unit.isRouting = false;
     unit.isCharging = false;
+    unit.planDelayRemaining = 0;
+    unit.guardFlank = false;
     unit.targetUnitId = null;
     unit.groupMoveSpeed = null;
     unit.desiredFacing = null;
@@ -735,7 +760,21 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
       continue;
     }
 
-    // Buscar alvo caso ordem seja attack/charge/flank
+    // Reserva temporizada do plano pré-batalha (libera se inimigo se aproximar a < 130px)
+    let isHoldingReserve = false;
+    if ((unit.planDelayRemaining ?? 0) > 0) {
+      const threatNear = aliveUnits.some(
+        (e) => e.side !== unit.side && !e.isRouting && Math.hypot(e.x - unit.x, e.y - unit.y) < 130,
+      );
+      if (threatNear) {
+        unit.planDelayRemaining = 0;
+      } else {
+        unit.planDelayRemaining = Math.max(0, (unit.planDelayRemaining ?? 0) - dt);
+        isHoldingReserve = true;
+      }
+    }
+
+    // Buscar alvo caso ordem seja attack/charge/flank/defend
     let target: BattleUnit | undefined;
     if (unit.targetUnitId) {
       target = aliveUnits.find((u) => u.id === unit.targetUnitId && !u.isRouting);
@@ -743,20 +782,68 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
         target = aliveUnits.find((u) => u.id === unit.targetUnitId);
       }
     }
-    if (!target && (unit.order === 'attack' || unit.order === 'defend' || unit.order === 'charge')) {
+
+    // Guarda de flanco: intercepta cavalaria inimiga a <= 280px ou qualquer ameaça a <= 160px
+    let isInterceptingFlank = false;
+    if (!target && unit.guardFlank && unit.waypoints.length === 0) {
+      const enemies = aliveUnits.filter((u) => u.side !== unit.side && !u.isRouting);
+      let threat: BattleUnit | undefined;
+      let bestThreatD = Infinity;
+      for (const e of enemies) {
+        const d = Math.hypot(unit.x - e.x, unit.y - e.y);
+        const isCavThreat = isMountedOrBeastType(e.typeId) && d <= 280;
+        const isCloseThreat = d <= 160;
+        if ((isCavThreat || isCloseThreat) && d < bestThreatD) {
+          bestThreatD = d;
+          threat = e;
+        }
+      }
+      if (threat) {
+        target = threat;
+        isInterceptingFlank = true;
+      }
+    }
+
+    const canAcquireAutoTarget =
+      unit.order === 'attack' ||
+      unit.order === 'defend' ||
+      unit.order === 'charge' ||
+      (unit.order === 'flank' && unit.waypoints.length === 0);
+
+    if (!target && canAcquireAutoTarget) {
       const enemies = aliveUnits.filter((u) => u.side !== unit.side && !u.isRouting);
       const pool = enemies.length > 0 ? enemies : aliveUnits.filter((u) => u.side !== unit.side);
       if (pool.length > 0) {
         let best = pool[0];
         let bestD = Math.hypot(unit.x - best.x, unit.y - best.y);
-        for (const e of pool) {
-          const d = Math.hypot(unit.x - e.x, unit.y - e.y);
-          if (d < bestD) {
-            bestD = d;
-            best = e;
+
+        if (unit.targetPriority === 'high_value') {
+          let bestScore = -Infinity;
+          for (const e of pool) {
+            const d = Math.hypot(unit.x - e.x, unit.y - e.y);
+            const inRangeBonus = unit.range > 0 && d <= unit.range ? 60 : 0;
+            const score = getUnitPriorityWeight(e.typeId) + inRangeBonus - d * 0.08;
+            if (score > bestScore) {
+              bestScore = score;
+              best = e;
+              bestD = d;
+            }
+          }
+        } else {
+          for (const e of pool) {
+            const d = Math.hypot(unit.x - e.x, unit.y - e.y);
+            if (d < bestD) {
+              bestD = d;
+              best = e;
+            }
           }
         }
-        if (unit.order !== 'defend' || (unit.range > 0 && bestD <= unit.range) || bestD < 82) {
+
+        if (
+          unit.order !== 'defend' ||
+          (unit.range > 0 && bestD <= unit.range) ||
+          bestD < 82
+        ) {
           target = best;
         }
       }
@@ -798,6 +885,12 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
         unit.fatigue = clamp(unit.fatigue + 1.2 * weatherFatigue, 0, 100);
       }
       if (unit.order !== 'move') continue;
+    }
+
+    if (isHoldingReserve) {
+      unit.fatigue = Math.max(0, unit.fatigue - 2.0 * dt);
+      unit.animPhase += dt * 1.4;
+      continue;
     }
 
     // Combate corpo a corpo se próximo do inimigo
@@ -873,7 +966,13 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
         unit.waypoints.shift();
         dest = unit.waypoints[0] ?? null;
       }
-    } else if (target && (unit.order === 'attack' || unit.order === 'charge' || unit.order === 'flank')) {
+    } else if (
+      target &&
+      (unit.order === 'attack' ||
+        unit.order === 'charge' ||
+        unit.order === 'flank' ||
+        isInterceptingFlank)
+    ) {
       dest = { x: target.x, y: target.y };
       if (unit.order === 'flank' && Math.hypot(target.x - unit.x, target.y - unit.y) < 85) {
         unit.order = 'attack';

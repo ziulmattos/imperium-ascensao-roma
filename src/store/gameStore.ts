@@ -19,6 +19,18 @@ import {
   toggleBattleFormationLock,
 } from '@/battle/battleEngine';
 import { isMountedOrBeastType } from '@/battle/armyDeployment';
+import {
+  applyCavalryStrategy,
+  applyInfantryStrategy,
+  applyOpeningDoctrine,
+  applyRangedStrategy,
+  clearBattlePlan,
+  getUnitsByArm,
+  setUnitsManualPlanAttack,
+  setUnitsManualPlanLine,
+  setUnitsManualPlanWaypoint,
+  setUnitsPlannedOrder,
+} from '@/battle/battlePlan';
 import { activateCommanderHorn, activateUnitAbility } from '@/battle/battleAbilities';
 import {
   createHistoricalBattleState,
@@ -58,16 +70,21 @@ import { soundSystem } from '@/systems/soundSystem';
 import type {
   ArmyPosture,
   BattleAbilityId,
+  BattleArmGroup,
   BattleResult,
   BattleState,
   BuildingId,
   CampaignState,
+  CavalryStrategyId,
   DeploymentPresetId,
   DifficultyId,
   FactionId,
   FormationId,
   GameSettings,
   HistoricalBattleRecord,
+  InfantryStrategyId,
+  OpeningDoctrineId,
+  RangedStrategyId,
   SaveSlotMeta,
   TaxLevel,
   UnitTypeId,
@@ -187,6 +204,16 @@ interface GameStoreState {
   setBattleSpeed: (speed: 0.5 | 1 | 2 | 3) => void;
   repositionDeploymentUnit: (unitId: string, x: number, y: number) => void;
   applyDeploymentPresetAction: (preset: DeploymentPresetId) => void;
+  selectBattleUnitsByArm: (arm: BattleArmGroup) => void;
+  applyOpeningDoctrineAction: (doctrine: OpeningDoctrineId) => void;
+  applyArmStrategyAction: (
+    arm: 'infantry' | 'cavalry' | 'ranged',
+    strategy: InfantryStrategyId | CavalryStrategyId | RangedStrategyId,
+  ) => void;
+  planMoveWaypoint: (x: number, y: number, append?: boolean) => void;
+  planLineFormationMove: (startX: number, startY: number, endX: number, endY: number) => void;
+  planAttackUnit: (targetId: string, append?: boolean) => void;
+  clearBattlePlanAction: (onlySelected?: boolean) => void;
   toggleFormationLock: () => void;
   changeSelectedFormation: (formation: FormationId) => void;
   commandMoveUnits: (x: number, y: number) => void;
@@ -719,6 +746,85 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
   },
 
+  selectBattleUnitsByArm: (arm) => {
+    const { battle } = get();
+    if (!battle) return;
+    const ids = getUnitsByArm(battle, arm).map((u) => u.id);
+    soundSystem.play('click');
+    set({ selectedBattleUnitIds: ids });
+  },
+
+  applyOpeningDoctrineAction: (doctrine) => {
+    const { battle } = get();
+    if (!battle || battle.phase !== 'deployment') return;
+    applyOpeningDoctrine(battle, doctrine);
+    soundSystem.play(doctrine === 'custom' ? 'click' : 'horn');
+    set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  applyArmStrategyAction: (arm, strategy) => {
+    const { battle } = get();
+    if (!battle || battle.phase !== 'deployment') return;
+    const affected =
+      arm === 'infantry'
+        ? applyInfantryStrategy(battle, strategy as InfantryStrategyId)
+        : arm === 'cavalry'
+          ? applyCavalryStrategy(battle, strategy as CavalryStrategyId)
+          : applyRangedStrategy(battle, strategy as RangedStrategyId);
+    soundSystem.play('click');
+    set((s) => ({
+      selectedBattleUnitIds: affected.length > 0 ? affected.map((u) => u.id) : s.selectedBattleUnitIds,
+      battleSnapshotVersion: s.battleSnapshotVersion + 1,
+    }));
+  },
+
+  planMoveWaypoint: (x, y, append = false) => {
+    const { battle, selectedBattleUnitIds } = get();
+    if (!battle || battle.phase !== 'deployment') return;
+    const ids =
+      selectedBattleUnitIds.length > 0
+        ? selectedBattleUnitIds
+        : getUnitsByArm(battle, 'all').map((u) => u.id);
+    if (ids.length === 0) return;
+    setUnitsManualPlanWaypoint(battle, ids, { x, y }, append);
+    soundSystem.play('click');
+    set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  planLineFormationMove: (startX, startY, endX, endY) => {
+    const { battle, selectedBattleUnitIds } = get();
+    if (!battle || battle.phase !== 'deployment') return;
+    const ids =
+      selectedBattleUnitIds.length > 0
+        ? selectedBattleUnitIds
+        : getUnitsByArm(battle, 'all').map((u) => u.id);
+    if (ids.length === 0) return;
+    setUnitsManualPlanLine(battle, ids, { x: startX, y: startY }, { x: endX, y: endY });
+    soundSystem.play('click');
+    set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  planAttackUnit: (targetId, append = false) => {
+    const { battle, selectedBattleUnitIds } = get();
+    if (!battle || battle.phase !== 'deployment') return;
+    const ids =
+      selectedBattleUnitIds.length > 0
+        ? selectedBattleUnitIds
+        : getUnitsByArm(battle, 'all').map((u) => u.id);
+    if (ids.length === 0) return;
+    setUnitsManualPlanAttack(battle, ids, targetId, append);
+    soundSystem.play('click');
+    set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
+  clearBattlePlanAction: (onlySelected = false) => {
+    const { battle, selectedBattleUnitIds } = get();
+    if (!battle || battle.phase !== 'deployment') return;
+    clearBattlePlan(battle, onlySelected ? selectedBattleUnitIds : undefined);
+    soundSystem.play('click');
+    set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+  },
+
   toggleFormationLock: () => {
     const { battle } = get();
     if (!battle) return;
@@ -782,7 +888,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedBattleUnitIds.length > 0
         ? selectedBattleUnitIds
         : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated).map((u) => u.id);
-    if (battle.phase === 'deployment') startBattleCombat(battle);
+    if (battle.phase === 'deployment') {
+      setUnitsPlannedOrder(battle, ids, 'attack');
+      soundSystem.play('click');
+      set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+      return;
+    }
     issueAttackNearestOrder(battle, ids);
     soundSystem.play('clash');
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
@@ -795,6 +906,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedBattleUnitIds.length > 0
         ? selectedBattleUnitIds
         : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated).map((u) => u.id);
+    if (battle.phase === 'deployment') {
+      setUnitsPlannedOrder(battle, ids, 'defend');
+    }
     issueDefendOrder(battle, ids);
     soundSystem.play('click');
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
@@ -807,7 +921,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedBattleUnitIds.length > 0
         ? selectedBattleUnitIds
         : battle.units.filter((u) => u.side === 'player' && !u.isDestroyed && !u.isRetreated).map((u) => u.id);
-    if (battle.phase === 'deployment') startBattleCombat(battle);
+    if (battle.phase === 'deployment') {
+      setUnitsPlannedOrder(battle, ids, 'flank');
+      soundSystem.play('click');
+      set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+      return;
+    }
     issueFlankOrder(battle, ids);
     soundSystem.play('march');
     set((s) => ({ battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
@@ -827,7 +946,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       .map((u) => u.id);
     const ids = cavIds.length > 0 ? cavIds : selectedBattleUnitIds;
     if (ids.length === 0) return;
-    if (battle.phase === 'deployment') startBattleCombat(battle);
+    if (battle.phase === 'deployment') {
+      setUnitsPlannedOrder(battle, ids, 'charge');
+      soundSystem.play('click');
+      set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+      return;
+    }
     issueAttackNearestOrder(battle, ids);
     for (const u of battle.units) {
       if (ids.includes(u.id)) {
@@ -859,7 +983,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       .map((u) => u.id);
     const ids = selectedRanged.length > 0 ? selectedRanged : allRanged;
     if (ids.length === 0) return;
-    if (battle.phase === 'deployment') startBattleCombat(battle);
+    if (battle.phase === 'deployment') {
+      setUnitsPlannedOrder(battle, ids, 'fire_volley');
+      soundSystem.play('click');
+      set((s) => ({ selectedBattleUnitIds: ids, battleSnapshotVersion: s.battleSnapshotVersion + 1 }));
+      return;
+    }
     issueAttackNearestOrder(battle, ids);
     for (const u of battle.units) {
       if (ids.includes(u.id) && u.attackCooldown > 0.35) {
