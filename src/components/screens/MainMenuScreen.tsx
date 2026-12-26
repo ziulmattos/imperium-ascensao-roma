@@ -1,10 +1,12 @@
 import {
   AquilaIcon,
+  ClepsydraIcon,
   GladiusIcon,
   LaurelIcon,
   SaveIcon,
   SettingsIcon,
 } from '@/components/icons/RomanIcons';
+import { getAppVersion } from '@/core/appVersion';
 import { getHistoricalCompletionSummary } from '@/historical/historicalBattleEngine';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
@@ -38,8 +40,8 @@ export function MainMenuScreen() {
       />
       <div className="sun-dust-layer absolute inset-0" />
 
-      <div className="relative z-10 max-w-xl w-full max-h-[94vh] overflow-y-auto roman-scroll ml-8 md:ml-16 xl:ml-24 p-7 md:p-8 surface-warroom surface-bronze-frame roman-ornate-frame rounded-sm">
-        <div className="flex items-center gap-4 mb-4 relative z-10">
+      <div className="relative z-10 max-w-xl w-full max-h-[94vh] overflow-y-auto roman-scroll ml-8 md:ml-16 xl:ml-24 p-6 md:p-8 surface-warroom surface-bronze-frame roman-ornate-frame rounded-sm">
+        <div className="flex items-center gap-4 mb-3.5 relative z-10">
           <div className="w-14 h-14 wax-seal rounded-full flex items-center justify-center text-gold-300 shrink-0">
             <AquilaIcon size={32} />
           </div>
@@ -53,21 +55,21 @@ export function MainMenuScreen() {
           </div>
         </div>
 
-        <h2 className="font-display text-lg md:text-xl text-gold-300 tracking-[0.18em] uppercase mb-2.5 relative z-10">
+        <h2 className="font-display text-lg md:text-xl text-gold-300 tracking-[0.18em] uppercase mb-2 relative z-10">
           {ptBR.app.subtitle}
         </h2>
-        <div className="roman-divider mb-4 relative z-10" />
-        <p className="text-base md:text-lg text-marble-200/95 leading-relaxed mb-6 relative z-10">
+        <div className="roman-divider mb-3.5 relative z-10" />
+        <p className="text-base md:text-lg text-marble-200/95 leading-relaxed mb-5 relative z-10">
           {ptBR.app.tagline}. Comande províncias, gerencie tributos, negocie com potências rivais e lidere suas legiões em batalhas táticas em tempo real.
         </p>
 
-        <div className="flex flex-col gap-2.5 relative z-10">
+        <div className="flex flex-col gap-2 relative z-10">
           {latestSave && (
             <button
               type="button"
               data-testid="btn-continue-campaign"
               onClick={() => void loadCampaignSlot(latestSave.id)}
-              className="btn-gold w-full py-3 px-6 rounded-sm text-sm md:text-base font-bold uppercase flex items-center justify-between"
+              className="btn-gold w-full py-2.5 px-6 rounded-sm text-sm md:text-base font-bold uppercase flex items-center justify-between"
             >
               <span className="flex items-center gap-3">
                 <LaurelIcon size={20} />
@@ -83,7 +85,7 @@ export function MainMenuScreen() {
             type="button"
             data-testid="btn-new-campaign"
             onClick={() => setScreen('new_campaign')}
-            className="btn-imperial w-full py-3 px-6 rounded-sm text-sm md:text-base font-bold uppercase flex items-center gap-3"
+            className="btn-imperial w-full py-2.5 px-6 rounded-sm text-sm md:text-base font-bold uppercase flex items-center gap-3"
           >
             <AquilaIcon size={20} />
             {ptBR.menu.newCampaign}
@@ -93,7 +95,7 @@ export function MainMenuScreen() {
             type="button"
             data-testid="btn-historical-battles"
             onClick={() => setScreen('historical_battles')}
-            className="btn-bronze w-full py-3 px-6 rounded-sm text-sm md:text-base font-bold uppercase border-gold-500/70 text-gold-200 hover:bg-imperial-900 flex items-center justify-between"
+            className="btn-bronze w-full py-2.5 px-6 rounded-sm text-sm md:text-base font-bold uppercase border-gold-500/70 text-gold-200 hover:bg-imperial-900 flex items-center justify-between"
           >
             <span className="flex items-center gap-3">
               <GladiusIcon size={19} />
@@ -106,9 +108,19 @@ export function MainMenuScreen() {
 
           <button
             type="button"
+            data-testid="btn-perf-lab"
+            onClick={() => setScreen('perf_lab')}
+            className="btn-bronze w-full py-2.5 px-6 rounded-sm text-sm font-semibold uppercase flex items-center gap-3"
+          >
+            <ClepsydraIcon size={18} />
+            {ptBR.menu.perfLab}
+          </button>
+
+          <button
+            type="button"
             data-testid="btn-load-campaign"
             onClick={() => setActiveModal('save_load')}
-            className="btn-bronze w-full py-2.5 px-6 rounded-sm text-sm font-semibold uppercase flex items-center gap-3"
+            className="btn-bronze w-full py-2 px-6 rounded-sm text-sm font-semibold uppercase flex items-center gap-3"
           >
             <SaveIcon size={18} />
             {ptBR.menu.loadCampaign}
@@ -118,15 +130,17 @@ export function MainMenuScreen() {
             type="button"
             data-testid="btn-menu-settings"
             onClick={() => setActiveModal('settings')}
-            className="btn-bronze w-full py-2.5 px-6 rounded-sm text-sm font-semibold uppercase flex items-center gap-3"
+            className="btn-bronze w-full py-2 px-6 rounded-sm text-sm font-semibold uppercase flex items-center gap-3"
           >
             <SettingsIcon size={18} />
             {ptBR.menu.settings}
           </button>
         </div>
 
-        <div className="mt-6 pt-3.5 border-t border-bronze-700/60 flex items-center justify-between text-xs text-marble-300 relative z-10">
-          <span>{ptBR.app.version}</span>
+        <div className="mt-5 pt-3 border-t border-bronze-700/60 flex items-center justify-between text-xs text-marble-300 relative z-10">
+          <span data-testid="app-version-label">
+            {ptBR.app.version} • v{getAppVersion()}
+          </span>
           <span>Full HD • Ultrawide 21:9 • 4K UHD</span>
         </div>
       </div>

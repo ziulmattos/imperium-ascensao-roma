@@ -3,6 +3,7 @@ import { PhaserContainer } from '@/components/PhaserContainer';
 import { MainMenuScreen } from '@/components/screens/MainMenuScreen';
 import { NewCampaignScreen } from '@/components/screens/NewCampaignScreen';
 import { HistoricalBattlesScreen } from '@/components/screens/HistoricalBattlesScreen';
+import { PerformanceLabScreen } from '@/components/screens/PerformanceLabScreen';
 import { EndGameScreen } from '@/components/screens/EndGameScreen';
 import { TopCommandBar } from '@/components/hud/TopCommandBar';
 import { TerritoryDrawer } from '@/components/hud/TerritoryDrawer';
@@ -40,7 +41,7 @@ export function App() {
       {screen === 'historical_battles' && <HistoricalBattlesScreen />}
       {screen === 'endgame' && <EndGameScreen />}
 
-      {(screen === 'campaign' || screen === 'battle') && (
+      {(screen === 'campaign' || screen === 'battle' || screen === 'perf_lab') && (
         <PhaserContainer mode={screen} battleSeq={battleInstanceSeq} />
       )}
 
@@ -76,6 +77,7 @@ export function App() {
       )}
 
       {screen === 'battle' && <BattleHUD />}
+      {screen === 'perf_lab' && <PerformanceLabScreen />}
 
       {/* Modais globais */}
       {activeModal === 'finance' && <FinanceModal />}

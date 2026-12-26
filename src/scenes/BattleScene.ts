@@ -5,6 +5,8 @@ import { computeLineFormationSlots, isMountedOrBeastType } from '@/battle/armyDe
 import { hasActiveAbility } from '@/battle/battleAbilities';
 import { stepBattleSimulation } from '@/battle/battleEngine';
 import { useGameStore } from '@/store/gameStore';
+import { perfLabBridge } from '@/performance/perfLabBridge';
+import type { PerfFrameRenderCounts } from '@/performance/types';
 import {
   BATTLE_ATLAS_KEY,
   HD_UNITS_ATLAS_KEY,
@@ -116,6 +118,10 @@ export class BattleScene extends Phaser.Scene {
     super('BattleScene');
   }
 
+  private getActiveBattle(): BattleState | null {
+    return perfLabBridge.isActive ? perfLabBridge.battle : useGameStore.getState().battle;
+  }
+
   create(): void {
     this.clouds = [];
     this.mistBanks = [];
@@ -139,7 +145,7 @@ export class BattleScene extends Phaser.Scene {
     this.lastCameraFocusSeq = useGameStore.getState().battleCameraFocus?.seq ?? 0;
     battleCameraViewRef.ready = false;
 
-    const battle = useGameStore.getState().battle;
+    const battle = this.getActiveBattle();
     const fw = battle?.fieldWidth ?? 1600;
     const fh = battle?.fieldHeight ?? 960;
     const biome = battle?.biome ?? 'mediterranean';
@@ -261,15 +267,28 @@ export class BattleScene extends Phaser.Scene {
       this.fallenStampImg?.destroy();
       this.fallenStampImg = undefined;
     });
+
+    if (perfLabBridge.isActive) {
+      perfLabBridge.onSceneCreated?.(this);
+    }
   }
 
   private updateCameraFraming(): void {
-    const battle = useGameStore.getState().battle;
+    const battle = this.getActiveBattle();
     const fw = battle?.fieldWidth ?? 1600;
     const fh = battle?.fieldHeight ?? 960;
     const cam = this.cameras.main;
 
     cam.setBounds(-900, -450, fw + 1800, fh + 900);
+    if (perfLabBridge.isActive) {
+      const usableW = Math.max(320, this.scale.width - 32);
+      const usableH = Math.max(240, this.scale.height - 84);
+      const fitZoom = Math.min(usableW / fw, usableH / fh) * 0.96;
+      const zoom = Phaser.Math.Clamp(fitZoom, 0.35, 2.2);
+      cam.setZoom(zoom);
+      cam.centerOn(fw / 2, fh / 2);
+      return;
+    }
     const usableH = Math.max(360, this.scale.height - 64 - 156);
     const usableW = Math.max(640, this.scale.width - 36);
     const fitZoom = Math.min(usableW / fw, usableH / fh) * 0.98;
@@ -306,18 +325,21 @@ export class BattleScene extends Phaser.Scene {
         D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
       };
       this.input.keyboard.on('keydown-R', () => {
+        if (perfLabBridge.isActive) return;
         const store = useGameStore.getState();
         if (store.screen === 'battle' && store.activeModal === 'none') {
           this.updateCameraFraming();
         }
       });
       this.input.keyboard.on('keydown-G', () => {
+        if (perfLabBridge.isActive) return;
         const store = useGameStore.getState();
         if (store.screen === 'battle' && store.activeModal === 'none') {
           store.toggleFormationLock();
         }
       });
       this.input.keyboard.on('keydown-T', () => {
+        if (perfLabBridge.isActive) return;
         const store = useGameStore.getState();
         if (store.screen === 'battle' && store.activeModal === 'none' && store.battle?.phase === 'active') {
           store.triggerCommanderHorn();
@@ -332,6 +354,7 @@ export class BattleScene extends Phaser.Scene {
       ] as const;
       for (const [keyName, abId] of abilityHotkeys) {
         this.input.keyboard.on(`keydown-${keyName}`, () => {
+          if (perfLabBridge.isActive) return;
           const store = useGameStore.getState();
           if (store.screen === 'battle' && store.activeModal === 'none' && store.battle?.phase === 'active') {
             store.triggerUnitAbility(abId);
@@ -341,11 +364,13 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.input.keyboard?.on('keydown-SPACE', () => {
+      if (perfLabBridge.isActive) return;
       const store = useGameStore.getState();
       if (store.screen === 'battle') store.toggleBattlePause();
     });
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (perfLabBridge.isActive) return;
       const rawTarget = pointer.event?.target as HTMLElement | null;
       if (rawTarget && rawTarget.tagName !== 'CANVAS') return;
 
@@ -392,6 +417,7 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (perfLabBridge.isActive) return;
       const store = useGameStore.getState();
       const battle = store.battle;
       if (!battle || store.activeModal !== 'none') return;
@@ -413,6 +439,7 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (perfLabBridge.isActive) return;
       this.draggingDeployUnitId = null;
       const store = useGameStore.getState();
       const battle = store.battle;
@@ -516,6 +543,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_p: Phaser.Input.Pointer, _gos: unknown[], _dx: number, dy: number) => {
+        if (perfLabBridge.isActive) return;
         const cam = this.cameras.main;
         cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.92 : 1.08), 0.52, 2.2));
       },
@@ -616,6 +644,53 @@ export class BattleScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.12);
     this.animTime += dt;
 
+    if (perfLabBridge.isActive) {
+      const battle = perfLabBridge.battle;
+      if (!battle) return;
+
+      const cam = this.cameras.main;
+      const wv = cam.worldView;
+      battleCameraViewRef.x = wv.x;
+      battleCameraViewRef.y = wv.y;
+      battleCameraViewRef.width = wv.width;
+      battleCameraViewRef.height = wv.height;
+      battleCameraViewRef.ready = true;
+
+      let simCpuMs = 0;
+      if (perfLabBridge.isRunning && battle.phase === 'active' && !battle.paused) {
+        perfLabBridge.tickScriptedMarch?.(battle);
+        const simStart = performance.now();
+        let remaining = dt;
+        while (remaining > 0.001 && battle.phase === 'active') {
+          const step = Math.min(0.045, remaining);
+          stepBattleSimulation(battle, step, perfLabBridge.simOptions);
+          remaining -= step;
+        }
+        simCpuMs = performance.now() - simStart;
+        if (battle.phase !== 'active') {
+          // Intercepta fim de combate antes de bumpBattleSnapshot para nao disparar relatorio, audio ou gravacao de recordes
+          perfLabBridge.onBattleFinished?.();
+        }
+      }
+
+      perfLabBridge.resetCounts();
+      const renderStart = performance.now();
+      this.renderBattleFrame(
+        battle,
+        [],
+        perfLabBridge.atmosphereEnabled,
+        dt,
+        perfLabBridge.shadowsEnabled,
+        perfLabBridge.reusableCounts,
+      );
+      const renderPrepCpuMs = performance.now() - renderStart;
+
+      if (perfLabBridge.isRunning) {
+        perfLabBridge.onSceneStep?.(simCpuMs, renderPrepCpuMs, perfLabBridge.reusableCounts);
+      }
+      return;
+    }
+
     const store = useGameStore.getState();
     const battle = store.battle;
     if (!battle) return;
@@ -664,6 +739,8 @@ export class BattleScene extends Phaser.Scene {
     selectedIds: string[],
     atmosphere: boolean,
     dt: number,
+    shadowsEnabled = true,
+    perfCounts?: PerfFrameRenderCounts,
   ): void {
     const biome = battle.biome ?? 'mediterranean';
     const envTheme = resolveBattleEnvironmentTheme(battle);
@@ -823,6 +900,7 @@ export class BattleScene extends Phaser.Scene {
       frame: string;
       ox: number;
       oy: number;
+      kind: 'troop' | 'officer' | 'banner';
     }
     interface HdDrawItem {
       x: number;
@@ -834,6 +912,7 @@ export class BattleScene extends Phaser.Scene {
       rot: number;
       shadowRx: number;
       shadowRy: number;
+      kind: 'troop' | 'officer' | 'banner';
     }
     const useHd = this.textures.exists(HD_UNITS_ATLAS_KEY);
     const hdAtlasTex = useHd ? this.textures.get(HD_UNITS_ATLAS_KEY) : null;
@@ -843,7 +922,14 @@ export class BattleScene extends Phaser.Scene {
     const lerpRate = Math.min(1, dt * 6.5);
     const pulse = 0.65 + Math.sin(this.animTime * 5) * 0.35;
 
+    if (perfCounts) {
+      perfCounts.activeFormations = visibleUnits.length;
+    }
+
     for (const unit of visibleUnits) {
+      if (perfCounts) {
+        perfCounts.simulatedSoldiers += Math.max(0, Math.round(unit.soldiers));
+      }
       const faction = FACTION_BY_ID[unit.factionId];
       const facColor = hexToNum(faction.color);
       const isSelected = selectedIds.includes(unit.id);
@@ -1076,6 +1162,7 @@ export class BattleScene extends Phaser.Scene {
             rot: kRot,
             shadowRx: hdShadow.rx,
             shadowRy: hdShadow.ry,
+            kind: 'troop',
           });
         } else {
           const bob = Math.sin(unit.animPhase + i * 0.85) * (unit.isEngaged ? 1.5 : isMoving ? 1.1 : 0.35);
@@ -1102,6 +1189,7 @@ export class BattleScene extends Phaser.Scene {
             frame,
             ox: anchorX,
             oy: fSize.h - 8,
+            kind: 'troop',
           });
         }
       }
@@ -1161,6 +1249,7 @@ export class BattleScene extends Phaser.Scene {
             rot: Math.sin(this.animTime * 2.4 + unit.y * 0.03) * 0.03,
             shadowRx: 14,
             shadowRy: 6,
+            kind: 'officer',
           });
         } else {
           const offFrame = getOfficerFrameName(
@@ -1174,6 +1263,7 @@ export class BattleScene extends Phaser.Scene {
             frame: offFrame,
             ox: 26,
             oy: 50,
+            kind: 'officer',
           });
         }
       }
@@ -1190,6 +1280,7 @@ export class BattleScene extends Phaser.Scene {
           rot: Math.sin(this.animTime * 3.6 + unit.x * 0.03) * 0.045,
           shadowRx: 13,
           shadowRy: 5.5,
+          kind: 'banner',
         });
       } else {
         const bannerFrame = getBannerFrameName(
@@ -1202,6 +1293,7 @@ export class BattleScene extends Phaser.Scene {
           frame: bannerFrame,
           ox: 12,
           oy: 61,
+          kind: 'banner',
         });
       }
 
@@ -1241,14 +1333,20 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    const camWv = this.cameras.main.worldView;
+
     // Ordenar globalmente por Y para profundidade 2.5D exata (1 único batch WebGL!)
     if (useHd && hdAtlasTex) {
       hdDrawQueue.sort((a, b) => a.sortY - b.sortY);
-      sg.fillStyle(0x140d07, 0.30);
+      if (shadowsEnabled) {
+        sg.fillStyle(0x140d07, 0.30);
+      }
       let used = 0;
       for (const item of hdDrawQueue) {
         if (!hdAtlasTex.has(item.frame)) continue;
-        sg.fillEllipse(item.x + 3, item.sortY + 1, item.shadowRx * 2, item.shadowRy * 2);
+        if (shadowsEnabled) {
+          sg.fillEllipse(item.x + 3, item.sortY + 1, item.shadowRx * 2, item.shadowRy * 2);
+        }
         let spr = this.unitSpritePool[used];
         if (!spr) {
           spr = this.add.image(item.x, item.y, HD_UNITS_ATLAS_KEY, item.frame);
@@ -1263,6 +1361,23 @@ export class BattleScene extends Phaser.Scene {
           .setFlipX(item.flipX)
           .setRotation(item.rot)
           .setVisible(true);
+        if (perfCounts) {
+          if (item.kind === 'troop') {
+            perfCounts.preparedTroopMiniatures += 1;
+            if (
+              item.x + 18 >= camWv.x &&
+              item.x - 18 <= camWv.right &&
+              item.y + 6 >= camWv.y &&
+              item.y - 48 <= camWv.bottom
+            ) {
+              perfCounts.inCameraTroopMiniatures += 1;
+            }
+          } else if (item.kind === 'officer') {
+            perfCounts.officersDrawn += 1;
+          } else {
+            perfCounts.bannersDrawn += 1;
+          }
+        }
         used++;
       }
       for (let i = used; i < this.unitSpritePool.length; i++) {
@@ -1274,8 +1389,30 @@ export class BattleScene extends Phaser.Scene {
       for (const item of drawQueue) {
         if (atlasTex.has(item.frame)) {
           this.unitBlitter.create(item.x - item.ox, item.y - item.oy, item.frame);
+          if (perfCounts) {
+            if (item.kind === 'troop') {
+              perfCounts.preparedTroopMiniatures += 1;
+              if (
+                item.x + 18 >= camWv.x &&
+                item.x - 18 <= camWv.right &&
+                item.y + 6 >= camWv.y &&
+                item.y - 48 <= camWv.bottom
+              ) {
+                perfCounts.inCameraTroopMiniatures += 1;
+              }
+            } else if (item.kind === 'officer') {
+              perfCounts.officersDrawn += 1;
+            } else {
+              perfCounts.bannersDrawn += 1;
+            }
+          }
         }
       }
+    }
+
+    if (perfCounts) {
+      perfCounts.projectilesDrawn = battle.projectiles.length;
+      perfCounts.vfxActive = this.vfxPool.length;
     }
 
     // Projéteis: pedras (normais/fogo), flechas (normais/fogo) e dardos/javelins
@@ -1285,8 +1422,10 @@ export class BattleScene extends Phaser.Scene {
       const isStone = p.kind === 'stone' || p.kind === 'fire_stone';
       const isFire = p.kind === 'fire_arrow' || p.kind === 'fire_stone';
 
-      og.fillStyle(0x000000, 0.24);
-      og.fillEllipse(p.x, p.y, isStone ? 10 : 14, 4);
+      if (shadowsEnabled) {
+        og.fillStyle(0x000000, 0.24);
+        og.fillEllipse(p.x, p.y, isStone ? 10 : 14, 4);
+      }
 
       if (isFire && Math.random() < 0.45) {
         this.pushVfx({

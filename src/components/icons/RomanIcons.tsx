@@ -507,3 +507,58 @@ export function UsersIcon({ size = 18, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function ClepsydraIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M6 3h12M6 21h12" />
+      <path d="M7.5 3c0 4.5 3.5 6.5 4.5 9-1 2.5-4.5 4.5-4.5 9" />
+      <path d="M16.5 3c0 4.5-3.5 6.5-4.5 9 1 2.5 4.5 4.5 4.5 9" />
+      <path d="M9.5 18.5h5L12 15l-2.5 3.5z" fill="currentColor" opacity={0.35} />
+      <path d="M9.2 6h5.6" opacity={0.65} />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M12 4v11M7.5 11.5L12 16l4.5-4.5" />
+      <path d="M4 20h16" />
+    </svg>
+  );
+}
+
+export function UploadIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M12 16V5M7.5 9.5L12 5l4.5 4.5" />
+      <path d="M4 20h16" />
+    </svg>
+  );
+}
+
+export function CompareIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M4 6h7M4 12h16M13 18h7" />
+      <path d="M11 4v4M13 16v4" />
+      <circle cx="15" cy="6" r="1.5" />
+      <circle cx="9" cy="18" r="1.5" />
+    </svg>
+  );
+}
+
+export function CollapseIcon({ collapsed, size = 16 }: { collapsed: boolean; size?: number }) {
+  return (
+    <svg {...base(size)}>
+      <rect x="3" y="4" width="18" height="16" rx="1.5" opacity={0.3} />
+      {collapsed ? (
+        <path d="M14 8l-4 4 4 4M18 6v12" />
+      ) : (
+        <path d="M10 8l4 4-4 4M18 6v12" />
+      )}
+    </svg>
+  );
+}
+

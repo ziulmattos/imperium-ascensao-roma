@@ -127,6 +127,17 @@
 - [x] Atualizar `HistoricalBattlesScreen.tsx`, `BattleHUD.tsx` e `BattleMinimap.tsx` com banners regionais, nomes localizados e rio contínuo no minimapa
 - [x] Expandir testes em `historicalBattles.test.ts` e `battle.test.ts`, gerar `cenarios_batalha.md`, inspecionar todas as 8 batalhas + `3440×1440`, validar `tsc`, Vitest (`43/43`), build, emojis (`0`), Playwright E2E (`2/2` em `2.6m`) e deploy no GitHub Pages
 
+### Laboratório de Performance de Batalhas (`v0.11.0` • tarefa histórica `0.9.6`)
+- [x] Injetar metadados de build/Git em `vite.config.ts` e `src/vite-env.d.ts` preservando `base: './'`
+- [x] Criar módulos isolados em `src/performance/` (`types.ts`, `stats.ts`, `scenarios.ts`, `environment.ts`, `collector.ts`, `exportImport.ts`, `perfLabBridge.ts`, `perfLabStore.ts`, `perfLabRunner.ts`)
+- [x] Integrar `BattleSimOptions` em `battleEngine.ts`, rota `'perf_lab'` em `gameStore.ts`/`App.tsx`/`PhaserContainer.tsx` e instrumentação condicional sem otimizações globais em `BattleScene.ts` (interceptando fim de combate antes de `bumpBattleSnapshot`)
+- [x] Construir UI romana retrátil (`PerformanceLabScreen.tsx`, `FrameTimeChart.tsx`, `PerfResultsPanel.tsx`, `PerfComparisonPanel.tsx`), ícones em `RomanIcons.tsx`, localização em `pt-BR.ts` e acesso em `MainMenuScreen.tsx`
+- [x] Corrigir vazamento do listener de warmup entre fases, sobreposição de rótulos do eixo Y em frame times altos, atualização imediata da prévia de resolução (`3440×1440`) e largura da tabela de resultados
+- [x] Corrigir consolidação e elegibilidade (`evaluateRunEligibility`, separação por série e buffer efetivo, exclusão de `resolutionMismatch`, leitura retrocompatível com `metadataWarnings` e 3 testes de regressão + 10 complementares em `performanceLab.test.ts`)
+- [x] Estabilizar `e2e/performanceLab.spec.ts` em 3 casos independentes sem `waitForTimeout`, com sinais reais do Phaser/laboratório, cancelamento imediato de esperas em `perfLabRunner.ts` e verificação de integridade completa do IndexedDB (saves, preferências e progresso histórico)
+- [x] Unificar fonte de versão `0.11.0` (`package.json`, `package-lock.json`, `vite.config.ts`, `vitest.config.ts`, `src/core/appVersion.ts`), exibir `v0.11.0` no menu principal e manter `labVersion: 0.9.6` / `schemaVersion: 1` separados
+- [x] Criar e atualizar `docs/LABORATORIO_DE_PERFORMANCE.md` com protocolo, fórmulas, critérios de consolidação, guia Windows (Full HD e `3440×1440`) e oportunidades futuras (não implementadas)
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

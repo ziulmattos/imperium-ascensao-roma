@@ -94,6 +94,7 @@ export type ScreenId =
   | 'menu'
   | 'new_campaign'
   | 'historical_battles'
+  | 'perf_lab'
   | 'campaign'
   | 'battle'
   | 'endgame';
