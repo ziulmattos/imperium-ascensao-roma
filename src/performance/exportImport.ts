@@ -1,14 +1,18 @@
+import { evaluateRunEligibility, formatDims, parsePresetDims } from './stats';
 import {
   PERF_EXPORT_FORMAT,
   PERF_EXPORT_SCHEMA_VERSION,
+  type PerfDimensions,
   type PerfGoalCriteria,
   type PerfLabExportPayload,
+  type PerfResolutionPresetId,
   type PerfRunResult,
   type PerfSeriesClassification,
   type PerfTestMode,
 } from './types';
 
 const VALID_MODES = new Set<PerfTestMode>(['canas_referencia', 'carga_grafica', 'carga_tatica']);
+const VALID_PRESETS = new Set<PerfResolutionPresetId>(['native', '1920x1080', '2560x1440', '3440x1440']);
 const MAX_IMPORTED_RUNS = 250;
 const MAX_IMPORTED_INTERVALS = 100_000;
 
@@ -86,10 +90,19 @@ export function exportRunsToCsv(runs: readonly PerfRunResult[]): string {
     'projeteis_med',
     'vfx_ativos_med',
     'heap_js_pico_mb',
+    'serie_id',
+    'resolucao_solicitada',
+    'divergencia_resolucao',
+    'comparavel',
+    'elegivel_veredito',
+    'metadados_suficientes',
+    'motivos_exclusao',
   ];
 
   const lines = [headers.join(',')];
   for (const r of runs) {
+    const elig = evaluateRunEligibility(r);
+    const reqDims = r.environment?.requestedResolution ?? parsePresetDims(r.config?.resolutionPreset);
     const row = [
       r.id,
       r.source,
@@ -153,6 +166,13 @@ export function exportRunsToCsv(runs: readonly PerfRunResult[]): string {
       fmtNum(r.entityCounts.projectilesDrawn.avg, 1),
       fmtNum(r.entityCounts.vfxActive.avg, 1),
       fmtNum(r.metrics.jsHeap?.peakMb ?? null, 2),
+      r.seriesId ?? '',
+      reqDims ? formatDims(reqDims) : 'nativa',
+      elig.resolutionMismatch ? 'sim' : 'nao',
+      elig.comparable ? 'sim' : 'nao',
+      elig.verdictEligible ? 'sim' : 'nao',
+      elig.metadataSufficient ? 'sim' : 'nao',
+      elig.reasons.join('; '),
     ];
     lines.push(row.map(csvEscape).join(','));
   }
@@ -175,6 +195,10 @@ export function buildExportPayload(params: {
     appVersion: params.appVersion ?? '0.10.0',
     criteria: params.criteria,
     seriesClassification: params.seriesClassification,
+    runEligibility: params.runs.map((r) => ({
+      id: r.id,
+      ...evaluateRunEligibility(r),
+    })),
     runs: params.runs.map((r) => ({
       ...r,
       rawFrameIntervalsMs: [...r.rawFrameIntervalsMs],
@@ -196,6 +220,22 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 function isNullableFinite(v: unknown): boolean {
   return v === null || (typeof v === 'number' && Number.isFinite(v));
+}
+
+function isPositiveDims(v: unknown): v is PerfDimensions {
+  return (
+    isObject(v) &&
+    typeof v.width === 'number' &&
+    typeof v.height === 'number' &&
+    Number.isFinite(v.width) &&
+    Number.isFinite(v.height) &&
+    v.width > 0 &&
+    v.height > 0
+  );
+}
+
+function pushWarning(warnings: string[], msg: string): void {
+  if (msg && !warnings.includes(msg)) warnings.push(msg);
 }
 
 function validateRunObject(raw: unknown, index: number): { ok: true; run: PerfRunResult } | { ok: false; error: string } {
@@ -230,9 +270,107 @@ function validateRunObject(raw: unknown, index: number): { ok: true; run: PerfRu
     }
   }
 
-  const imported = {
-    ...(raw as unknown as PerfRunResult),
-    source: 'imported' as const,
+  const warnings: string[] = [];
+  if (Array.isArray(raw.metadataWarnings)) {
+    for (const w of raw.metadataWarnings) {
+      if (typeof w === 'string' && w.trim().length > 0) pushWarning(warnings, w.trim());
+    }
+  }
+
+  const rawCfg = raw.config;
+  const rawEnv = raw.environment;
+
+  // Normalizacao retrocompativel preservando todas as amostras originais
+  const normalizedSeriesId =
+    raw.seriesId === undefined
+      ? (pushWarning(warnings, 'Metadado ausente no arquivo importado: seriesId (tratada como avulsa).'), null)
+      : raw.seriesId === null || typeof raw.seriesId === 'string'
+        ? raw.seriesId
+        : (pushWarning(warnings, 'Metadado inválido no arquivo importado: seriesId (tratada como avulsa).'), null);
+
+  const normalizedTargetLoadMatched =
+    typeof raw.targetLoadMatched === 'boolean'
+      ? raw.targetLoadMatched
+      : (pushWarning(warnings, 'Metadado ausente no arquivo importado: targetLoadMatched.'), false);
+
+  let normalizedPreset: PerfResolutionPresetId;
+  if (typeof rawCfg.resolutionPreset === 'string' && VALID_PRESETS.has(rawCfg.resolutionPreset as PerfResolutionPresetId)) {
+    normalizedPreset = rawCfg.resolutionPreset as PerfResolutionPresetId;
+  } else {
+    normalizedPreset = 'native';
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: resolutionPreset.');
+  }
+
+  if (typeof rawCfg.environmentTheme !== 'string' || rawCfg.environmentTheme.trim().length === 0) {
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: environmentTheme.');
+  }
+  if (typeof rawCfg.formation !== 'string' || rawCfg.formation.trim().length === 0) {
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: formation.');
+  }
+  if (typeof rawCfg.atmosphereEnabled !== 'boolean') {
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: atmosphereEnabled.');
+  }
+  if (typeof rawCfg.shadowsEnabled !== 'boolean') {
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: shadowsEnabled.');
+  }
+  if (rawCfg.durationMode !== 'standard_30s' && rawCfg.durationMode !== 'quick_10s') {
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: durationMode.');
+  }
+  if (typeof rawCfg.seed !== 'number' || !Number.isFinite(rawCfg.seed)) {
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: seed.');
+  }
+
+  const normalizedRendererType: PerfRunResult['environment']['rendererType'] =
+    rawEnv.rendererType === 'WebGL' || rawEnv.rendererType === 'Canvas'
+      ? rawEnv.rendererType
+      : (pushWarning(warnings, 'Metadado ausente no arquivo importado: rendererType.'), 'Desconhecido');
+
+  const effBuf = rawEnv.effectiveDrawingBuffer;
+  if (!isPositiveDims(effBuf)) {
+    pushWarning(warnings, 'Metadado inválido no arquivo importado: effectiveDrawingBuffer.');
+  }
+
+  let normalizedRequestedResolution: PerfDimensions | null;
+  if (rawEnv.requestedResolution === undefined) {
+    normalizedRequestedResolution = parsePresetDims(normalizedPreset);
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: requestedResolution.');
+  } else if (rawEnv.requestedResolution === null || isPositiveDims(rawEnv.requestedResolution)) {
+    normalizedRequestedResolution = rawEnv.requestedResolution;
+  } else {
+    normalizedRequestedResolution = parsePresetDims(normalizedPreset);
+    pushWarning(warnings, 'Metadado inválido no arquivo importado: requestedResolution.');
+  }
+
+  let normalizedResolutionMismatch: boolean;
+  if (typeof rawEnv.resolutionMismatch === 'boolean') {
+    normalizedResolutionMismatch = rawEnv.resolutionMismatch;
+  } else {
+    normalizedResolutionMismatch =
+      normalizedRequestedResolution != null && isPositiveDims(effBuf)
+        ? Math.round(effBuf.width) !== Math.round(normalizedRequestedResolution.width) ||
+          Math.round(effBuf.height) !== Math.round(normalizedRequestedResolution.height)
+        : false;
+    pushWarning(warnings, 'Metadado ausente no arquivo importado: resolutionMismatch.');
+  }
+
+  const base = raw as unknown as PerfRunResult;
+  const imported: PerfRunResult = {
+    ...base,
+    source: 'imported',
+    seriesId: normalizedSeriesId,
+    targetLoadMatched: normalizedTargetLoadMatched,
+    config: {
+      ...base.config,
+      resolutionPreset: normalizedPreset,
+    },
+    environment: {
+      ...base.environment,
+      rendererType: normalizedRendererType,
+      requestedResolution: normalizedRequestedResolution,
+      resolutionMismatch: normalizedResolutionMismatch,
+    },
+    rawFrameIntervalsMs: [...raw.rawFrameIntervalsMs],
+    ...(warnings.length > 0 ? { metadataWarnings: warnings } : {}),
   };
   return { ok: true, run: imported };
 }

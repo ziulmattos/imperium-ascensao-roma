@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   buildExportPayload,
   exportReportToJson,
@@ -6,7 +6,13 @@ import {
   parseAndValidateReportJson,
   triggerTextDownload,
 } from '@/performance/exportImport';
-import { computeLoadMedians, classifyGraphicsSeries } from '@/performance/stats';
+import {
+  classifyGraphicsSeries,
+  computeLoadMedians,
+  evaluateRunEligibility,
+  formatEffectiveResolution,
+  formatSeriesLabel,
+} from '@/performance/stats';
 import { perfLabRunner } from '@/performance/perfLabRunner';
 import { usePerfLabStore } from '@/performance/perfLabStore';
 import { DownloadIcon, UploadIcon } from '@/components/icons/RomanIcons';
@@ -20,6 +26,7 @@ function fmt(val: number | null | undefined, digits = 1, suffix = ''): string {
 
 export function PerfResultsPanel() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
   const runs = usePerfLabStore((s) => s.runs);
   const importedRuns = usePerfLabStore((s) => s.importedRuns);
   const criteria = usePerfLabStore((s) => s.criteria);
@@ -35,7 +42,19 @@ export function PerfResultsPanel() {
 
   const allRuns = [...importedRuns, ...runs];
   const medians = computeLoadMedians(runs);
-  const classification = classifyGraphicsSeries(runs, criteria, { seriesAbortedReason });
+
+  const latestClassification = classifyGraphicsSeries(runs, criteria, { seriesAbortedReason });
+  const activeSeriesId =
+    selectedSeriesId && latestClassification.availableSeries.some((s) => s.seriesId === selectedSeriesId)
+      ? selectedSeriesId
+      : latestClassification.seriesId;
+  const classification =
+    activeSeriesId && activeSeriesId !== latestClassification.seriesId
+      ? classifyGraphicsSeries(runs, criteria, { seriesId: activeSeriesId })
+      : latestClassification;
+  const isViewingLatestSeries = classification.seriesId === latestClassification.seriesId;
+  const abortDisplayMessage =
+    classification.abortedNote ?? (isViewingLatestSeries ? seriesAbortedMessage : null);
 
   const hasSoftwareRenderer = runs.some((r) => r.environment.softwareRenderingDetected === true);
 
@@ -70,9 +89,13 @@ export function PerfResultsPanel() {
         return;
       }
       addImportedRuns(res.payload.runs);
+      const warningCount = res.payload.runs.filter((r) => (r.metadataWarnings?.length ?? 0) > 0).length;
       setImportStatusMessage({
         kind: 'success',
-        text: `${res.payload.runs.length} execução(ões) importada(s) como referência (${file.name}).`,
+        text:
+          warningCount > 0
+            ? `${res.payload.runs.length} execução(ões) importada(s) como referência (${file.name}); ${warningCount} com metadados incompletos.`
+            : `${res.payload.runs.length} execução(ões) importada(s) como referência (${file.name}).`,
       });
     } catch {
       setImportStatusMessage({
@@ -91,6 +114,57 @@ export function PerfResultsPanel() {
     if (status === 'at_least_max' || status === 'approved') return 'text-olive-400 border-olive-500/60 bg-olive-900/35';
     if (status === 'none_approved') return 'text-imperial-500 border-imperial-600/70 bg-imperial-950/60';
     return 'text-gold-300 border-gold-600/60 bg-warroom-950/75';
+  };
+
+  const runBadge = (r: PerfRunResult) => {
+    const elig = evaluateRunEligibility(r);
+    if (r.status !== 'valid') {
+      return {
+        label: 'Incomp.',
+        cls: 'bg-imperial-950/80 text-gold-200 border border-gold-600/60',
+        elig,
+      };
+    }
+    if (elig.resolutionMismatch) {
+      return {
+        label: 'Excl. res.',
+        cls: 'bg-imperial-950/85 text-imperial-400 border border-imperial-600/70',
+        elig,
+      };
+    }
+    if (r.targetLoadMatched !== true) {
+      return {
+        label: 'Diverg.',
+        cls: 'bg-imperial-950/80 text-gold-200 border border-gold-600/60',
+        elig,
+      };
+    }
+    if (!elig.metadataSufficient) {
+      return {
+        label: 'Metadados',
+        cls: 'bg-warroom-950/85 text-gold-300 border border-gold-600/60',
+        elig,
+      };
+    }
+    if (r.source === 'imported') {
+      return {
+        label: 'Ref.',
+        cls: 'bg-warroom-950/85 text-marble-200 border border-bronze-600/70',
+        elig,
+      };
+    }
+    if (r.config.automatedFastTiming === true) {
+      return {
+        label: 'Aceler.',
+        cls: 'bg-warroom-950/85 text-gold-300 border border-gold-600/60',
+        elig,
+      };
+    }
+    return {
+      label: 'Válida',
+      cls: 'bg-olive-900/70 text-ivory-100 border border-olive-500/60',
+      elig,
+    };
   };
 
   return (
@@ -179,7 +253,7 @@ export function PerfResultsPanel() {
         data-testid="perf-series-classification"
         className="rounded-sm border border-bronze-700/80 bg-warroom-900/90 p-3 space-y-2.5"
       >
-        <div className="flex items-center justify-between border-b border-bronze-700/60 pb-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bronze-700/60 pb-1.5">
           <h3 className="font-display text-xs uppercase tracking-[0.14em] text-gold-300">
             Classificação da Série Gráfica
           </h3>
@@ -188,15 +262,76 @@ export function PerfResultsPanel() {
           </span>
         </div>
 
+        {classification.availableSeries.length > 0 && (
+          <label className="flex flex-col gap-1 text-[11px] text-marble-300">
+            <span className="uppercase tracking-wider text-gold-400">Série avaliada (padrão: mais recente)</span>
+            <select
+              data-testid="select-perf-series"
+              value={activeSeriesId ?? ''}
+              onChange={(e) => setSelectedSeriesId(e.target.value || null)}
+              className="bg-warroom-950 border border-bronze-600 rounded-sm px-2 py-1 text-xs text-ivory-100"
+            >
+              {classification.availableSeries.map((opt) => (
+                <option key={opt.seriesId} value={opt.seriesId}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         {classification.configSummary && (
-          <p className="text-[11px] text-marble-300">
+          <p className="text-[11px] text-marble-300 leading-snug">
+            {classification.seriesLabel && (
+              <>
+                Série: <span className="text-gold-300 font-semibold">{classification.seriesLabel}</span> •{' '}
+              </>
+            )}
+            Resolução efetiva:{' '}
+            <span className="text-ivory-100 font-mono">{classification.effectiveResolutionLabel ?? 'N/D'}</span>
+            <br />
             Configuração avaliada: <span className="text-ivory-100">{classification.configSummary}</span>
           </p>
         )}
 
-        {(seriesAbortedMessage || classification.abortedNote) && (
+        {abortDisplayMessage && (
           <div className="rounded-sm border border-gold-600/70 bg-imperial-950/60 px-2.5 py-1.5 text-[11px] text-gold-200">
-            {seriesAbortedMessage ?? classification.abortedNote}
+            {abortDisplayMessage}
+          </div>
+        )}
+
+        {classification.abortedAtLoad != null && (
+          <div
+            data-testid="perf-abort-completed-loads"
+            className="rounded-sm border border-bronze-600/80 bg-warroom-950/80 px-2.5 py-1.5 text-[11px] text-marble-200"
+          >
+            Interrupção em <strong className="text-gold-300">{classification.abortedAtLoad.toLocaleString('pt-BR')} miniaturas</strong>.{' '}
+            {classification.completedLoadsBeforeAbort.length > 0 ? (
+              <>
+                Cargas anteriores concluídas (3/3 rep. válidas):{' '}
+                <strong className="text-olive-400">
+                  {classification.completedLoadsBeforeAbort.map((l) => l.toLocaleString('pt-BR')).join(', ')} miniaturas
+                </strong>.
+              </>
+            ) : (
+              'Nenhuma carga anterior foi concluída antes da interrupção.'
+            )}
+          </div>
+        )}
+
+        {classification.exclusionNotes.length > 0 && (
+          <div
+            data-testid="perf-exclusion-notes"
+            className="rounded-sm border border-gold-600/60 bg-warroom-950/80 px-2.5 py-1.5 text-[10.5px] text-marble-200 space-y-0.5"
+          >
+            <p className="font-display text-[10px] uppercase tracking-wider text-gold-300">
+              Regras de Exclusão Aplicadas
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {classification.exclusionNotes.map((note, idx) => (
+                <li key={idx}>{note}</li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -216,17 +351,19 @@ export function PerfResultsPanel() {
         </p>
       </section>
 
-      {/* Medianas por carga (somente validas) */}
+      {/* Medianas por carga (somente comparáveis) */}
       {medians.length > 0 && (
         <section className="rounded-sm border border-bronze-700/80 bg-warroom-900/90 p-3 space-y-2">
           <h3 className="font-display text-xs uppercase tracking-[0.14em] text-gold-300 border-b border-bronze-700/60 pb-1.5">
-            Medianas por Carga (somente válidas)
+            Medianas por Carga (somente comparáveis)
           </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-[11px] border-collapse">
+            <table data-testid="perf-medians-table" className="w-full text-[11px] border-collapse">
               <thead>
                 <tr className="border-b border-bronze-700/80 text-gold-300 font-display uppercase">
                   <th className="text-left py-1 pr-2">Carga</th>
+                  <th className="text-left py-1 px-1">Série</th>
+                  <th className="text-left py-1 px-1">Resolução</th>
                   <th className="text-right py-1 px-1">Válidas</th>
                   <th className="text-right py-1 px-1">FPS méd.</th>
                   <th className="text-right py-1 px-1">p95</th>
@@ -237,10 +374,13 @@ export function PerfResultsPanel() {
               <tbody className="divide-y divide-bronze-800/60 font-mono">
                 {medians.map((m) => (
                   <tr key={m.key}>
-                    <td className="py-1 pr-2 font-serif text-ivory-100">{m.loadLabel}</td>
-                    <td className="py-1 px-1 text-right text-marble-300">
+                    <td className="py-1 pr-2 font-serif text-ivory-100 whitespace-nowrap">{m.loadLabel}</td>
+                    <td className="py-1 px-1 font-serif text-marble-200 whitespace-nowrap">{m.seriesLabel}</td>
+                    <td className="py-1 px-1 text-marble-200 whitespace-nowrap text-[10px]">{m.resolutionLabel}</td>
+                    <td className="py-1 px-1 text-right text-marble-300 whitespace-nowrap">
                       {m.validCount}
-                      {m.incompleteCount > 0 ? ` (+${m.incompleteCount} inc.)` : ''}
+                      {m.incompleteCount > 0 ? ` (+${m.incompleteCount} excl.)` : ''}
+                      {m.excludedResolutionCount > 0 ? ` [${m.excludedResolutionCount} res.]` : ''}
                     </td>
                     <td className="py-1 px-1 text-right text-gold-300">{fmt(m.medianAvgFps, 1)}</td>
                     <td className="py-1 px-1 text-right text-marble-200">{fmt(m.medianP95Ms, 2, ' ms')}</td>
@@ -278,74 +418,81 @@ export function PerfResultsPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-bronze-800/60">
-                {allRuns.map((r) => (
-                  <tr key={r.id} className="hover:bg-warroom-800/45 align-top">
-                    <td className="py-1.5 pr-1.5 text-ivory-100">
-                      <div className="font-semibold leading-tight">
-                        {r.source === 'imported' ? '[Ref.] ' : ''}
-                        {r.label}
-                      </div>
-                      <div className="text-[9.5px] text-marble-400">
-                        {r.config.environmentTheme} • {r.config.formation}
-                        {r.config.automatedFastTiming ? ' • teste rápido auto' : ''}
-                      </div>
-                      {!r.targetLoadMatched && r.targetLoadNote && (
-                        <div className="text-[9.5px] text-imperial-500 mt-0.5">{r.targetLoadNote}</div>
-                      )}
-                      {r.incompleteMessage && (
-                        <div className="text-[9.5px] text-gold-300 mt-0.5">{r.incompleteMessage}</div>
-                      )}
-                    </td>
-                    <td className="py-1.5 px-1 whitespace-nowrap">
-                      <span
-                        className={`inline-block px-1 py-0.5 rounded-sm text-[9px] font-display uppercase ${
-                          r.status === 'valid' && r.targetLoadMatched
-                            ? 'bg-olive-900/70 text-ivory-100 border border-olive-500/60'
-                            : 'bg-imperial-950/80 text-gold-200 border border-gold-600/60'
-                        }`}
-                      >
-                        {r.status === 'valid'
-                          ? r.targetLoadMatched
-                            ? 'Válida'
-                            : 'Diverg.'
-                          : 'Incomp.'}
-                      </span>
-                    </td>
-                    <td className="py-1.5 px-1 text-right font-mono text-gold-300 whitespace-nowrap">
-                      {fmt(r.metrics.avgFps, 1)}
-                    </td>
-                    <td className="py-1.5 px-1 text-right font-mono text-marble-200 whitespace-nowrap">
-                      {fmt(r.metrics.frameTimeP95Ms, 0, ' ms')}
-                    </td>
-                    <td className="py-1.5 px-1 text-right font-mono text-marble-300 whitespace-nowrap">
-                      {Math.round(r.entityCounts.preparedTroopMiniatures.avg).toLocaleString('pt-BR')}
-                    </td>
-                    <td className="py-1.5 px-1 text-right font-mono text-marble-300 whitespace-nowrap text-[9.5px]">
-                      {r.environment.effectiveDrawingBuffer.width}×{r.environment.effectiveDrawingBuffer.height}
-                    </td>
-                    <td className="py-1.5 pl-1 text-right whitespace-nowrap">
-                      <div className="inline-flex gap-1">
-                        <button
-                          type="button"
-                          disabled={isRunning}
-                          title="Repetir esta configuração"
-                          onClick={() => handleRepeatRow(r)}
-                          className="px-1.5 py-0.5 rounded-sm border border-bronze-600 bg-warroom-950 text-[9px] text-gold-300 hover:bg-warroom-800 disabled:opacity-40"
+                {allRuns.map((r) => {
+                  const badge = runBadge(r);
+                  const title = badge.elig.reasons.length > 0 ? badge.elig.reasons.join(' | ') : 'Elegível para medianas e vereditos';
+                  return (
+                    <tr key={r.id} className="hover:bg-warroom-800/45 align-top">
+                      <td className="py-1.5 pr-1.5 text-ivory-100">
+                        <div className="font-semibold leading-tight">
+                          {r.source === 'imported' ? '[Ref.] ' : ''}
+                          {r.label}
+                        </div>
+                        <div className="text-[9.5px] text-marble-400">
+                          {formatSeriesLabel(r.seriesId, r.source)} • {r.config.environmentTheme} • {r.config.formation}
+                          {r.config.automatedFastTiming ? ' • teste rápido auto' : ''}
+                        </div>
+                        {badge.elig.resolutionMismatch && (
+                          <div className="text-[9.5px] text-imperial-400 mt-0.5">
+                            {r.environment.resolutionMismatchNote ?? badge.elig.reasons.find((m) => m.includes('Resolução solicitada'))}
+                          </div>
+                        )}
+                        {!r.targetLoadMatched && r.targetLoadNote && (
+                          <div className="text-[9.5px] text-imperial-500 mt-0.5">{r.targetLoadNote}</div>
+                        )}
+                        {!badge.elig.metadataSufficient && (
+                          <div className="text-[9.5px] text-gold-300 mt-0.5">
+                            Metadados incompletos ({r.metadataWarnings?.length ?? 1} aviso(s)). Amostras brutas preservadas.
+                          </div>
+                        )}
+                        {r.incompleteMessage && (
+                          <div className="text-[9.5px] text-gold-300 mt-0.5">{r.incompleteMessage}</div>
+                        )}
+                      </td>
+                      <td className="py-1.5 px-1 whitespace-nowrap">
+                        <span
+                          title={title}
+                          className={`inline-block px-1 py-0.5 rounded-sm text-[9px] font-display uppercase ${badge.cls}`}
                         >
-                          Rep.
-                        </button>
-                        <button
-                          type="button"
-                          title="Selecionar como Execução B na comparação"
-                          onClick={() => setCompareRuns(runs[0]?.id ?? importedRuns[0]?.id ?? null, r.id)}
-                          className="px-1.5 py-0.5 rounded-sm border border-bronze-600 bg-warroom-950 text-[9px] text-marble-200 hover:bg-warroom-800"
-                        >
-                          B
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="py-1.5 px-1 text-right font-mono text-gold-300 whitespace-nowrap">
+                        {fmt(r.metrics.avgFps, 1)}
+                      </td>
+                      <td className="py-1.5 px-1 text-right font-mono text-marble-200 whitespace-nowrap">
+                        {fmt(r.metrics.frameTimeP95Ms, 0, ' ms')}
+                      </td>
+                      <td className="py-1.5 px-1 text-right font-mono text-marble-300 whitespace-nowrap">
+                        {Math.round(r.entityCounts.preparedTroopMiniatures.avg).toLocaleString('pt-BR')}
+                      </td>
+                      <td className="py-1.5 px-1 text-right font-mono text-marble-300 whitespace-nowrap text-[9.5px]">
+                        {formatEffectiveResolution(r)}
+                      </td>
+                      <td className="py-1.5 pl-1 text-right whitespace-nowrap">
+                        <div className="inline-flex gap-1">
+                          <button
+                            type="button"
+                            disabled={isRunning}
+                            title="Repetir esta configuração"
+                            onClick={() => handleRepeatRow(r)}
+                            className="px-1.5 py-0.5 rounded-sm border border-bronze-600 bg-warroom-950 text-[9px] text-gold-300 hover:bg-warroom-800 disabled:opacity-40"
+                          >
+                            Rep.
+                          </button>
+                          <button
+                            type="button"
+                            title="Selecionar como Execução B na comparação"
+                            onClick={() => setCompareRuns(runs[0]?.id ?? importedRuns[0]?.id ?? null, r.id)}
+                            className="px-1.5 py-0.5 rounded-sm border border-bronze-600 bg-warroom-950 text-[9px] text-marble-200 hover:bg-warroom-800"
+                          >
+                            B
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

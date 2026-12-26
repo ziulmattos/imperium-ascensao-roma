@@ -164,6 +164,22 @@ export interface PerfRunResult {
   metrics: PerfRunMetrics;
   entityCounts: PerfEntityCounts;
   rawFrameIntervalsMs: number[];
+  /**
+   * Avisos de metadados ausentes em arquivos importados de versoes anteriores.
+   * As amostras originais sao sempre preservadas.
+   */
+  metadataWarnings?: string[];
+}
+
+/** Regra comum de elegibilidade de uma execucao. */
+export interface PerfRunEligibility {
+  /** Pode ser usada em medianas e comparacoes como medicao comparavel. */
+  comparable: boolean;
+  /** Pode participar do veredito de capacidade de uma serie. */
+  verdictEligible: boolean;
+  resolutionMismatch: boolean;
+  metadataSufficient: boolean;
+  reasons: string[];
 }
 
 export interface PerfGoalThreshold {
@@ -186,8 +202,14 @@ export interface PerfLoadMedianSummary {
   mode: PerfTestMode;
   loadValue: number;
   loadLabel: string;
+  seriesId: string | null;
+  seriesLabel: string;
+  resolutionLabel: string;
+  conditionSignature: string;
   validCount: number;
+  /** Execucoes do grupo excluidas da mediana (incompletas, divergentes ou sem metadados). */
   incompleteCount: number;
+  excludedResolutionCount: number;
   medianAvgFps: number | null;
   medianOnePercentLowFps: number | null;
   medianP50Ms: number | null;
@@ -211,16 +233,30 @@ export interface PerfTierVerdict {
 
 export interface PerfSeriesLoadStatus {
   load: number;
+  /** Repeticoes validas distintas (por numero de repeticao) da serie selecionada. */
   validReps: number;
   incompleteReps: number;
   excludedMismatchReps: number;
+  excludedResolutionReps: number;
+  excludedOtherReps: number;
+  duplicateReps: number;
   lowFpsAborted: boolean;
   passes60: boolean;
   passes30: boolean;
 }
 
+export interface PerfSeriesOption {
+  seriesId: string;
+  label: string;
+  runCount: number;
+}
+
 export interface PerfSeriesClassification {
   criteria: PerfGoalCriteria;
+  seriesId: string | null;
+  seriesLabel: string | null;
+  effectiveResolutionLabel: string | null;
+  availableSeries: PerfSeriesOption[];
   configSignature: string | null;
   configSummary: string | null;
   totalExpectedLoads: number;
@@ -229,6 +265,8 @@ export interface PerfSeriesClassification {
   fps30: PerfTierVerdict;
   abortedAtLoad: number | null;
   abortedNote: string | null;
+  completedLoadsBeforeAbort: number[];
+  exclusionNotes: string[];
   caveat: string;
 }
 
@@ -289,4 +327,6 @@ export interface PerfLabExportPayload {
   criteria: PerfGoalCriteria;
   seriesClassification: PerfSeriesClassification;
   runs: PerfRunResult[];
+  /** Opcional (ausente em arquivos anteriores): elegibilidade calculada por execucao. */
+  runEligibility?: Array<{ id: string } & PerfRunEligibility>;
 }

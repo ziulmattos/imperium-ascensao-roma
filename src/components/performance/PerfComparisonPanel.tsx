@@ -1,4 +1,4 @@
-import { compareRuns } from '@/performance/stats';
+import { compareRuns, evaluateRunEligibility, formatEffectiveResolution } from '@/performance/stats';
 import type { PerfComparisonDelta, PerfRunResult } from '@/performance/types';
 
 interface PerfComparisonPanelProps {
@@ -36,9 +36,21 @@ function fmtDelta(
 }
 
 function runOptionLabel(run: PerfRunResult): string {
+  const elig = evaluateRunEligibility(run);
   const src = run.source === 'imported' ? '[Ref.] ' : '';
-  const status = run.status === 'valid' ? 'Válida' : 'Incompleta';
-  const buf = `${run.environment.effectiveDrawingBuffer.width}×${run.environment.effectiveDrawingBuffer.height}`;
+  const status =
+    run.status !== 'valid'
+      ? 'Incompleta'
+      : elig.resolutionMismatch
+        ? 'Excl. res.'
+        : run.targetLoadMatched !== true
+          ? 'Diverg. carga'
+          : !elig.metadataSufficient
+            ? 'Metadados incomp.'
+            : run.config.automatedFastTiming
+              ? 'Acelerada'
+              : 'Válida';
+  const buf = formatEffectiveResolution(run);
   const fps = run.metrics.avgFps != null ? `${run.metrics.avgFps.toFixed(1).replace('.', ',')} FPS` : 'N/D';
   return `${src}${run.label} • ${buf} • ${fps} (${status})`;
 }

@@ -16,11 +16,13 @@ import {
   tickScriptedGraphicMarch,
 } from '@/performance/scenarios';
 import {
+  buildConfigSignature,
   classifyGraphicsSeries,
   compareRuns,
   computeCpuStats,
   computeFrameIntervalStats,
   computeLoadMedians,
+  evaluateRunEligibility,
   percentileCeil,
 } from '@/performance/stats';
 import {
@@ -92,14 +94,16 @@ function makeSyntheticRun(params: {
   targetLoadMatched?: boolean;
   configPatch?: Partial<PerfTestConfig>;
   envPatch?: Partial<PerfEnvironmentInfo>;
+  seriesId?: string | null;
+  source?: PerfRunResult['source'];
 }): PerfRunResult {
   const status = params.status ?? 'valid';
   const cfg = makeBaseConfig({ graphicsLoad: params.load, ...params.configPatch });
   return {
     id: params.id,
     label: `Grafico ${params.load} • Rep. ${params.rep}/3`,
-    source: 'session',
-    seriesId: 's1',
+    source: params.source ?? 'session',
+    seriesId: params.seriesId === undefined ? 's1' : params.seriesId,
     repetition: params.rep,
     totalRepetitions: 3,
     status,
@@ -523,5 +527,560 @@ describe('Laboratorio de Performance — classificacao, comparacao e exportacao/
 
     store.clearSessionRuns();
     store.clearImportedRuns();
+  });
+});
+
+// Regressoes da revisao tecnica do laboratorio. Os numeros abaixo sao entradas
+// sinteticas para validar a consolidacao do relatorio e NAO representam o
+// desempenho de nenhum computador.
+const RES_1920 = { width: 1920, height: 1080 };
+const RES_3440 = { width: 3440, height: 1440 };
+
+function envAt(res: { width: number; height: number }): Partial<PerfEnvironmentInfo> {
+  return {
+    requestedResolution: { ...res },
+    effectiveDrawingBuffer: { ...res },
+    canvasDisplayCss: { ...res },
+    resolutionMismatch: false,
+    resolutionMismatchNote: null,
+  };
+}
+
+describe('Laboratorio de Performance — regressoes da revisao tecnica', () => {
+  it('regressao 1: separa medianas de 1.000 miniaturas por resolucao efetiva (60 FPS em 1920x1080 e 30 FPS em 3440x1440)', () => {
+    const runs = [
+      makeSyntheticRun({
+        id: 'fhd_1000',
+        load: 1000,
+        rep: 1,
+        avgFps: 60,
+        p95Ms: 16.8,
+        seriesId: null,
+        configPatch: { resolutionPreset: '1920x1080' },
+        envPatch: envAt(RES_1920),
+      }),
+      makeSyntheticRun({
+        id: 'uw_1000',
+        load: 1000,
+        rep: 1,
+        avgFps: 30,
+        p95Ms: 34,
+        seriesId: null,
+        configPatch: { resolutionPreset: '3440x1440' },
+        envPatch: envAt(RES_3440),
+      }),
+    ];
+
+    const medians = computeLoadMedians(runs);
+    expect(medians).toHaveLength(2);
+    const fhd = medians.find((m) => m.resolutionLabel === '1920×1080');
+    const uw = medians.find((m) => m.resolutionLabel === '3440×1440');
+    expect(fhd?.medianAvgFps).toBe(60);
+    expect(uw?.medianAvgFps).toBe(30);
+    expect(medians.some((m) => m.medianAvgFps === 45)).toBe(false);
+  });
+
+  it('regressao 2: nao combina repeticoes de series diferentes para aprovar uma carga', () => {
+    const runs: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      runs.push(
+        makeSyntheticRun({ id: `A_${load}_1`, load, rep: 1, avgFps: 60, p95Ms: 16.8, seriesId: 'serie_A' }),
+      );
+    }
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (const rep of [1, 2]) {
+        runs.push(
+          makeSyntheticRun({ id: `B_${load}_${rep}`, load, rep, avgFps: 60, p95Ms: 16.8, seriesId: 'serie_B' }),
+        );
+      }
+    }
+
+    const byDefault = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(byDefault.fps60.status).toBe('insufficient_data');
+    expect(byDefault.fps30.status).toBe('insufficient_data');
+    expect(byDefault.fps60.maxApprovedLoad).toBeNull();
+
+    for (const seriesId of ['serie_A', 'serie_B']) {
+      const cls = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA, { seriesId });
+      expect(cls.seriesId).toBe(seriesId);
+      expect(cls.fps60.status).toBe('insufficient_data');
+      expect(cls.fps30.status).toBe('insufficient_data');
+    }
+  });
+
+  it('regressao 3: divergencia de resolucao (3440x1440 solicitado, 1920x1080 efetivo) impede aprovacao ultrawide', () => {
+    const runs: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        runs.push(
+          makeSyntheticRun({
+            id: `mm_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: 60,
+            p95Ms: 16.8,
+            seriesId: 'serie_uw',
+            configPatch: { resolutionPreset: '3440x1440' },
+            envPatch: {
+              requestedResolution: { ...RES_3440 },
+              effectiveDrawingBuffer: { ...RES_1920 },
+              canvasDisplayCss: { ...RES_1920 },
+              resolutionMismatch: true,
+              resolutionMismatchNote:
+                'Resolução solicitada 3440×1440, mas buffer efetivo está em 1920×1080.',
+            },
+          }),
+        );
+      }
+    }
+
+    const cls = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(['approved', 'at_least_max']).not.toContain(cls.fps60.status);
+    expect(['approved', 'at_least_max']).not.toContain(cls.fps30.status);
+    expect(cls.fps60.maxApprovedLoad).toBeNull();
+    expect(cls.fps30.maxApprovedLoad).toBeNull();
+    expect(cls.loads.every((ls) => ls.excludedResolutionReps === 3)).toBe(true);
+    const notes = cls.exclusionNotes.join(' ');
+    expect(notes).toContain('3440×1440');
+    expect(notes).toContain('1920×1080');
+    // Registro bruto preservado para diagnostico
+    expect(runs.every((r) => r.rawFrameIntervalsMs.length > 0)).toBe(true);
+  });
+
+  it('serie completa valida com seriesId unico e buffer correspondente e aprovada', () => {
+    const runs: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        runs.push(
+          makeSyntheticRun({
+            id: `ok_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: load <= 2000 ? 60 : 32,
+            p95Ms: load <= 2000 ? 16.5 : 31.0,
+            seriesId: 'series_1_1000',
+            configPatch: { resolutionPreset: '1920x1080' },
+            envPatch: envAt(RES_1920),
+          }),
+        );
+      }
+    }
+
+    const cls = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(cls.seriesId).toBe('series_1_1000');
+    expect(cls.seriesLabel).toBe('Série #1');
+    expect(cls.effectiveResolutionLabel).toBe('1920×1080');
+    expect(cls.fps60.status).toBe('approved');
+    expect(cls.fps60.maxApprovedLoad).toBe(2000);
+    expect(cls.fps30.status).toBe('at_least_max');
+    expect(cls.fps30.maxApprovedLoad).toBe(10000);
+  });
+
+  it('duas resolucoes na mesma sessao geram medianas e vereditos independentes', () => {
+    const runs: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        runs.push(
+          makeSyntheticRun({
+            id: `s1_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: 60,
+            p95Ms: 16.4,
+            seriesId: 'series_1_1000',
+            configPatch: { resolutionPreset: '1920x1080' },
+            envPatch: envAt(RES_1920),
+          }),
+        );
+      }
+    }
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        runs.push(
+          makeSyntheticRun({
+            id: `s2_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: load <= 1000 ? 60 : 28,
+            p95Ms: load <= 1000 ? 17.0 : 38.0,
+            seriesId: 'series_2_2000',
+            configPatch: { resolutionPreset: '3440x1440' },
+            envPatch: envAt(RES_3440),
+          }),
+        );
+      }
+    }
+
+    const medians1000 = computeLoadMedians(runs).filter((m) => m.loadValue === 1000);
+    expect(medians1000).toHaveLength(2);
+    expect(medians1000.find((m) => m.seriesId === 'series_1_1000')?.resolutionLabel).toBe('1920×1080');
+    expect(medians1000.find((m) => m.seriesId === 'series_2_2000')?.resolutionLabel).toBe('3440×1440');
+
+    const latest = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(latest.availableSeries).toHaveLength(2);
+    expect(latest.seriesId).toBe('series_2_2000');
+    expect(latest.fps60.maxApprovedLoad).toBe(1000);
+
+    const first = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA, {
+      seriesId: 'series_1_1000',
+    });
+    expect(first.seriesId).toBe('series_1_1000');
+    expect(first.fps60.status).toBe('at_least_max');
+  });
+
+  it('trata resolucao nativa pelo tamanho efetivo do buffer em assinaturas e medianas', () => {
+    const r1280 = makeSyntheticRun({
+      id: 'nat_1280',
+      load: 1000,
+      rep: 1,
+      avgFps: 60,
+      p95Ms: 16.0,
+      seriesId: null,
+      configPatch: { resolutionPreset: 'native' },
+      envPatch: {
+        requestedResolution: null,
+        effectiveDrawingBuffer: { width: 1280, height: 720 },
+        canvasDisplayCss: { width: 1280, height: 720 },
+        resolutionMismatch: false,
+      },
+    });
+    const r1920 = makeSyntheticRun({
+      id: 'nat_1920',
+      load: 1000,
+      rep: 1,
+      avgFps: 45,
+      p95Ms: 22.0,
+      seriesId: null,
+      configPatch: { resolutionPreset: 'native' },
+      envPatch: {
+        requestedResolution: null,
+        effectiveDrawingBuffer: { ...RES_1920 },
+        canvasDisplayCss: { ...RES_1920 },
+        resolutionMismatch: false,
+      },
+    });
+
+    expect(buildConfigSignature(r1280.config, r1280.environment)).not.toBe(
+      buildConfigSignature(r1920.config, r1920.environment),
+    );
+    const medians = computeLoadMedians([r1280, r1920]);
+    expect(medians).toHaveLength(2);
+    expect(medians.find((m) => m.resolutionLabel === '1280×720')?.medianAvgFps).toBe(60);
+    expect(medians.find((m) => m.resolutionLabel === '1920×1080')?.medianAvgFps).toBe(45);
+  });
+
+  it('buffer efetivo correto com exibicao CSS reduzida permanece elegivel', () => {
+    const runs: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        runs.push(
+          makeSyntheticRun({
+            id: `css_scaled_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: 60,
+            p95Ms: 16.5,
+            seriesId: 'series_css_ok',
+            configPatch: { resolutionPreset: '3440x1440' },
+            envPatch: {
+              requestedResolution: { ...RES_3440 },
+              effectiveDrawingBuffer: { ...RES_3440 },
+              canvasDisplayCss: { width: 1720, height: 720 },
+              resolutionMismatch: false,
+              resolutionMismatchNote:
+                'Buffer real renderizado em 3440×1440 e exibido reduzido proporcionalmente em 1720×720 (não é ampliação CSS).',
+            },
+          }),
+        );
+      }
+    }
+
+    const elig = evaluateRunEligibility(runs[0]);
+    expect(elig.resolutionMismatch).toBe(false);
+    expect(elig.comparable).toBe(true);
+    expect(elig.verdictEligible).toBe(true);
+
+    const cls = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(cls.fps60.status).toBe('at_least_max');
+    expect(cls.effectiveResolutionLabel).toBe('3440×1440');
+  });
+
+  it('repeticao duplicada nao preenche lacuna para completar 3 repeticoes distintas', () => {
+    const runs: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      const reps = load === 1000 ? [1, 1, 2] : [1, 2, 3];
+      reps.forEach((rep, idx) => {
+        runs.push(
+          makeSyntheticRun({
+            id: `dup_${load}_${rep}_${idx}`,
+            load,
+            rep,
+            avgFps: 60,
+            p95Ms: 16.5,
+            seriesId: 'series_dup',
+          }),
+        );
+      });
+    }
+
+    const cls = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA);
+    const load1000 = cls.loads.find((l) => l.load === 1000);
+    expect(load1000?.validReps).toBe(2);
+    expect(load1000?.duplicateReps).toBe(1);
+    expect(cls.fps60.status).toBe('insufficient_data');
+    expect(cls.exclusionNotes.some((n) => n.includes('duplicada'))).toBe(true);
+  });
+
+  it('cancelamento nao aceita avulsas para completar serie, preserva comparacao manual e permite retomada em nova serie', () => {
+    const cancelledSeries: PerfRunResult[] = [
+      ...[1, 2, 3].map((rep) =>
+        makeSyntheticRun({ id: `can_500_${rep}`, load: 500, rep, avgFps: 60, p95Ms: 16.5, seriesId: 'series_1_100' }),
+      ),
+      makeSyntheticRun({
+        id: 'can_1000_1',
+        load: 1000,
+        rep: 1,
+        avgFps: 0,
+        p95Ms: 0,
+        status: 'incomplete',
+        incompleteReason: 'cancelled',
+        seriesId: 'series_1_100',
+      }),
+    ];
+    const avulsaA = makeSyntheticRun({
+      id: 'avulsa_1000_a',
+      load: 1000,
+      rep: 1,
+      avgFps: 60,
+      p95Ms: 16.5,
+      seriesId: null,
+    });
+    const avulsaB = makeSyntheticRun({
+      id: 'avulsa_1000_b',
+      load: 1000,
+      rep: 2,
+      avgFps: 58,
+      p95Ms: 17.1,
+      seriesId: null,
+    });
+
+    const afterCancel = classifyGraphicsSeries(
+      [...cancelledSeries, avulsaA, avulsaB],
+      DEFAULT_PERF_GOAL_CRITERIA,
+      { seriesAbortedReason: 'cancelled' },
+    );
+    expect(afterCancel.seriesId).toBe('series_1_100');
+    expect(afterCancel.fps60.status).toBe('insufficient_data');
+    expect(afterCancel.abortedNote).toContain('cancelada');
+    expect(afterCancel.exclusionNotes.some((n) => n.includes('avulsa'))).toBe(true);
+
+    // Comparacao manual entre avulsas preservada
+    const manualCmp = compareRuns(avulsaA, avulsaB);
+    expect(manualCmp.avgFps.abs).toBeCloseTo(-2, 6);
+
+    // Retomada em nova serie completa
+    const resumedSeries: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        resumedSeries.push(
+          makeSyntheticRun({
+            id: `res_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: load <= 5000 ? 60 : 35,
+            p95Ms: load <= 5000 ? 16.5 : 30.0,
+            seriesId: 'series_2_200',
+          }),
+        );
+      }
+    }
+
+    const afterResume = classifyGraphicsSeries(
+      [...cancelledSeries, avulsaA, avulsaB, ...resumedSeries],
+      DEFAULT_PERF_GOAL_CRITERIA,
+    );
+    expect(afterResume.seriesId).toBe('series_2_200');
+    expect(afterResume.fps60.status).toBe('approved');
+    expect(afterResume.fps60.maxApprovedLoad).toBe(5000);
+  });
+
+  it('serie anterior aprovada nao mascara nova serie incompleta', () => {
+    const oldComplete: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        oldComplete.push(
+          makeSyntheticRun({ id: `old_${load}_${rep}`, load, rep, avgFps: 60, p95Ms: 16.5, seriesId: 'series_1_old' }),
+        );
+      }
+    }
+    const newIncomplete = [
+      makeSyntheticRun({ id: 'new_500_1', load: 500, rep: 1, avgFps: 60, p95Ms: 16.5, seriesId: 'series_2_new' }),
+      makeSyntheticRun({ id: 'new_500_2', load: 500, rep: 2, avgFps: 60, p95Ms: 16.5, seriesId: 'series_2_new' }),
+    ];
+    const all = [...oldComplete, ...newIncomplete];
+
+    const defaultCls = classifyGraphicsSeries(all, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(defaultCls.seriesId).toBe('series_2_new');
+    expect(defaultCls.fps60.status).toBe('insufficient_data');
+    expect(defaultCls.fps30.status).toBe('insufficient_data');
+
+    const oldCls = classifyGraphicsSeries(all, DEFAULT_PERF_GOAL_CRITERIA, {
+      seriesId: 'series_1_old',
+    });
+    expect(oldCls.seriesId).toBe('series_1_old');
+    expect(oldCls.fps60.status).toBe('at_least_max');
+  });
+
+  it('parada por FPS baixo identifica interrupcao e lista separadamente cargas anteriores concluidas', () => {
+    const runs: PerfRunResult[] = [];
+    for (const load of [500, 1000] as const) {
+      for (let rep = 1; rep <= 3; rep++) {
+        runs.push(
+          makeSyntheticRun({ id: `lf_${load}_${rep}`, load, rep, avgFps: 60, p95Ms: 16.5, seriesId: 'series_lf' }),
+        );
+      }
+    }
+    runs.push(
+      makeSyntheticRun({
+        id: 'lf_abort_2000',
+        load: 2000,
+        rep: 1,
+        avgFps: 7,
+        p95Ms: 140,
+        status: 'incomplete',
+        incompleteReason: 'low_fps_abort',
+        seriesId: 'series_lf',
+      }),
+    );
+
+    const cls = classifyGraphicsSeries(runs, DEFAULT_PERF_GOAL_CRITERIA, {
+      seriesAbortedReason: 'low_fps_abort',
+    });
+    expect(cls.abortedAtLoad).toBe(2000);
+    expect(cls.completedLoadsBeforeAbort).toEqual([500, 1000]);
+    expect(cls.abortedNote).toContain('2.000');
+    expect(cls.abortedNote).toContain('500, 1.000');
+    expect(cls.fps60.status).toBe('approved');
+    expect(cls.fps60.maxApprovedLoad).toBe(1000);
+  });
+
+  it('exclui execucoes importadas e de modo acelerado (perfTestFast) do veredito', () => {
+    const importedComplete: PerfRunResult[] = [];
+    const fastComplete: PerfRunResult[] = [];
+    for (const load of GRAPHICS_LOAD_PRESETS) {
+      for (let rep = 1; rep <= 3; rep++) {
+        importedComplete.push(
+          makeSyntheticRun({
+            id: `imp_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: 60,
+            p95Ms: 16.5,
+            source: 'imported',
+            seriesId: 'series_imp',
+          }),
+        );
+        fastComplete.push(
+          makeSyntheticRun({
+            id: `fast_${load}_${rep}`,
+            load,
+            rep,
+            avgFps: 60,
+            p95Ms: 16.5,
+            seriesId: 'series_fast',
+            configPatch: { automatedFastTiming: true },
+          }),
+        );
+      }
+    }
+
+    const clsImp = classifyGraphicsSeries(importedComplete, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(clsImp.fps60.status).toBe('insufficient_data');
+    expect(clsImp.exclusionNotes.some((n) => n.includes('importada'))).toBe(true);
+
+    const clsFast = classifyGraphicsSeries(fastComplete, DEFAULT_PERF_GOAL_CRITERIA);
+    expect(clsFast.fps60.status).toBe('insufficient_data');
+    expect(clsFast.exclusionNotes.some((n) => n.includes('acelerado'))).toBe(true);
+  });
+
+  it('exporta colunas de elegibilidade no CSV/JSON e importa arquivo legado com avisos sem descartar amostras', () => {
+    const mismatchRun = makeSyntheticRun({
+      id: 'mm_exp_1',
+      load: 1000,
+      rep: 1,
+      avgFps: 60,
+      p95Ms: 16.5,
+      seriesId: 'series_mm',
+      configPatch: { resolutionPreset: '3440x1440' },
+      envPatch: {
+        requestedResolution: { ...RES_3440 },
+        effectiveDrawingBuffer: { ...RES_1920 },
+        canvasDisplayCss: { ...RES_1920 },
+        resolutionMismatch: true,
+        resolutionMismatchNote: 'Resolução solicitada 3440×1440, mas buffer efetivo está em 1920×1080.',
+      },
+    });
+    const csvLines = exportRunsToCsv([mismatchRun]).split('\n');
+    expect(csvLines[0]).toContain('serie_id');
+    expect(csvLines[0]).toContain('resolucao_solicitada');
+    expect(csvLines[0]).toContain('divergencia_resolucao');
+    expect(csvLines[0]).toContain('comparavel');
+    expect(csvLines[0]).toContain('elegivel_veredito');
+    expect(csvLines[0]).toContain('metadados_suficientes');
+    expect(csvLines[0]).toContain('motivos_exclusao');
+    expect(csvLines[1]).toContain('series_mm');
+    expect(csvLines[1]).toContain('3440×1440');
+
+    const payload = buildExportPayload({
+      runs: [mismatchRun],
+      criteria: DEFAULT_PERF_GOAL_CRITERIA,
+      seriesClassification: classifyGraphicsSeries([mismatchRun], DEFAULT_PERF_GOAL_CRITERIA),
+    });
+    expect(payload.runEligibility).toHaveLength(1);
+    expect(payload.runEligibility?.[0].resolutionMismatch).toBe(true);
+    expect(payload.runEligibility?.[0].comparable).toBe(false);
+    expect(payload.runEligibility?.[0].verdictEligible).toBe(false);
+
+    // Arquivo legado sem seriesId, requestedResolution, resolutionMismatch e seed
+    const baseLegacy = makeSyntheticRun({ id: 'legacy_1', load: 1000, rep: 1, avgFps: 50, p95Ms: 20 });
+    const legacyRawObj = {
+      format: PERF_EXPORT_FORMAT,
+      schemaVersion: PERF_EXPORT_SCHEMA_VERSION,
+      exportedAtIso: '2026-12-26T15:00:00.000Z',
+      labVersion: '0.9.6',
+      appVersion: '0.10.0',
+      criteria: DEFAULT_PERF_GOAL_CRITERIA,
+      seriesClassification: classifyGraphicsSeries([baseLegacy], DEFAULT_PERF_GOAL_CRITERIA),
+      runs: [
+        {
+          ...baseLegacy,
+          seriesId: undefined,
+          config: { ...baseLegacy.config, seed: undefined },
+          environment: {
+            ...baseLegacy.environment,
+            requestedResolution: undefined,
+            resolutionMismatch: undefined,
+          },
+          rawFrameIntervalsMs: [16.5, 22.1, 19.8],
+        },
+      ],
+    };
+
+    const parsed = parseAndValidateReportJson(JSON.stringify(legacyRawObj));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const imp = parsed.payload.runs[0];
+      expect(imp.seriesId).toBeNull();
+      expect(imp.rawFrameIntervalsMs).toEqual([16.5, 22.1, 19.8]);
+      expect(imp.metadataWarnings?.length).toBeGreaterThanOrEqual(3);
+      const elig = evaluateRunEligibility(imp);
+      expect(elig.metadataSufficient).toBe(false);
+      expect(elig.comparable).toBe(false);
+      expect(elig.verdictEligible).toBe(false);
+
+      const cmp = compareRuns(imp, mismatchRun);
+      expect(cmp.warnings.some((w) => w.includes('metadados insuficientes'))).toBe(true);
+      expect(cmp.warnings.some((w) => w.includes('3440×1440') && w.includes('1920×1080'))).toBe(true);
+    }
   });
 });

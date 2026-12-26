@@ -85,15 +85,24 @@ Integração mínima no jogo existente:
 
 ## 6. Critérios Iniciais de Classificação (Série Gráfica)
 
-Critérios ajustáveis na tela de Configuração (exigidos nas **3 repetições completas e válidas** da mesma configuração):
+Critérios ajustáveis na tela de Configuração (exigidos nas **3 repetições válidas distintas** da mesma série e configuração):
 
 | Meta | FPS médio mínimo | p95 máximo |
 |---|---:|---:|
 | **60 FPS** | 58 | 18 ms |
 | **30 FPS** | 29 | 35 ms |
 
+Regras de consolidação e elegibilidade (revisão técnica):
+- **Regra comum (`evaluateRunEligibility`)**: separa execuções **comparáveis** (usadas em medianas e comparações) de execuções **elegíveis para veredito** (participam da classificação de série). A mesma regra é aplicada no painel de resultados, no comparador manual e nas exportações JSON/CSV.
+- **Agrupamento de medianas**: separa `origem`, `seriesId` (ou *Avulsa*), modo, carga e assinatura efetiva de condições (cenário, formação, atmosfera, sombras, preset, **tamanho efetivo do buffer**, duração, semente, modo acelerado e renderizador). A resolução *Nativa* é distinguida pelo tamanho real do buffer (`gl.drawingBufferWidth × gl.drawingBufferHeight`). Cada linha da tabela exibe explicitamente **Série** e **Resolução**.
+- **Seleção de série**: apenas a série selecionada é classificada; por padrão o laboratório seleciona a série mais recente, mesmo incompleta (uma série anterior aprovada não mascara uma nova série incompleta).
+- **Exclusões de veredito**: exigem-se 3 números de repetição distintos e válidos por carga da mesma série e configuração efetiva. Lacunas não são preenchidas por execuções avulsas, duplicadas, importadas, de outra série ou de teste acelerado (`perfTestFast`).
+- **Divergência de resolução (`resolutionMismatch`)**: quando o buffer efetivo difere da resolução solicitada, a execução é excluída de vereditos e medianas comparáveis, com explicação trazendo ambas as dimensões; o registro bruto é preservado para diagnóstico e comparação manual. Quando o buffer efetivo coincide com a resolução solicitada e apenas o CSS é exibido em escala reduzida proporcionalmente, a execução permanece elegível.
+- **Parada por FPS baixo**: identifica a carga interrompida e exibe separadamente as cargas anteriores concluídas (`3/3` repetições válidas distintas).
+- **Arquivos anteriores**: a importação JSON mantém leitura de relatórios `schemaVersion: 1`, preserva todas as amostras originais e sinaliza `metadataWarnings` quando faltam metadados (ex.: `seriesId`, `requestedResolution`, `resolutionMismatch`, `seed`).
+
 Possíveis vereditos:
-- **Dados insuficientes**: série incompleta, cancelada, menos de 3 repetições válidas por carga ou divergência de carga.
+- **Dados insuficientes**: série incompleta, cancelada, menos de 3 repetições válidas distintas por carga, divergência de carga ou divergência de resolução (neste caso informando a resolução solicitada e o buffer efetivo).
 - **Nenhuma carga aprovada**: todas as cargas testadas falharam no critério.
 - **Até X miniaturas nas condições testadas**: maior carga aprovada menor que 10.000.
 - **Pelo menos 10.000 miniaturas nas condições testadas**: maior carga (10.000) aprovada.

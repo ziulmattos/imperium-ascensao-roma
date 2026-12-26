@@ -173,7 +173,7 @@ export function inspectEnvironment(
       effectiveDrawingBuffer.height !== requestedResolution.height
     ) {
       resolutionMismatch = true;
-      resolutionMismatchNote = `Resolução solicitada ${requestedResolution.width}×${requestedResolution.height}, mas buffer efetivo está em ${effectiveDrawingBuffer.width}×${effectiveDrawingBuffer.height}.`;
+      resolutionMismatchNote = `Resolução solicitada ${requestedResolution.width}×${requestedResolution.height}, mas buffer efetivo está em ${effectiveDrawingBuffer.width}×${effectiveDrawingBuffer.height}. Registro bruto preservado para diagnóstico e excluído de vereditos para ${requestedResolution.width}×${requestedResolution.height}.`;
     } else if (
       canvasDisplayCss.width > 0 &&
       (canvasDisplayCss.width < effectiveDrawingBuffer.width ||
