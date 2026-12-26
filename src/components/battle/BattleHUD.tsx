@@ -163,8 +163,11 @@ export function BattleHUD() {
           <div className="text-xs text-marble-300">
             {battle.phase === 'deployment' ? ptBR.battle.preBattle : ptBR.battle.activeCombat} •{' '}
             {battle.historicalMeta ? `${battle.historicalMeta.location} • ` : ''}
-            {ptBR.terrains[battle.terrain]} ({ptBR.battle.biomes[battle.biome ?? 'mediterranean']}) •{' '}
-            {ptBR.battle.weather}: {ptBR.battle.weathers[battle.weather]}
+            {ptBR.terrains[battle.terrain]} (
+            {battle.environmentTheme
+              ? ptBR.battle.environments[battle.environmentTheme]
+              : ptBR.battle.biomes[battle.biome ?? 'mediterranean']}
+            ) • {ptBR.battle.weather}: {ptBR.battle.weathers[battle.weather]}
           </div>
         </div>
 

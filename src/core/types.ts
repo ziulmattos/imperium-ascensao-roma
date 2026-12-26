@@ -104,6 +104,17 @@ export interface MapLabelDef {
   size?: number;
 }
 
+export type BattleEnvironmentThemeId =
+  | 'tuscan_lakeshore'
+  | 'apulia_plains'
+  | 'tunisia_steppe'
+  | 'nile_delta'
+  | 'greek_highlands'
+  | 'anatolia_valley'
+  | 'macedon_foothills'
+  | 'gallic_siege'
+  | 'northern_forest';
+
 export interface TerritoryDefinition {
   id: string;
   name: string;
@@ -116,6 +127,7 @@ export interface TerritoryDefinition {
   terrain: TerrainType;
   biome?: 'mediterranean' | 'forest' | 'arid';
   treeStyle?: 'cypress' | 'pine' | 'olive' | 'palm';
+  environmentTheme?: BattleEnvironmentThemeId;
   neighbors: string[];
   seaNeighbors: string[];
   center: Vec2;
@@ -636,6 +648,7 @@ export interface BattleState {
   terrain: TerrainType;
   biome?: 'mediterranean' | 'forest' | 'arid';
   treeStyle?: 'cypress' | 'pine' | 'olive' | 'palm';
+  environmentTheme?: BattleEnvironmentThemeId;
   weather: WeatherType;
   phase: BattlePhase;
   paused: boolean;
@@ -690,6 +703,7 @@ export interface HistoricalBattleDefinition {
   terrain: TerrainType;
   biome: 'mediterranean' | 'forest' | 'arid';
   treeStyle: 'cypress' | 'pine' | 'olive' | 'palm';
+  environmentTheme?: BattleEnvironmentThemeId;
   weather: WeatherType;
   playerDefaultPreset: DeploymentPresetId;
   enemyDefaultPreset: DeploymentPresetId;

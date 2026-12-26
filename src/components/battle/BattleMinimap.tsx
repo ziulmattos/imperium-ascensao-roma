@@ -2,6 +2,11 @@ import { useEffect, useRef } from 'react';
 import { FACTION_BY_ID } from '@/core/dataRegistry';
 import { ptBR } from '@/localization/pt-BR';
 import { battleCameraViewRef } from '@/scenes/BattleScene';
+import {
+  BATTLE_THEME_META,
+  drawMinimapRiver,
+  resolveBattleEnvironmentTheme,
+} from '@/scenes/art/battleEnvironmentRenderer';
 import { useGameStore } from '@/store/gameStore';
 
 export function BattleMinimap() {
@@ -26,11 +31,10 @@ export function BattleMinimap() {
           const h = canvas.height;
           const sx = w / b.fieldWidth;
           const sy = h / b.fieldHeight;
-          const biome = b.biome ?? 'mediterranean';
+          const themeMeta = BATTLE_THEME_META[resolveBattleEnvironmentTheme(b)];
 
-          // Fundo topográfico pelo bioma
-          ctx.fillStyle =
-            biome === 'arid' ? '#7b5e36' : biome === 'forest' ? '#2d3b22' : '#4a4c2e';
+          // Fundo topográfico regional
+          ctx.fillStyle = themeMeta.minimapBg;
           ctx.fillRect(0, 0, w, h);
 
           // Zona de posicionamento oeste na pré-batalha
@@ -42,21 +46,28 @@ export function BattleMinimap() {
             ctx.strokeRect(60 * sx, 95 * sy, 520 * sx, (b.fieldHeight - 285) * sy);
           }
 
-          // Feições de terreno
+          // Colinas, florestas e rochedos
           for (const f of b.features) {
+            if (f.type === 'rio' || f.type === 'vau') continue;
             ctx.beginPath();
             ctx.ellipse(f.x * sx, f.y * sy, Math.max(2, f.radiusX * sx), Math.max(2, f.radiusY * sy), 0, 0, Math.PI * 2);
-            if (f.type === 'rio') {
-              ctx.fillStyle = biome === 'arid' ? '#268899' : '#2f6c96';
-            } else if (f.type === 'vau') {
-              ctx.fillStyle = '#c5ae78';
-            } else if (f.type === 'colina') {
-              ctx.fillStyle = biome === 'arid' ? 'rgba(224, 189, 126, 0.55)' : 'rgba(196, 178, 122, 0.45)';
+            if (f.type === 'colina') {
+              ctx.fillStyle = themeMeta.minimapHill;
             } else if (f.type === 'floresta') {
-              ctx.fillStyle = biome === 'arid' ? '#3d6332' : '#21331a';
+              ctx.fillStyle = themeMeta.minimapForest;
             } else {
               ctx.fillStyle = '#736c61';
             }
+            ctx.fill();
+          }
+
+          // Rio contínuo sinuoso + vaus sobrepostos
+          drawMinimapRiver(ctx, b, sx, sy, themeMeta.minimapRiver);
+          for (const f of b.features) {
+            if (f.type !== 'vau') continue;
+            ctx.beginPath();
+            ctx.ellipse(f.x * sx, f.y * sy, Math.max(3, f.radiusX * sx), Math.max(2, f.radiusY * sy * 0.72), 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#c8b278';
             ctx.fill();
           }
 

@@ -35,6 +35,9 @@ const FACTION_FILTERS: Array<'all' | FactionId> = [
 ];
 
 function getTerrainBannerPath(battle: HistoricalBattleDefinition): string {
+  if (battle.environmentTheme) {
+    return `./assets/images/terrains/terrain_${battle.environmentTheme}.webp`;
+  }
   if (battle.biome === 'arid') return './assets/images/battle_terrain_desert.jpg';
   if (battle.biome === 'forest' || battle.terrain === 'floresta') {
     return './assets/images/battle_terrain_forest.jpg';
@@ -268,7 +271,11 @@ export function HistoricalBattlesScreen() {
                   </div>
                   <div className="text-right shrink-0 text-[10px] md:text-[11px] font-display uppercase text-marble-200">
                     <div>
-                      {ptBR.terrains[selectedBattle.terrain]} ({ptBR.battle.biomes[selectedBattle.biome]})
+                      {ptBR.terrains[selectedBattle.terrain]} (
+                      {selectedBattle.environmentTheme
+                        ? ptBR.battle.environments[selectedBattle.environmentTheme]
+                        : ptBR.battle.biomes[selectedBattle.biome]}
+                      )
                     </div>
                     <div className="text-gold-300">
                       {ptBR.battle.weather}: {ptBR.battle.weathers[selectedBattle.weather]}

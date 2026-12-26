@@ -1173,7 +1173,8 @@
             "y": 827.0
           }
         ]
-      ]
+      ],
+      "environmentTheme": "apulia_plains"
     },
     {
       "id": "galia",
@@ -1971,7 +1972,8 @@
             "y": 423.0
           }
         ]
-      ]
+      ],
+      "environmentTheme": "northern_forest"
     },
     {
       "id": "hispania",
@@ -2836,7 +2838,8 @@
             "y": 1071.0
           }
         ]
-      ]
+      ],
+      "environmentTheme": "macedon_foothills"
     },
     {
       "id": "britania",
@@ -3576,7 +3579,8 @@
             "y": 321.2
           }
         ]
-      ]
+      ],
+      "environmentTheme": "northern_forest"
     },
     {
       "id": "germania",
@@ -4169,7 +4173,8 @@
             "y": 173.1
           }
         ]
-      ]
+      ],
+      "environmentTheme": "northern_forest"
     },
     {
       "id": "dacia",
@@ -4296,7 +4301,8 @@
           "muralhas",
           "fazendas"
         ]
-      }
+      },
+      "environmentTheme": "macedon_foothills"
     },
     {
       "id": "macedonia",
@@ -5354,7 +5360,8 @@
             "y": 976.6
           }
         ]
-      ]
+      ],
+      "environmentTheme": "macedon_foothills"
     },
     {
       "id": "grecia",
@@ -6611,7 +6618,8 @@
             "y": 1043.4
           }
         ]
-      ]
+      ],
+      "environmentTheme": "greek_highlands"
     },
     {
       "id": "asia_menor",
@@ -7539,7 +7547,8 @@
             "y": 945.2
           }
         ]
-      ]
+      ],
+      "environmentTheme": "anatolia_valley"
     },
     {
       "id": "siria",
@@ -7718,7 +7727,8 @@
       "portPos": {
         "x": 2449.0,
         "y": 1257.5
-      }
+      },
+      "environmentTheme": "anatolia_valley"
     },
     {
       "id": "judeia",
@@ -7836,7 +7846,8 @@
       "portPos": {
         "x": 2389.7,
         "y": 1493.9
-      }
+      },
+      "environmentTheme": "tunisia_steppe"
     },
     {
       "id": "mesopotamia",
@@ -7970,7 +7981,8 @@
           "fazendas",
           "mercados"
         ]
-      }
+      },
+      "environmentTheme": "nile_delta"
     },
     {
       "id": "egito",
@@ -8418,7 +8430,8 @@
             "y": 1823.7
           }
         ]
-      ]
+      ],
+      "environmentTheme": "nile_delta"
     },
     {
       "id": "cartago",
@@ -9252,7 +9265,8 @@
             "y": 1273.3
           }
         ]
-      ]
+      ],
+      "environmentTheme": "tunisia_steppe"
     }
   ],
   "backdropLand": [

@@ -108,11 +108,21 @@ describe('Módulo de Batalhas Históricas', () => {
       expect(battle.historicalMeta?.id).toBe(def.id);
       expect(battle.terrain).toBe(def.terrain);
       expect(battle.biome).toBe(def.biome);
+      expect(battle.environmentTheme).toBe(def.environmentTheme);
       expect(battle.weather).toBe(def.weather);
       expect(battle.units.filter((u) => u.side === 'player')).toHaveLength(def.playerUnits.length);
       expect(battle.units.filter((u) => u.side === 'enemy')).toHaveLength(def.enemyUnits.length);
       expect(battle.speedMultiplier).toBe(2);
     }
+
+    const uniqueThemes = new Set(HISTORICAL_BATTLE_DEFS.map((b) => b.environmentTheme));
+    expect(uniqueThemes.size).toBe(8);
+    expect(HISTORICAL_BATTLE_DEFS.find((b) => b.id === 'zama_202')?.environmentTheme).toBe(
+      'tunisia_steppe',
+    );
+    expect(HISTORICAL_BATTLE_DEFS.find((b) => b.id === 'nilo_47')?.environmentTheme).toBe(
+      'nile_delta',
+    );
 
     const zama = HISTORICAL_BATTLE_DEFS.find((b) => b.id === 'zama_202')!;
     const easy = createHistoricalBattleState(zama, 'recruta');

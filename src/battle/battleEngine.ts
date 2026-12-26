@@ -26,6 +26,7 @@ import {
 } from './combatResolver';
 import { evaluateVictoryConditions } from '@/engine/victoryEngine';
 import type {
+  BattleEnvironmentThemeId,
   BattleResult,
   BattleState,
   BattleTerrainFeature,
@@ -39,7 +40,11 @@ import type {
   Vec2,
 } from '@/core/types';
 
-function createTerrainFeatures(terrain: TerrainType, seed: number): BattleTerrainFeature[] {
+function createTerrainFeatures(
+  terrain: TerrainType,
+  seed: number,
+  environmentTheme?: BattleEnvironmentThemeId,
+): BattleTerrainFeature[] {
   const features: BattleTerrainFeature[] = [];
   let rng = seed;
   const rand = () => {
@@ -62,6 +67,25 @@ function createTerrainFeatures(terrain: TerrainType, seed: number): BattleTerrai
       { id: 'forest_3', type: 'floresta', x: 720, y: 760, radiusX: 140, radiusY: 85, elevation: 0 },
       { id: 'hill_1', type: 'colina', x: 1090, y: 290, radiusX: 135, radiusY: 95, elevation: 0.8 },
     );
+  } else if (environmentTheme === 'tunisia_steppe') {
+    // Interior árido da Tunísia/Cartago/Judeia: zero rios, dunas/colinas, espinheiros e afloramentos areníticos
+    features.push(
+      { id: 'hill_1', type: 'colina', x: 690, y: 280, radiusX: 150, radiusY: 92, elevation: 0.85 },
+      { id: 'hill_2', type: 'colina', x: 940, y: 675, radiusX: 155, radiusY: 96, elevation: 0.8 },
+      { id: 'forest_1', type: 'floresta', x: 920, y: 210, radiusX: 105, radiusY: 68, elevation: 0 },
+      { id: 'forest_2', type: 'floresta', x: 740, y: 785, radiusX: 110, radiusY: 70, elevation: 0 },
+      { id: 'rock_1', type: 'rochedo', x: 820, y: 485, radiusX: 44, radiusY: 28, elevation: 0 },
+    );
+  } else if (environmentTheme === 'nile_delta') {
+    // Planície aluvial do Nilo/Eufrates: rio contínuo largo com dois vaus e oásis de palmeiras
+    features.push(
+      { id: 'rio_1', type: 'rio', x: 800, y: 165, radiusX: 44, radiusY: 165, elevation: 0 },
+      { id: 'vau_1', type: 'vau', x: 800, y: 345, radiusX: 54, radiusY: 62, elevation: 0 },
+      { id: 'rio_2', type: 'rio', x: 800, y: 525, radiusX: 44, radiusY: 155, elevation: 0 },
+      { id: 'vau_2', type: 'vau', x: 800, y: 695, radiusX: 54, radiusY: 62, elevation: 0 },
+      { id: 'rio_3', type: 'rio', x: 800, y: 855, radiusX: 44, radiusY: 145, elevation: 0 },
+      { id: 'forest_1', type: 'floresta', x: 965, y: 205, radiusX: 115, radiusY: 72, elevation: 0 },
+    );
   } else {
     features.push(
       { id: 'hill_1', type: 'colina', x: 560, y: 270, radiusX: 140, radiusY: 90, elevation: 0.85 },
@@ -73,7 +97,7 @@ function createTerrainFeatures(terrain: TerrainType, seed: number): BattleTerrai
   }
 
   // Pequena variação orgânica
-  if (rand() > 0.5) {
+  if (rand() > 0.5 && environmentTheme !== 'tunisia_steppe') {
     features.push({
       id: 'rock_1',
       type: 'rochedo',
@@ -254,6 +278,7 @@ export function createBattleState(
     terrain: territoryDef?.terrain ?? 'planicie',
     biome: territoryDef?.biome ?? 'mediterranean',
     treeStyle: territoryDef?.treeStyle ?? 'cypress',
+    environmentTheme: territoryDef?.environmentTheme,
     weather: context.weather,
     phase: 'deployment',
     paused: false,
@@ -261,7 +286,11 @@ export function createBattleState(
     elapsedTime: 0,
     fieldWidth: fieldW,
     fieldHeight: fieldH,
-    features: createTerrainFeatures(territoryDef?.terrain ?? 'planicie', context.seed),
+    features: createTerrainFeatures(
+      territoryDef?.terrain ?? 'planicie',
+      context.seed,
+      territoryDef?.environmentTheme,
+    ),
     playerCommanderSkill: bestPlayerSkill,
     enemyCommanderSkill: bestEnemySkill,
     playerCombatMod: diff.playerCombatMod,

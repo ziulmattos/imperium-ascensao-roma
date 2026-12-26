@@ -219,11 +219,23 @@ describe('Motor de Batalha Tática', () => {
   it('atribui bioma e vegetação corretos à batalha e dispara dardos (javelin) com auxiliares', () => {
     const camp = createInitialCampaignState('legado');
 
-    // Cartago -> árido / palmeiras
+    // Cartago -> árido / estepe tunisiense sem rios
     const atkCartago = moveArmyToTerritory(camp, 'army_rome_2', 'cartago');
     const bDesert = createBattleState(atkCartago.state, atkCartago.state.pendingBattle!);
     expect(bDesert.biome).toBe('arid');
     expect(bDesert.treeStyle).toBe('palm');
+    expect(bDesert.environmentTheme).toBe('tunisia_steppe');
+    expect(bDesert.features.some((f) => f.type === 'rio')).toBe(false);
+
+    // Egito -> delta do Nilo com rio contínuo e vaus
+    const campForEgito = structuredClone(camp);
+    campForEgito.armies.army_rome_2.territoryId = 'cartago';
+    campForEgito.armies.army_rome_2.movementPoints = 2;
+    const atkEgito = moveArmyToTerritory(campForEgito, 'army_rome_2', 'egito', true);
+    const bNile = createBattleState(atkEgito.state, atkEgito.state.pendingBattle!);
+    expect(bNile.environmentTheme).toBe('nile_delta');
+    expect(bNile.features.some((f) => f.type === 'rio')).toBe(true);
+    expect(bNile.features.some((f) => f.type === 'vau')).toBe(true);
 
     // Gália -> floresta / pinheiros
     const atkGalia = moveArmyToTerritory(camp, 'army_rome_1', 'galia', true);

@@ -1,5 +1,26 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.10.0] — 2026-12-26 — Diversificação Completa dos Cenários de Batalha (9 Cenários Regionais, Rios Contínuos e Marcos Históricos)
+### 9 Mapas Topográficos Regionais Pintados (`scripts/build-battle-terrains.py`, `public/assets/images/terrains/*.webp`)
+- **8/8 batalhas históricas agora possuem cenários visualmente únicos** (mais o nono tema `northern_forest` para Gália, Britânia e Germânia na campanha), sintetizados em `1600×900` WebP (`85–160 KB` cada, `1,2 MB` total) sem espelhamento simétrico, com relevo sombreado direcional NW→SE:
+  - `tuscan_lakeshore` (**Lago Trasimeno**): colinas arborizadas etruscas, estrada romana de pedra e margem nevoenta do lago.
+  - `apulia_plains` (**Canas / Roma**): mosaico agrícola dourado de trigo com sulcos, solo lavrado terracota e rio Áufido ao norte.
+  - `tunisia_steppe` (**Zama / Cartago / Judeia**): estepe árida ocre-avermelhada sem água e sem verde exuberante (sem rio na campanha).
+  - `nile_delta` (**Nilo / Egito / Mesopotâmia**): contraste oposto a Zama — vale esmeralda orgânico cercado por dunas douradas, silte escuro e canais de irrigação.
+  - `greek_highlands` (**Cinoscéfalos / Grécia**): cristas diagonais de calcário cinza-prata ("Cabeças de Cão").
+  - `anatolia_valley` (**Magnésia / Ásia Menor / Síria**): planície úmida sob tempestade com lama e poças discretas em ardósia.
+  - `macedon_foothills` (**Pidna / Macedônia / Hispânia / Dácia**): colinas douradas e cascalho avermelhado.
+  - `gallic_siege` (**Alésia**): planalto musgoso sob chuva com terraplanagens curvas de cerco romano.
+  - `northern_forest` (**Gália / Britânia / Germânia**): clareira florestal primordial com urze e trilhas úmidas.
+
+### Novo Motor Cenográfico (`battleEnvironmentRenderer.ts`, `BootScene.ts`, `BattleScene.ts`, UI e Dados)
+- **Atlas procedural `battle_env_props` (`1024×512`, 17 sprites)**: vegetação regional refinada (palmeira, oliveira, cipreste, pinheiro, carvalho, acácia espinhosa de Zama, papiro do Nilo, juncos e arbustos secos) e marcos arquitetônicos posicionados estritamente no perímetro fora das faixas de combate/desdobramento (obelisco dourado, ruínas ptolomaicas, colunas dóricas, paliçadas e torres de cerco romanas, menires celtas, tendas de campanha e feixes de trigo).
+- **Rios contínuos sinuosos, vaus realistas e relevo 2.5D**: substituição das pílulas azuis desconectadas por fita fluvial contínua alinhada 100% à colisão de `rio`/`vau` com corrente animada curva, bancos rasos de cascalho com estacas de madeira, colinas esculpidas de 24 vértices e rochedos isométricos facetados.
+- **Integração completa**: novo tipo `BattleEnvironmentThemeId` em `types.ts`, temas em `historicalBattles.json` e `territories.json`, regras regionais em `battleEngine.ts`, nomes em `pt-BR.ts`, banners e subtítulos em `HistoricalBattlesScreen.tsx` / `BattleHUD.tsx` e rio contínuo em `BattleMinimap.tsx`.
+
+### Verificações
+- `npx tsc --noEmit`: 0 erros • Vitest: **8/8 arquivos, 43/43 testes passando** (incluindo unicidade dos 8 cenários e Cartago sem rio vs. Egito com rio e vaus) • Build limpo (`dist/assets/images/terrains/` `1.2M`) • Varredura de emojis: `0` ocorrências • QA visual (`00_terrains_contact_sheet.png`, `cenarios_zama_vs_nilo.png`, `cenarios_8_batalhas_grade.png`, `sc_01`–`sc_10` incluindo `3440×1440` com `overflowX: false`, zero erros de console/página/HTTP) • Playwright E2E: **2/2 passando em 2.6m** (campanha `2.2m` + batalhas históricas `25.6s`).
+
 ## [0.9.5] — 2026-12-26 — Exércitos Rivais em Arte Cultural Total War HD
 ### 12 Novas Pranchas Nativas dos Povos Rivais (`scripts/build-hd-unit-atlas.py`, `public/assets/sprites/hd_units_atlas.webp`, `hd_units_atlas.json`)
 - **Total de 16 pranchas mestras nativas rivais** (4 da `v0.9.0` + 12 novas na `v0.9.5`), mantendo o atlas único WebP **`2048×1604`** (`728,2 KB`, **`124` quadros**, zero halos verdes e zero avisos de recorte):

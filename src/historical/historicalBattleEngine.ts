@@ -100,6 +100,7 @@ export function createHistoricalBattleState(
     terrain: def.terrain,
     biome: def.biome,
     treeStyle: def.treeStyle,
+    environmentTheme: def.environmentTheme,
     weather: def.weather,
     phase: 'deployment',
     paused: false,

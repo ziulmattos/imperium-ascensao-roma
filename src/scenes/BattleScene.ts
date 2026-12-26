@@ -20,6 +20,13 @@ import {
   getUnitFrameSize,
   type PoseId,
 } from './art/battleSpriteFactory';
+import {
+  BATTLE_THEME_META,
+  drawBattleEnvironmentBase,
+  drawRiverCurrentAnimation,
+  resolveBattleEnvironmentTheme,
+  spawnBattleEnvironmentProps,
+} from './art/battleEnvironmentRenderer';
 import type { BattleState, BattleUnit, Vec2 } from '@/core/types';
 
 export const battleCameraViewRef = {
@@ -70,6 +77,7 @@ export class BattleScene extends Phaser.Scene {
   private terrainLabels: Phaser.GameObjects.Text[] = [];
   private unitSoldierOffsets = new Map<string, Vec2[]>();
   private treeRefs: TreeSpriteRef[] = [];
+  private staticProps: Phaser.GameObjects.Image[] = [];
   private clouds: Array<{ img: Phaser.GameObjects.Image; speed: number }> = [];
   private mistBanks: Array<{ img: Phaser.GameObjects.Image; speed: number; baseAlpha: number }> = [];
   private rainDrops: Array<{ x: number; y: number; len: number; speed: number }> = [];
@@ -113,6 +121,7 @@ export class BattleScene extends Phaser.Scene {
     this.mistBanks = [];
     this.rainDrops = [];
     this.treeRefs = [];
+    this.staticProps = [];
     this.terrainLabels = [];
     this.unitSoldierOffsets.clear();
     this.vfxPool = [];
@@ -134,13 +143,13 @@ export class BattleScene extends Phaser.Scene {
     const fw = battle?.fieldWidth ?? 1600;
     const fh = battle?.fieldHeight ?? 960;
     const biome = battle?.biome ?? 'mediterranean';
+    const envTheme = resolveBattleEnvironmentTheme(battle);
+    const themeMeta = BATTLE_THEME_META[envTheme];
 
-    this.cameras.main.setBackgroundColor(
-      biome === 'arid' ? '#5A4426' : biome === 'forest' ? '#22281B' : '#2B261E',
-    );
+    this.cameras.main.setBackgroundColor(themeMeta.bgColor);
 
-    // 1. Terreno panorâmico pintado à mão condizente com o bioma da província
-    const terrainKey =
+    // 1. Terreno panorâmico regional pintado (9 cenários distintos) com fallback legado
+    const legacyKey =
       biome === 'arid' && this.textures.exists('battle_terrain_desert')
         ? 'battle_terrain_desert'
         : biome === 'forest' || battle?.terrain === 'floresta'
@@ -148,6 +157,9 @@ export class BattleScene extends Phaser.Scene {
           : battle?.terrain === 'colina'
             ? 'battle_terrain_hills'
             : 'battle_terrain_plains';
+    const terrainKey = this.textures.exists(themeMeta.textureKey)
+      ? themeMeta.textureKey
+      : legacyKey;
 
     if (this.textures.exists(terrainKey)) {
       const bg = this.add.image(fw / 2, fh / 2, terrainKey);
@@ -155,11 +167,11 @@ export class BattleScene extends Phaser.Scene {
       bg.setDepth(0);
     } else {
       const fb = this.add.graphics().setDepth(0);
-      fb.fillStyle(biome === 'arid' ? 0xb5945a : biome === 'forest' ? 0x4c5936 : 0x6e6e3f, 1);
+      fb.fillStyle(hexToNum(themeMeta.bgColor), 1);
       fb.fillRect(-900, -490, fw + 1800, fh + 980);
     }
 
-    // 2. Feições topográficas estáticas (estrada, colinas, rios, vau, rochedos e moldura)
+    // 2. Feições topográficas estáticas (estrada, colinas, rio contínuo, vau, rochedos e moldura)
     this.terrainGraphics = this.add.graphics().setDepth(1);
     this.riverAnimGraphics = this.add.graphics().setDepth(2);
 
@@ -173,10 +185,17 @@ export class BattleScene extends Phaser.Scene {
     // 4. Seleção, alcance de disparo, linhas de ordem, destino e barras de efetivo/moral
     this.overlayGraphics = this.add.graphics().setDepth(4);
 
-    // 5. Árvores específicas do bioma (palmeiras, oliveiras, ciprestes, pinheiros, carvalhos)
+    // 5. Terreno esculpido, rio contínuo e marcos arquitetônicos/botânicos regionais
     if (battle) {
-      this.drawBattlefieldBase(battle);
-      this.spawnBattleTrees(battle);
+      drawBattleEnvironmentBase(
+        battle,
+        envTheme,
+        this.terrainGraphics,
+        (x, y, text) => this.addTerrainLabel(x, y, text),
+      );
+      const spawned = spawnBattleEnvironmentProps(this, battle, envTheme);
+      this.treeRefs = spawned.swayingProps;
+      this.staticProps = spawned.staticProps;
     }
 
     // 5.5. Sombras de contato suaves direcionais sob cada soldado HD
@@ -194,7 +213,7 @@ export class BattleScene extends Phaser.Scene {
     for (let i = 0; i < 4; i++) {
       const img = this.add.image((i * 460) % fw, 140 + i * 200, 'cloud_shadow_soft');
       img.setScale(2.2);
-      img.setAlpha(biome === 'arid' ? 0.18 : 0.30);
+      img.setAlpha(themeMeta.cloudAlpha);
       img.setDepth(9);
       this.clouds.push({ img, speed: 20 + i * 6 });
     }
@@ -231,6 +250,10 @@ export class BattleScene extends Phaser.Scene {
       this.scale.off('resize', this.resizeHandler);
       for (const lbl of this.terrainLabels) lbl.destroy();
       this.terrainLabels = [];
+      for (const sp of this.staticProps) sp.destroy();
+      this.staticProps = [];
+      for (const tr of this.treeRefs) tr.sprite.destroy();
+      this.treeRefs = [];
       for (const spr of this.unitSpritePool) spr.destroy();
       this.unitSpritePool = [];
       this.unitSoldierOffsets.clear();
@@ -255,92 +278,6 @@ export class BattleScene extends Phaser.Scene {
     cam.centerOn(fw / 2, fh / 2 + 44 / zoom);
   }
 
-  private drawBattlefieldBase(battle: BattleState): void {
-    const fw = battle.fieldWidth;
-    const fh = battle.fieldHeight;
-    const biome = battle.biome ?? 'mediterranean';
-    const tg = this.terrainGraphics;
-    tg.clear();
-
-    // Moldura topográfica discreta da zona de combate
-    tg.lineStyle(3, biome === 'arid' ? 0xe0ba62 : 0xc9a227, 0.34);
-    tg.strokeRect(0, 0, fw, fh);
-    tg.lineStyle(1, 0x3b2814, 0.48);
-    tg.strokeRect(-4, -4, fw + 8, fh + 8);
-
-    // Estrada / trilha de terra sutil cruzando a arena
-    tg.lineStyle(22, biome === 'arid' ? 0xd9b87a : biome === 'forest' ? 0x6b5b42 : 0xb39c6d, 0.14);
-    tg.beginPath();
-    tg.moveTo(-80, fh * 0.52);
-    tg.lineTo(fw * 0.32, fh * 0.48);
-    tg.lineTo(fw * 0.50, fh * 0.505);
-    tg.lineTo(fw * 0.72, fh * 0.46);
-    tg.lineTo(fw + 80, fh * 0.51);
-    tg.strokePath();
-
-    // Pequenas manchas orgânicas e pedriscos de superfície
-    const speckColor = biome === 'arid' ? 0x8f6b3a : biome === 'forest' ? 0x2f3b21 : 0x5c5339;
-    for (let i = 0; i < 48; i++) {
-      const sx = ((i * 337 + 91) % (fw - 80)) + 40;
-      const sy = ((i * 211 + 63) % (fh - 160)) + 60;
-      tg.fillStyle(speckColor, 0.11 + (i % 3) * 0.04);
-      tg.fillEllipse(sx, sy, 14 + (i % 5) * 5, 7 + (i % 3) * 3);
-    }
-
-    // Feições de terreno naturais estilizadas pelo bioma
-    for (const f of battle.features) {
-      if (f.type === 'colina') {
-        const hi = biome === 'arid' ? 0xecd19a : biome === 'forest' ? 0xa3ad76 : 0xe6d4a0;
-        const mid = biome === 'arid' ? 0xd1ad6d : biome === 'forest' ? 0x88945e : 0xcab47c;
-        tg.fillStyle(0x3a2e1a, 0.14);
-        tg.fillEllipse(f.x + 16, f.y + 18, f.radiusX * 1.95, f.radiusY * 1.85);
-        tg.fillStyle(mid, 0.18);
-        tg.fillEllipse(f.x - 4, f.y - 4, f.radiusX * 1.75, f.radiusY * 1.62);
-        tg.fillStyle(hi, 0.16);
-        tg.fillEllipse(f.x - 10, f.y - 8, f.radiusX * 1.18, f.radiusY * 1.05);
-        tg.lineStyle(1.4, hi, 0.24);
-        tg.strokeEllipse(f.x - 8, f.y - 6, f.radiusX * 1.38, f.radiusY * 1.24);
-
-        this.addTerrainLabel(f.x, f.y - f.radiusY * 0.58, 'COLINA +20%');
-      } else if (f.type === 'floresta') {
-        const labelY = f.y < 240 ? f.y + f.radiusY + 12 : f.y - f.radiusY - 34;
-        this.addTerrainLabel(f.x, labelY, 'FLORESTA');
-      } else if (f.type === 'rio') {
-        const bank = biome === 'arid' ? 0x6f8446 : 0x3a4d2c;
-        const sandEdge = biome === 'arid' ? 0xb59560 : 0x5c5338;
-        const deepWater = biome === 'arid' ? 0x1b6d7c : 0x1e4e6e;
-        const shallowWater = biome === 'arid' ? 0x3da2b0 : 0x3b7da6;
-        tg.fillStyle(sandEdge, 0.34);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 3.1, f.radiusY * 2.22);
-        tg.fillStyle(bank, 0.50);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 2.55, f.radiusY * 2.12);
-        tg.fillStyle(deepWater, 0.88);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 1.95, f.radiusY * 2.02);
-        tg.fillStyle(shallowWater, 0.58);
-        tg.fillEllipse(f.x - 3, f.y, f.radiusX * 1.28, f.radiusY * 1.9);
-      } else if (f.type === 'vau') {
-        tg.fillStyle(biome === 'arid' ? 0xc2a16b : 0x9a8960, 0.9);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 2.1, f.radiusY * 1.55);
-        tg.lineStyle(2, 0xe8d9ae, 0.62);
-        tg.strokeEllipse(f.x, f.y, f.radiusX * 1.85, f.radiusY * 1.3);
-        tg.fillStyle(biome === 'arid' ? 0xd9c79e : 0xbdb095, 0.88);
-        for (let i = -2; i <= 2; i++) {
-          tg.fillEllipse(f.x + i * 16, f.y + (i % 2) * 10, 12, 7);
-        }
-        this.addTerrainLabel(f.x, f.y - f.radiusY * 0.65, 'VAU');
-      } else if (f.type === 'rochedo') {
-        const rockBase = biome === 'arid' ? 0x9c7b52 : biome === 'forest' ? 0x5c605a : 0x7a7266;
-        const rockHi = biome === 'arid' ? 0xc9ab7e : biome === 'forest' ? 0x878c82 : 0xa89f90;
-        tg.fillStyle(0x1d1812, 0.44);
-        tg.fillEllipse(f.x + 8, f.y + 9, f.radiusX * 2.1, f.radiusY * 1.7);
-        tg.fillStyle(rockBase, 1);
-        tg.fillEllipse(f.x, f.y, f.radiusX * 1.75, f.radiusY * 1.45);
-        tg.fillStyle(rockHi, 0.88);
-        tg.fillEllipse(f.x - 8, f.y - 6, f.radiusX * 1.05, f.radiusY * 0.78);
-      }
-    }
-  }
-
   private addTerrainLabel(x: number, y: number, text: string): void {
     const lbl = this.add
       .text(x, y, text, {
@@ -355,62 +292,6 @@ export class BattleScene extends Phaser.Scene {
       .setAlpha(0.55)
       .setDepth(4);
     this.terrainLabels.push(lbl);
-  }
-
-  private spawnBattleTrees(battle: BattleState): void {
-    const biome = battle.biome ?? 'mediterranean';
-    const offsets = [
-      [-0.55, -0.35],
-      [0.48, -0.38],
-      [-0.45, 0.32],
-      [0.52, 0.28],
-      [0.02, -0.45],
-      [-0.18, 0.08],
-      [0.24, 0.05],
-      [0.0, 0.42],
-      [-0.72, 0.02],
-      [0.74, -0.04],
-    ] as const;
-
-    const palette: Array<'cypress' | 'pine' | 'oak' | 'olive' | 'palm'> =
-      biome === 'arid'
-        ? ['palm', 'palm', 'olive', 'palm']
-        : biome === 'mediterranean'
-          ? ['cypress', 'olive', 'cypress', 'olive']
-          : ['pine', 'oak', 'pine', 'oak'];
-
-    for (const f of battle.features) {
-      if (f.type !== 'floresta') continue;
-      offsets.forEach(([ox, oy], idx) => {
-        const tx = f.x + ox * f.radiusX * 0.92;
-        const ty = f.y + oy * f.radiusY * 0.92;
-        const kind = palette[idx % palette.length];
-        const img = this.add.image(tx, ty, BATTLE_ATLAS_KEY, `battle_tree_${kind}`);
-        img.setOrigin(0.5, 0.84);
-        img.setScale(0.68 + (idx % 3) * 0.14);
-        img.setDepth(5);
-        this.treeRefs.push({ sprite: img, phase: tx * 0.03 + ty * 0.02 });
-      });
-    }
-
-    // No bioma árido, palmeiras discretas ao lado do vau/rio criam um oásis vivo
-    if (biome === 'arid') {
-      for (const f of battle.features) {
-        if (f.type === 'vau') {
-          for (const [ox, oy] of [
-            [-64, -52],
-            [68, -46],
-            [-60, 56],
-          ] as const) {
-            const img = this.add.image(f.x + ox, f.y + oy, BATTLE_ATLAS_KEY, 'battle_tree_palm');
-            img.setOrigin(0.5, 0.86);
-            img.setScale(0.76);
-            img.setDepth(5);
-            this.treeRefs.push({ sprite: img, phase: ox * 0.05 });
-          }
-        }
-      }
-    }
   }
 
   private setupInputs(): void {
@@ -785,7 +666,9 @@ export class BattleScene extends Phaser.Scene {
     dt: number,
   ): void {
     const biome = battle.biome ?? 'mediterranean';
-    const dustKind: 'dust' | 'dust_sand' = biome === 'arid' ? 'dust_sand' : 'dust';
+    const envTheme = resolveBattleEnvironmentTheme(battle);
+    const themeMeta = BATTLE_THEME_META[envTheme];
+    const dustKind: 'dust' | 'dust_sand' = themeMeta.dustKind;
     const og = this.overlayGraphics;
     const bg = this.barGraphics;
     const rg = this.riverAnimGraphics;
@@ -805,18 +688,8 @@ export class BattleScene extends Phaser.Scene {
     const labelAlpha = battle.phase === 'deployment' ? 0.56 : 0.26;
     for (const tl of this.terrainLabels) tl.setAlpha(labelAlpha);
 
-    // Corrente animada nos rios
-    rg.lineStyle(2, biome === 'arid' ? 0xcff4f7 : 0xbfe4f7, 0.38);
-    for (const f of battle.features) {
-      if (f.type !== 'rio') continue;
-      for (let i = 0; i < 6; i++) {
-        const oy = -f.radiusY + ((i * 68 + this.animTime * 42) % (f.radiusY * 2));
-        rg.beginPath();
-        rg.moveTo(f.x - 10, f.y + oy);
-        rg.lineTo(f.x + 8, f.y + oy + 18);
-        rg.strokePath();
-      }
-    }
+    // Corrente animada contínua acompanhando a curva orgânica do rio
+    drawRiverCurrentAnimation(rg, battle, envTheme, this.animTime);
 
     // Zona de posicionamento pré-batalha + Setas Táticas da Mesa de Guerra
     if (battle.phase === 'deployment') {
@@ -1684,10 +1557,8 @@ export class BattleScene extends Phaser.Scene {
       lo.fillStyle(0xe6dfd0, 0.14);
       lo.fillRect(0, 0, this.scale.width, this.scale.height);
     } else if (atmosphere) {
-      const sunTint = biome === 'arid' ? 0xffd996 : biome === 'forest' ? 0xdce8f2 : 0xffe5ae;
-      const baseAlpha = biome === 'arid' ? 0.055 : biome === 'forest' ? 0.025 : 0.035;
-      const sunPulse = baseAlpha + Math.sin(this.animTime * 0.5) * 0.012;
-      lo.fillStyle(sunTint, sunPulse);
+      const sunPulse = themeMeta.sunAlpha + Math.sin(this.animTime * 0.5) * 0.012;
+      lo.fillStyle(themeMeta.sunTint, sunPulse);
       lo.fillRect(0, 0, this.scale.width, this.scale.height);
     }
   }

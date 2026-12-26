@@ -120,6 +120,13 @@
 - [x] Recompilar `public/assets/sprites/hd_units_atlas.webp` (`2048×1604`, `728,2 KB`, `124` quadros) e ajustar escala da falange helenística (`0.36` para Macedônia, Selêucidas e Egito) em `src/scenes/art/battleSpriteFactory.ts`
 - [x] Gerar catálogo visual e capturas ao vivo (`exercitos_rivais.md`, `exercitos_rivais_catalogo.png`, Zama, Alésia, Pidna, Magnésia, Nilo e `1280×712`), validar `tsc` (0 erros), Vitest (`43/43`), build, emojis (`0`), Playwright E2E (`2/2` em `2.5m`) e deploy no GitHub Pages
 
+### Diversificação Completa dos Cenários de Batalha (`v0.10.0`)
+- [x] Criar `scripts/build-battle-terrains.py` e sintetizar 9 mapas WebP `1600×900` não simétricos (`public/assets/images/terrains/terrain_*.webp`, `1,2 MB` total) incluindo `tunisia_steppe` (árida, sem rio) vs. `nile_delta` (vale esmeralda, dunas douradas, canais)
+- [x] Adicionar `BattleEnvironmentThemeId` em `types.ts`, mapear 8/8 temas únicos em `historicalBattles.json` e 14/14 em `territories.json`, adaptar `battleEngine.ts`, `historicalBattleEngine.ts` e `pt-BR.ts`
+- [x] Criar `src/scenes/art/battleEnvironmentRenderer.ts` (atlas `battle_env_props` com 17 sprites botânicos/arquitetônicos, rios contínuos sinuosos, vaus com estacas, colinas 2.5D, rochedos facetados e marcos de perímetro) e integrar em `BootScene.ts` e `BattleScene.ts`
+- [x] Atualizar `HistoricalBattlesScreen.tsx`, `BattleHUD.tsx` e `BattleMinimap.tsx` com banners regionais, nomes localizados e rio contínuo no minimapa
+- [x] Expandir testes em `historicalBattles.test.ts` e `battle.test.ts`, gerar `cenarios_batalha.md`, inspecionar todas as 8 batalhas + `3440×1440`, validar `tsc`, Vitest (`43/43`), build, emojis (`0`), Playwright E2E (`2/2` em `2.6m`) e deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas
