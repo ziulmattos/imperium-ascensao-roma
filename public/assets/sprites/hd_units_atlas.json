@@ -240,9 +240,129 @@
         "h": 172
       }
     },
-    "hd_carthage_lanceiros_fight": {
+    "hd_egypt_lanceiros_fight": {
       "frame": {
         "x": 128,
+        "y": 176,
+        "w": 164,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 164,
+        "h": 168
+      }
+    },
+    "hd_egypt_lanceiros_march": {
+      "frame": {
+        "x": 294,
+        "y": 176,
+        "w": 164,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 164,
+        "h": 168
+      }
+    },
+    "hd_macedon_lanceiros_fight": {
+      "frame": {
+        "x": 460,
+        "y": 176,
+        "w": 164,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 164,
+        "h": 168
+      }
+    },
+    "hd_macedon_lanceiros_march": {
+      "frame": {
+        "x": 626,
+        "y": 176,
+        "w": 164,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 164,
+        "h": 168
+      }
+    },
+    "hd_seleucid_lanceiros_fight": {
+      "frame": {
+        "x": 792,
+        "y": 176,
+        "w": 164,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 164,
+        "h": 168
+      }
+    },
+    "hd_seleucid_lanceiros_march": {
+      "frame": {
+        "x": 958,
+        "y": 176,
+        "w": 164,
+        "h": 168
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 168
+      },
+      "sourceSize": {
+        "w": 164,
+        "h": 168
+      }
+    },
+    "hd_carthage_lanceiros_fight": {
+      "frame": {
+        "x": 1124,
         "y": 176,
         "w": 148,
         "h": 156
@@ -262,47 +382,7 @@
     },
     "hd_carthage_lanceiros_march": {
       "frame": {
-        "x": 278,
-        "y": 176,
-        "w": 148,
-        "h": 156
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 148,
-        "h": 156
-      },
-      "sourceSize": {
-        "w": 148,
-        "h": 156
-      }
-    },
-    "hd_egypt_lanceiros_fight": {
-      "frame": {
-        "x": 428,
-        "y": 176,
-        "w": 148,
-        "h": 156
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 148,
-        "h": 156
-      },
-      "sourceSize": {
-        "w": 148,
-        "h": 156
-      }
-    },
-    "hd_egypt_lanceiros_march": {
-      "frame": {
-        "x": 578,
+        "x": 1274,
         "y": 176,
         "w": 148,
         "h": 156
@@ -322,7 +402,7 @@
     },
     "hd_gaul_lanceiros_fight": {
       "frame": {
-        "x": 728,
+        "x": 1424,
         "y": 176,
         "w": 148,
         "h": 156
@@ -342,47 +422,7 @@
     },
     "hd_gaul_lanceiros_march": {
       "frame": {
-        "x": 878,
-        "y": 176,
-        "w": 148,
-        "h": 156
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 148,
-        "h": 156
-      },
-      "sourceSize": {
-        "w": 148,
-        "h": 156
-      }
-    },
-    "hd_macedon_lanceiros_fight": {
-      "frame": {
-        "x": 1028,
-        "y": 176,
-        "w": 148,
-        "h": 156
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 148,
-        "h": 156
-      },
-      "sourceSize": {
-        "w": 148,
-        "h": 156
-      }
-    },
-    "hd_macedon_lanceiros_march": {
-      "frame": {
-        "x": 1178,
+        "x": 1574,
         "y": 176,
         "w": 148,
         "h": 156
@@ -402,7 +442,7 @@
     },
     "hd_rome_lanceiros_fight": {
       "frame": {
-        "x": 1328,
+        "x": 1724,
         "y": 176,
         "w": 148,
         "h": 156
@@ -422,47 +462,7 @@
     },
     "hd_rome_lanceiros_march": {
       "frame": {
-        "x": 1478,
-        "y": 176,
-        "w": 148,
-        "h": 156
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 148,
-        "h": 156
-      },
-      "sourceSize": {
-        "w": 148,
-        "h": 156
-      }
-    },
-    "hd_seleucid_lanceiros_fight": {
-      "frame": {
-        "x": 1628,
-        "y": 176,
-        "w": 148,
-        "h": 156
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 148,
-        "h": 156
-      },
-      "sourceSize": {
-        "w": 148,
-        "h": 156
-      }
-    },
-    "hd_seleucid_lanceiros_march": {
-      "frame": {
-        "x": 1778,
+        "x": 1874,
         "y": 176,
         "w": 148,
         "h": 156

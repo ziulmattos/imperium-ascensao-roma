@@ -1,5 +1,19 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [0.9.5] — 2026-12-26 — Exércitos Rivais em Arte Cultural Total War HD
+### 12 Novas Pranchas Nativas dos Povos Rivais (`scripts/build-hd-unit-atlas.py`, `public/assets/sprites/hd_units_atlas.webp`, `hd_units_atlas.json`)
+- **Total de 16 pranchas mestras nativas rivais** (4 da `v0.9.0` + 12 novas na `v0.9.5`), mantendo o atlas único WebP **`2048×1604`** (`728,2 KB`, **`124` quadros**, zero halos verdes e zero avisos de recorte):
+  - **Elites orientais e falanges (Wave 1)**: *Companheiros Reais* da Macedônia (cavalo negro-carvão, manto púrpura real, lança *xyston*), *Catafractários Reais* Selêucidas (barda lamelar aço-bronze da cabeça aos cascos e *kontos*) e *Falange de Sarissas* macedônia (*pelta* com Sol de Vergina).
+  - **Estandartes e comandantes culturais próprios (Wave 2)**: Cartago (**Sinal de Tanit** e oficial com *falcata*), Gália (**Javali Celta** em bronze e chefe alado com torque dourado), Macedônia (**Sol de Vergina** em *vexillum* púrpura e estrategista com *kopis*), Egito Ptolomaico (**Falcão de Hórus** e comandante com elmo de cobra e *khopesh*) e Império Selêucida (**Âncora Imperial** e estrategista de elmo ático prateado).
+  - **Infantaria e cavalaria culturais de linha (Wave 3)**: *Infantaria Celta* e *Cavalaria Nobre Celta* (calça xadrez, cota de malha e escudos *La Tène*), *Infantaria Líbia* (*thorakitai* com *thureos* azul-cobalto), *Infantaria Ptolomaica* (*shendyt* branco e escudo arqueado turquesa-ouro) e *Cavalaria Númida* (dardos em galope leve).
+- **Refinamentos de pipeline e escala (`build-hd-unit-atlas.py`, `battleSpriteFactory.ts`)**:
+  - Novos conversores HSV preservando pele/metal/madeira (`recolor_blue_to_faction`, `recolor_purple_to_faction`, suavização sem manchas em `recolor_sacred_to_punic_spearmen`, `derive_hellenistic_cavalry`, `tint_gaul_variant` protegendo elmos de bronze e realce terracota/turquesa nas mantas dos elefantes).
+  - Escala de falange elevada (`0.36`, quadro `phalangite: 164×168`) para Macedônia, Selêucidas (*Escudos de Prata*) e Egito Ptolomaico (*Falange do Nilo*).
+  - **Nota transparente**: a onda opcional 4 (`hd_eastern_archers` e `hd_mediterranean_skirmisher`) atingiu o limite temporário de cota de geração de imagens; portanto, `arqueiros` rivais (e `maquinas_cerco`) permanecem como sprites HD recoloridos por facção, enquanto `infantaria_leve` e `auxiliares` utilizam variantes tonais das silhuetas culturais de cada povo.
+
+### Verificações
+- `npx tsc --noEmit`: 0 erros • Vitest: **8/8 arquivos, 43/43 testes passando** • Build de produção limpo (`hd_units_atlas.webp` `729 KB` + `.json` `44 KB`) • Varredura de emojis: `0` ocorrências • QA visual (`00_cutout_contact_sheet_v2.png`, `exercitos_rivais_catalogo.png`, **Zama**, **Alésia**, **Pidna**, **Magnésia**, **Nilo** e `1280×712` com `overflowX: false`, zero erros de console/página/HTTP) • Playwright E2E: **2/2 passando em 2.5m** (campanha `2.1m` + batalhas históricas `23.2s`).
+
 ## [0.9.0] — 2026-12-25 — Elevação Gráfica Total War HD dos Soldados e Unidades de Batalha
 ### Miniaturas Históricas Pintadas em Alta Definição (`scripts/build-hd-unit-atlas.py`, `public/assets/sprites/hd_units_atlas.webp`, `hd_units_atlas.json`)
 - **Atlas único WebP `2048×1604` (`708 KB`, 124 quadros, zero halos verdes)** empacotando miniaturas realistas no estilo *Total War: Rome II* com ângulo isométrico 3/4, iluminação solar superior esquerda e recorte alfa via BFS exterior + *despill* + segmentação por componentes conectados 2D (preservando lanças, arcos, cordas e a pedra do onagro):

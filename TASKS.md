@@ -114,6 +114,12 @@
 - [x] Integrar `hd_units_atlas` em `BootScene.ts`, `battleSpriteFactory.ts`, `units.json` (apenas `visualSoldiers`) e `BattleScene.ts` (`unitSpritePool`, `shadowGraphics`, animação cinética e `fallenStampImg`)
 - [x] Atualizar `soldados_romanos.md`, inspecionar Zama/Pidna/Nilo/`1280×712`, validar `tsc`, Vitest (`43/43`), build, emojis (`0`), E2E Playwright e deploy no GitHub Pages
 
+### Exércitos Rivais em Arte Cultural Total War HD (`v0.9.5`)
+- [x] Gerar 12 novas pranchas nativas rivais sobre fundo `#00FF00` (Waves 1–3: *Companheiros Reais*, *Catafractários*, *Falange de Sarissas*, estandartes e oficiais das 5 civilizações, *Infantaria Celta*, *Cavalaria Celta*, *Infantaria Líbia*, *Infantaria Ptolomaica* e *Cavalaria Númida*)
+- [x] Atualizar `scripts/build-hd-unit-atlas.py` (`phalangite: 164×168`, `find_sheet_optional`, conversores HSV culturais, suavização do escudo púnico, proteção de elmos gauleses, realce de elefantes orientais e folha QA 5×8 `00_cutout_contact_sheet_v2.png`)
+- [x] Recompilar `public/assets/sprites/hd_units_atlas.webp` (`2048×1604`, `728,2 KB`, `124` quadros) e ajustar escala da falange helenística (`0.36` para Macedônia, Selêucidas e Egito) em `src/scenes/art/battleSpriteFactory.ts`
+- [x] Gerar catálogo visual e capturas ao vivo (`exercitos_rivais.md`, `exercitos_rivais_catalogo.png`, Zama, Alésia, Pidna, Magnésia, Nilo e `1280×712`), validar `tsc` (0 erros), Vitest (`43/43`), build, emojis (`0`), Playwright E2E (`2/2` em `2.5m`) e deploy no GitHub Pages
+
 ## Pós-MVP — Próximas Expansões (Fases 8 e 9)
 - [ ] Substituir os 7 ativos derivados HD (`v0.2.0`) por renders dedicados (*drop-in*) conforme prompts de `ART_ASSET_CATALOG.md`
 - [ ] Batalhas navais e administração de frotas

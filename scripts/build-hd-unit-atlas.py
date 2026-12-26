@@ -24,7 +24,7 @@ DEFAULT_SRC_DIR = pathlib.Path(
     "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/c22d3790-ed04-43d8-80d2-7716af2f08b5"
 )
 OUT_DIR = REPO_ROOT / "public" / "assets" / "sprites"
-QA_CONTACT_PATH = DEFAULT_SRC_DIR / "screenshots" / "totalwar_qa" / "00_cutout_contact_sheet.png"
+QA_CONTACT_PATH = DEFAULT_SRC_DIR / "screenshots" / "rivals_hd" / "00_cutout_contact_sheet_v2.png"
 
 ALL_FACTIONS = ["rome", "carthage", "gaul", "macedon", "egypt", "seleucid"]
 
@@ -35,6 +35,7 @@ FRAME_SIZES: Dict[str, Tuple[int, int]] = {
     "infantaria_pesada": (136, 156),
     "infantaria_leve": (136, 156),
     "lanceiros": (148, 156),
+    "phalangite": (164, 168),
     "batalhao_sagrado": (144, 156),
     "guerreiros_jurados": (140, 156),
     "arqueiros": (136, 156),
@@ -59,12 +60,25 @@ FACTION_CLOTH_TARGETS: Dict[str, Tuple[float, float, float]] = {
     "seleucid": (26.0, 0.95, 0.96),    # Bronze-amber
 }
 
+# Blue-base recolor targets (for Mediterranean cobalt-blue source sheets)
+BLUE_BASE_TARGETS: Dict[str, Tuple[float, float, float]] = {
+    "gaul": (110.0, 0.62, 0.80),
+    "macedon": (276.0, 0.88, 0.92),
+    "egypt": (186.0, 0.94, 0.98),
+    "seleucid": (22.0, 0.94, 0.95),
+}
+
 
 def find_sheet(src_dir: pathlib.Path, prefix: str) -> pathlib.Path:
     matches = sorted(src_dir.glob(f"{prefix}_*.jpg")) + sorted(src_dir.glob(f"{prefix}_*.png"))
     if not matches:
         raise FileNotFoundError(f"Missing generated sheet for prefix '{prefix}' in {src_dir}")
     return matches[-1]
+
+
+def find_sheet_optional(src_dir: pathlib.Path, prefix: str) -> Optional[pathlib.Path]:
+    matches = sorted(src_dir.glob(f"{prefix}_*.jpg")) + sorted(src_dir.glob(f"{prefix}_*.png"))
+    return matches[-1] if matches else None
 
 
 def avg_corner_color(px, w: int, h: int) -> Tuple[float, float, float]:
@@ -256,7 +270,49 @@ def slice_poses_cc(im: Image.Image, expected_count: int) -> List[Image.Image]:
             comp_id += 1
 
     if len(comps) < expected_count:
-        raise RuntimeError(f"Expected {expected_count} components, found {len(comps)}")
+        print(
+            f"  [WARN] Only {len(comps)} connected components found (expected {expected_count}); "
+            "using vertical-seam fallback splitter."
+        )
+        col_counts = [0] * w
+        for y in range(h):
+            for x in range(w):
+                if px[x, y][3] > 24:
+                    col_counts[x] += 1
+        seams = [0]
+        if expected_count == 2:
+            lo, hi = int(w * 0.25), int(w * 0.75)
+            seam = min(range(lo, hi), key=lambda x: col_counts[x])
+            seams.append(seam)
+        elif expected_count == 3:
+            for k in (1, 2):
+                center = w * (k / 3.0)
+                lo = max(seams[-1] + 20, int(center - w * 0.16))
+                hi = min(w - 20, int(center + w * 0.16))
+                seam = min(range(lo, hi), key=lambda x: col_counts[x])
+                seams.append(seam)
+        else:
+            for k in range(1, expected_count):
+                center = w * (k / expected_count)
+                lo = max(seams[-1] + 20, int(center - w * 0.12))
+                hi = min(w - 20, int(center + w * 0.12))
+                seam = min(range(lo, hi), key=lambda x: col_counts[x])
+                seams.append(seam)
+        seams.append(w)
+
+        out_imgs: List[Image.Image] = []
+        for idx in range(expected_count):
+            sx0, sx1 = seams[idx], seams[idx + 1]
+            sub_raw = im.crop((sx0, 0, sx1, h))
+            bbox = sub_raw.getbbox()
+            if bbox is None:
+                raise RuntimeError(f"Empty vertical-seam slice {idx} for {sx0}..{sx1}")
+            bx0 = max(0, bbox[0] - 2)
+            by0 = max(0, bbox[1] - 2)
+            bx1 = min(sub_raw.width, bbox[2] + 2)
+            by1 = min(sub_raw.height, bbox[3] + 2)
+            out_imgs.append(sub_raw.crop((bx0, by0, bx1, by1)))
+        return out_imgs
 
     # Largest `expected_count` components are the main figures, sorted left -> right
     comps_by_area = sorted(comps, key=lambda c: c[1], reverse=True)
@@ -350,13 +406,18 @@ def recolor_crimson_to_faction(im: Image.Image, faction_id: str) -> Image.Image:
 def recolor_carthage_elephant(im: Image.Image, faction_id: str) -> Image.Image:
     if faction_id == "carthage":
         return im
-    t_hue, s_scale, v_scale = FACTION_CLOTH_TARGETS[faction_id]
+    if faction_id == "seleucid":
+        t_hue, s_scale, v_scale = (18.0, 1.25, 1.18)
+    elif faction_id == "egypt":
+        t_hue, s_scale, v_scale = (186.0, 1.08, 1.08)
+    else:
+        t_hue, s_scale, v_scale = FACTION_CLOTH_TARGETS[faction_id]
     th = t_hue / 360.0
 
     def fn(r: int, g: int, b: int, a: int) -> Tuple[int, int, int, int]:
         hv, sv, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
         h_deg = hv * 360.0
-        if 185.0 <= h_deg <= 240.0 and sv > 0.22 and vv > 0.12:
+        if 182.0 <= h_deg <= 242.0 and sv > 0.20 and vv > 0.10:
             nr, ng, nb = colorsys.hsv_to_rgb(th, min(1.0, sv * s_scale), min(1.0, vv * v_scale))
             return (int(nr * 255), int(ng * 255), int(nb * 255), a)
         return (r, g, b, a)
@@ -432,6 +493,139 @@ def derive_hellenistic_phalangite(sacred_band: Image.Image, faction_id: str) -> 
         return (r, g, b, a)
 
     return transform_pixels(sacred_band, fn)
+
+
+def recolor_blue_to_faction(
+    im: Image.Image,
+    faction_id: str,
+    hue_override: Optional[float] = None,
+    sat_scale_override: Optional[float] = None,
+    val_scale_override: Optional[float] = None,
+) -> Image.Image:
+    """Recolor Mediterranean cobalt-blue cloth/shields/plumes to rival faction colors."""
+    if faction_id == "carthage" and hue_override is None and sat_scale_override is None and val_scale_override is None:
+        return im
+    base_h, base_s, base_v = BLUE_BASE_TARGETS.get(faction_id, (206.0, 1.0, 1.0))
+    t_hue = hue_override if hue_override is not None else base_h
+    s_scale = sat_scale_override if sat_scale_override is not None else base_s
+    v_scale = val_scale_override if val_scale_override is not None else base_v
+    th = t_hue / 360.0
+
+    def fn(r: int, g: int, b: int, a: int) -> Tuple[int, int, int, int]:
+        hv, sv, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        h_deg = hv * 360.0
+        if 176.0 <= h_deg <= 254.0 and sv > 0.18 and vv > 0.08:
+            nr, ng, nb = colorsys.hsv_to_rgb(th, min(1.0, sv * s_scale), min(1.0, vv * v_scale))
+            return (int(nr * 255), int(ng * 255), int(nb * 255), a)
+        return (r, g, b, a)
+
+    return transform_pixels(im, fn)
+
+
+def recolor_purple_to_faction(
+    im: Image.Image,
+    faction_id: str,
+    silver_shield: bool = False,
+) -> Image.Image:
+    """Shift royal purple Macedonian cloth/shields to Seleucid bronze-amber or Ptolemaic turquoise."""
+    if faction_id == "macedon" and not silver_shield:
+        return im
+    if faction_id == "egypt":
+        t_hue, s_scale, v_scale = (188.0, 0.94, 0.98)
+    else:
+        t_hue, s_scale, v_scale = (22.0, 0.94, 0.96)
+    th = t_hue / 360.0
+
+    def fn(r: int, g: int, b: int, a: int) -> Tuple[int, int, int, int]:
+        hv, sv, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        h_deg = hv * 360.0
+        if 245.0 <= h_deg <= 332.0 and sv > 0.18 and vv > 0.08:
+            nr, ng, nb = colorsys.hsv_to_rgb(th, min(1.0, sv * s_scale), min(1.0, vv * v_scale))
+            return (int(nr * 255), int(ng * 255), int(nb * 255), a)
+        if silver_shield and 26.0 <= h_deg <= 56.0 and sv >= 0.22 and vv >= 0.56 and not is_skin_tone(h_deg, sv, vv):
+            nr, ng, nb = colorsys.hsv_to_rgb(40.0 / 360.0, sv * 0.34, min(0.96, vv * 1.05))
+            return (int(nr * 255), int(ng * 255), int(nb * 255), a)
+        return (r, g, b, a)
+
+    return transform_pixels(im, fn)
+
+
+def recolor_sacred_to_punic_spearmen(im: Image.Image) -> Image.Image:
+    """Shift Sacred Band crest to deep Punic blue and smoothly tint bright linen/shield to uniform slate-blue."""
+    th = 208.0 / 360.0
+
+    def fn(r: int, g: int, b: int, a: int) -> Tuple[int, int, int, int]:
+        hv, sv, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        h_deg = hv * 360.0
+        # Turquoise plume/straps -> deep Punic cobalt blue
+        if 168.0 <= h_deg <= 228.0 and sv > 0.16 and vv > 0.10:
+            nr, ng, nb = colorsys.hsv_to_rgb(th, min(1.0, sv * 1.05), min(1.0, vv * 0.86))
+            return (int(nr * 255), int(ng * 255), int(nb * 255), a)
+        # Ivory/white shield & tunic (bright, low red-blue spread, not bronze/gold/skin)
+        rb_diff = r - b
+        if vv > 0.44 and sv < 0.36 and rb_diff < 78 and not (h_deg < 30.0 and sv > 0.22):
+            w_s = max(0.0, min(1.0, (0.36 - sv) / 0.14))
+            w_v = max(0.0, min(1.0, (vv - 0.44) / 0.20))
+            w_rb = max(0.0, min(1.0, (78 - rb_diff) / 36.0))
+            blend = 0.82 * w_s * w_v * w_rb
+            if blend > 0.04:
+                tr, tg, tb = colorsys.hsv_to_rgb(th, 0.56, max(0.20, vv * 0.64))
+                nr = r * (1.0 - blend) + tr * 255.0 * blend
+                ng = g * (1.0 - blend) + tg * 255.0 * blend
+                nb = b * (1.0 - blend) + tb * 255.0 * blend
+                return (int(nr), int(ng), int(nb), a)
+        return (r, g, b, a)
+
+    return transform_pixels(im, fn)
+
+
+def derive_hellenistic_cavalry(companions_im: Image.Image, faction_id: str) -> Image.Image:
+    """Derive Thessalian (Macedon) or Median (Seleucid) cavalry from Royal Companions."""
+    if faction_id == "seleucid":
+        return recolor_purple_to_faction(companions_im, "seleucid")
+
+    th = 266.0 / 360.0
+
+    def fn(r: int, g: int, b: int, a: int) -> Tuple[int, int, int, int]:
+        hv, sv, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        h_deg = hv * 360.0
+        if 245.0 <= h_deg <= 332.0 and sv > 0.18 and vv > 0.08:
+            nr, ng, nb = colorsys.hsv_to_rgb(th, min(1.0, sv * 0.88), min(1.0, vv * 1.06))
+            return (int(nr * 255), int(ng * 255), int(nb * 255), a)
+        # Cool gilded bronze armor slightly toward steel-bronze so Thessalians differ from elite Hetairoi
+        if 30.0 <= h_deg <= 55.0 and 0.18 <= sv < 0.56 and vv > 0.30 and not is_skin_tone(h_deg, sv, vv):
+            nr, ng, nb = colorsys.hsv_to_rgb(38.0 / 360.0, sv * 0.48, min(0.95, vv * 1.02))
+            return (int(nr * 255), int(ng * 255), int(nb * 255), a)
+        return (r, g, b, a)
+
+    return transform_pixels(companions_im, fn)
+
+
+def tint_gaul_variant(
+    im: Image.Image,
+    hue_target: float = 118.0,
+    blend: float = 0.65,
+    sat_scale: float = 1.15,
+    val_scale: float = 0.88,
+) -> Image.Image:
+    """Distinct earthy Celtic fabric/shield variation on Gallic infantry without touching skin/bright bronze."""
+    def fn(r: int, g: int, b: int, a: int) -> Tuple[int, int, int, int]:
+        hv, sv, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        h_deg = hv * 360.0
+        if (
+            48.0 <= h_deg <= 135.0
+            and sv > 0.14
+            and vv > 0.10
+            and not is_skin_tone(h_deg, sv, vv)
+        ):
+            nh = (h_deg * (1.0 - blend) + hue_target * blend) / 360.0
+            ns = max(0.08, min(0.85, sv * sat_scale))
+            nv = max(0.08, min(0.95, vv * val_scale))
+            nr, ng, nb = colorsys.hsv_to_rgb(nh, ns, nv)
+            return (int(nr * 255), int(ng * 255), int(nb * 255), a)
+        return (r, g, b, a)
+
+    return transform_pixels(im, fn)
 
 
 def normalize_frame(im: Image.Image, target_w: int, target_h: int) -> Image.Image:
@@ -512,39 +706,80 @@ def shelf_pack(frames: Dict[str, Image.Image], atlas_w: int = 2048, pad: int = 2
 
 def build_contact_sheet(frames: Dict[str, Image.Image], out_path: pathlib.Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    showcase = [
-        ("Rome Pretor.", "hd_rome_guarda_pretoriana_fight"),
-        ("Rome Testudo", "hd_rome_legionarios_testudo"),
-        ("Rome Legion.", "hd_rome_legionarios_march"),
-        ("Rome Pesada", "hd_rome_infantaria_pesada_fight"),
-        ("Rome Velites", "hd_rome_infantaria_leve_fight"),
-        ("Rome Triario", "hd_rome_lanceiros_fight"),
-        ("Rome Arqueiro", "hd_rome_arqueiros_fight"),
-        ("Rome Auxiliar", "hd_rome_auxiliares_fight"),
-        ("Rome Caval.", "hd_rome_cavalaria_fight"),
-        ("Rome Onagro", "hd_rome_maquinas_cerco_fight"),
-        ("Rome Centur.", "hd_rome_officer"),
-        ("Rome SPQR", "hd_rome_banner"),
-        ("Cart Elefante", "hd_carthage_elefantes_guerra_fight"),
-        ("Cart Sagrado", "hd_carthage_batalhao_sagrado_fight"),
-        ("Gaul Jurados", "hd_gaul_guerreiros_jurados_fight"),
-        ("Egito Carro", "hd_egypt_carros_guerra_fight"),
-        ("Mac Compan.", "hd_macedon_companheiros_reais_fight"),
-        ("Sel Catafr.", "hd_seleucid_catafractarios_fight"),
-        ("Mac Falange", "hd_macedon_lanceiros_fight"),
-        ("Sel Falange", "hd_seleucid_lanceiros_fight"),
-        ("Cart Caval.", "hd_carthage_cavalaria_fight"),
-        ("Gaul Pesada", "hd_gaul_infantaria_pesada_fight"),
-        ("Egito Elef.", "hd_egypt_elefantes_guerra_fight"),
-        ("Mac SPQR*", "hd_macedon_banner"),
+    rows_spec = [
+        (
+            "Cartago",
+            [
+                ("Estandarte", "hd_carthage_banner"),
+                ("Oficial", "hd_carthage_officer"),
+                ("Elefante", "hd_carthage_elefantes_guerra_fight"),
+                ("Sagrado", "hd_carthage_batalhao_sagrado_fight"),
+                ("Inf. Libia", "hd_carthage_infantaria_pesada_fight"),
+                ("Lanceiros", "hd_carthage_lanceiros_fight"),
+                ("Arqueiros", "hd_carthage_arqueiros_fight"),
+                ("Numida", "hd_carthage_cavalaria_fight"),
+            ],
+        ),
+        (
+            "Galia",
+            [
+                ("Estandarte", "hd_gaul_banner"),
+                ("Chefe", "hd_gaul_officer"),
+                ("Jurados", "hd_gaul_guerreiros_jurados_fight"),
+                ("Inf. Celta", "hd_gaul_infantaria_pesada_fight"),
+                ("Lanceiros", "hd_gaul_lanceiros_fight"),
+                ("Leve", "hd_gaul_infantaria_leve_fight"),
+                ("Arqueiros", "hd_gaul_arqueiros_fight"),
+                ("Cavalaria", "hd_gaul_cavalaria_fight"),
+            ],
+        ),
+        (
+            "Macedonia",
+            [
+                ("Estandarte", "hd_macedon_banner"),
+                ("Estrateg.", "hd_macedon_officer"),
+                ("Companh.", "hd_macedon_companheiros_reais_fight"),
+                ("Falange", "hd_macedon_lanceiros_fight"),
+                ("Thorakitai", "hd_macedon_infantaria_pesada_fight"),
+                ("Peltasta", "hd_macedon_infantaria_leve_fight"),
+                ("Arqueiros", "hd_macedon_arqueiros_fight"),
+                ("Tessalia", "hd_macedon_cavalaria_fight"),
+            ],
+        ),
+        (
+            "Egito",
+            [
+                ("Estandarte", "hd_egypt_banner"),
+                ("Comand.", "hd_egypt_officer"),
+                ("Carro", "hd_egypt_carros_guerra_fight"),
+                ("Elefante", "hd_egypt_elefantes_guerra_fight"),
+                ("Inf. Ptol.", "hd_egypt_infantaria_pesada_fight"),
+                ("Falange", "hd_egypt_lanceiros_fight"),
+                ("Arqueiros", "hd_egypt_arqueiros_fight"),
+                ("Cavalaria", "hd_egypt_cavalaria_fight"),
+            ],
+        ),
+        (
+            "Seleucidas",
+            [
+                ("Estandarte", "hd_seleucid_banner"),
+                ("Estrateg.", "hd_seleucid_officer"),
+                ("Catafract.", "hd_seleucid_catafractarios_fight"),
+                ("Elefante", "hd_seleucid_elefantes_guerra_fight"),
+                ("Esc. Prata", "hd_seleucid_lanceiros_fight"),
+                ("Thorakitai", "hd_seleucid_infantaria_pesada_fight"),
+                ("Arqueiros", "hd_seleucid_arqueiros_fight"),
+                ("Cav. Meda", "hd_seleucid_cavalaria_fight"),
+            ],
+        ),
     ]
-    cols = 6
-    rows = 4
-    cell_w, cell_h = 240, 210
+    cols = 8
+    rows = 5
+    cell_w, cell_h = 210, 210
     sheet = Image.new("RGBA", (cols * cell_w, rows * cell_h), (28, 22, 16, 255))
     draw = ImageDraw.Draw(sheet)
     try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 13)
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 12)
     except Exception:
         font = ImageFont.load_default()
 
@@ -553,20 +788,27 @@ def build_contact_sheet(frames: Dict[str, Image.Image], out_path: pathlib.Path) 
         (232, 220, 194, 255),   # parchment
         (206, 174, 122, 255),   # desert sand
     ]
-    for idx, (label, fname) in enumerate(showcase):
-        r = idx // cols
-        c = idx % cols
-        x0 = c * cell_w
-        y0 = r * cell_h
-        bg = bg_swatches[idx % len(bg_swatches)]
-        draw.rectangle((x0 + 4, y0 + 4, x0 + cell_w - 4, y0 + cell_h - 4), fill=bg, outline=(168, 134, 68, 255), width=2)
-        if fname in frames:
-            im = frames[fname]
-            sc = min((cell_w - 28) / im.width, (cell_h - 44) / im.height)
-            sim = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.Resampling.LANCZOS)
-            sheet.paste(sim, (x0 + (cell_w - sim.width) // 2, y0 + cell_h - 28 - sim.height), sim)
-        txt_col = (242, 222, 162, 255) if bg[0] < 80 else (46, 32, 18, 255)
-        draw.text((x0 + 12, y0 + cell_h - 24), label, fill=txt_col, font=font)
+    for r, (fac_label, items) in enumerate(rows_spec):
+        for c, (label, fname) in enumerate(items):
+            x0 = c * cell_w
+            y0 = r * cell_h
+            bg = bg_swatches[(r + c) % len(bg_swatches)]
+            draw.rectangle(
+                (x0 + 3, y0 + 3, x0 + cell_w - 3, y0 + cell_h - 3),
+                fill=bg,
+                outline=(168, 134, 68, 255),
+                width=2,
+            )
+            if fname in frames:
+                im = frames[fname]
+                sc = min((cell_w - 20) / im.width, (cell_h - 42) / im.height)
+                sim = im.resize(
+                    (max(1, int(im.width * sc)), max(1, int(im.height * sc))),
+                    Image.Resampling.LANCZOS,
+                )
+                sheet.paste(sim, (x0 + (cell_w - sim.width) // 2, y0 + cell_h - 26 - sim.height), sim)
+            txt_col = (242, 222, 162, 255) if bg[0] < 80 else (46, 32, 18, 255)
+            draw.text((x0 + 9, y0 + cell_h - 22), f"{fac_label[:3]}: {label}", fill=txt_col, font=font)
 
     sheet.convert("RGB").save(out_path, "PNG")
 
@@ -575,11 +817,13 @@ def main() -> None:
     src_dir = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SRC_DIR
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    print(f"Loading 14 HD master sheets from {src_dir}...")
+    print(f"Loading HD master sheets from {src_dir}...")
     masters_3 = {
         "guarda_pretoriana": ("hd_rome_guarda_pretoriana", False),
         "legionarios": ("hd_rome_legionarios", False),
         "infantaria_pesada": ("hd_rome_infantaria_pesada", False),
+        "rival_banners_west": ("hd_rival_banners_west", True),
+        "rival_officers_west": ("hd_rival_officers_west", True),
     }
     masters_2 = {
         "infantaria_leve": ("hd_rome_infantaria_leve", False),
@@ -593,14 +837,29 @@ def main() -> None:
         "batalhao_sagrado": ("hd_carthage_batalhao_sagrado", False),
         "guerreiros_jurados": ("hd_gaul_guerreiros_jurados", True),
         "carros_guerra": ("hd_egypt_carros_guerra", False),
+        # New v0.9.5 cultural rival masters
+        "macedon_companheiros": ("hd_macedon_companheiros_reais", False),
+        "seleucid_catafractarios": ("hd_seleucid_catafractarios", False),
+        "macedon_falange": ("hd_macedon_falange", False),
+        "rival_banners_east": ("hd_rival_banners_east", False),
+        "rival_officers_east": ("hd_rival_officers_east", False),
+        "gaul_infantry": ("hd_gaul_infantry", True),
+        "gaul_cavalry": ("hd_gaul_cavalry", True),
+        "carthage_libyan_infantry": ("hd_carthage_libyan_infantry", False),
+        "egypt_infantry": ("hd_egypt_infantry", False),
+        "carthage_numidian_cavalry": ("hd_carthage_numidian_cavalry", False),
     }
 
     sliced: Dict[str, Dict[str, Image.Image]] = {}
     for key, (prefix, is_gal) in masters_3.items():
         rgba = extract_sprite_rgba(find_sheet(src_dir, prefix), is_gallic=is_gal)
         parts = slice_poses_cc(rgba, 3)
-        sliced[key] = {"march": parts[0], "fight": parts[1], "testudo": parts[2]}
-        print(f"  [OK] {key}: march {parts[0].size}, fight {parts[1].size}, testudo {parts[2].size}")
+        if key in ("rival_banners_west", "rival_officers_west"):
+            sliced[key] = {"carthage": parts[0], "gaul": parts[1], "macedon": parts[2]}
+            print(f"  [OK] {key}: carthage {parts[0].size}, gaul {parts[1].size}, macedon {parts[2].size}")
+        else:
+            sliced[key] = {"march": parts[0], "fight": parts[1], "testudo": parts[2]}
+            print(f"  [OK] {key}: march {parts[0].size}, fight {parts[1].size}, testudo {parts[2].size}")
 
     for key, (prefix, is_gal) in masters_2.items():
         rgba = extract_sprite_rgba(find_sheet(src_dir, prefix), is_gallic=is_gal)
@@ -608,9 +867,26 @@ def main() -> None:
         if key == "command":
             sliced[key] = {"officer": parts[0], "banner": parts[1]}
             print(f"  [OK] {key}: officer {parts[0].size}, banner {parts[1].size}")
+        elif key in ("rival_banners_east", "rival_officers_east"):
+            sliced[key] = {"egypt": parts[0], "seleucid": parts[1]}
+            print(f"  [OK] {key}: egypt {parts[0].size}, seleucid {parts[1].size}")
         else:
             sliced[key] = {"march": parts[0], "fight": parts[1]}
             print(f"  [OK] {key}: march {parts[0].size}, fight {parts[1].size}")
+
+    # Optional Wave 4 cultural sheets
+    for opt_key, opt_prefix in (
+        ("eastern_archers", "hd_eastern_archers"),
+        ("med_skirmisher", "hd_mediterranean_skirmisher"),
+    ):
+        opt_path = find_sheet_optional(src_dir, opt_prefix)
+        if opt_path is not None:
+            rgba = extract_sprite_rgba(opt_path, is_gallic=False)
+            parts = slice_poses_cc(rgba, 2)
+            sliced[opt_key] = {"march": parts[0], "fight": parts[1]}
+            print(f"  [OK] {opt_key} (optional native): march {parts[0].size}, fight {parts[1].size}")
+        else:
+            print(f"  [FALLBACK] Optional sheet '{opt_prefix}' not found; using cultural fallback.")
 
     frames: Dict[str, Image.Image] = {}
 
@@ -620,47 +896,119 @@ def main() -> None:
             th = max(120, th - 8)
         frames[name] = normalize_frame(im, tw, th)
 
-    # Roman exclusive units
+    # --- ROME (23 frames, untouched native masters) ---
     for pose in ("march", "fight", "testudo"):
         put(f"hd_rome_guarda_pretoriana_{pose}", sliced["guarda_pretoriana"][pose], "guarda_pretoriana", pose == "testudo")
         put(f"hd_rome_legionarios_{pose}", sliced["legionarios"][pose], "legionarios", pose == "testudo")
-
-    # Shared classes across all 6 factions
-    for fac in ALL_FACTIONS:
-        for pose in ("march", "fight", "testudo"):
-            recol = recolor_crimson_to_faction(sliced["infantaria_pesada"][pose], fac)
-            put(f"hd_{fac}_infantaria_pesada_{pose}", recol, "infantaria_pesada", pose == "testudo")
-
-        for ut in ("infantaria_leve", "arqueiros", "auxiliares", "cavalaria", "maquinas_cerco"):
-            for pose in ("march", "fight"):
-                recol = recolor_crimson_to_faction(sliced[ut][pose], fac)
-                put(f"hd_{fac}_{ut}_{pose}", recol, ut)
-
-        # Spearmen / Phalangites
+        put(f"hd_rome_infantaria_pesada_{pose}", sliced["infantaria_pesada"][pose], "infantaria_pesada", pose == "testudo")
+    for ut in ("infantaria_leve", "lanceiros", "arqueiros", "auxiliares", "cavalaria", "maquinas_cerco"):
         for pose in ("march", "fight"):
-            if fac in ("macedon", "seleucid"):
-                ph = derive_hellenistic_phalangite(sliced["batalhao_sagrado"][pose], fac)
-                put(f"hd_{fac}_lanceiros_{pose}", ph, "lanceiros")
+            put(f"hd_rome_{ut}_{pose}", sliced[ut][pose], ut)
+    put("hd_rome_officer", sliced["command"]["officer"], "officer")
+    put("hd_rome_banner", sliced["command"]["banner"], "banner")
+
+    has_east_archers = "eastern_archers" in sliced
+    has_med_skirm = "med_skirmisher" in sliced
+
+    def put_rival_archers(fac: str) -> None:
+        for pose in ("march", "fight"):
+            if has_east_archers:
+                im = recolor_blue_to_faction(sliced["eastern_archers"][pose], fac)
             else:
-                recol = recolor_crimson_to_faction(sliced["lanceiros"][pose], fac)
-                put(f"hd_{fac}_lanceiros_{pose}", recol, "lanceiros")
+                im = recolor_crimson_to_faction(sliced["arqueiros"][pose], fac)
+            put(f"hd_{fac}_arqueiros_{pose}", im, "arqueiros")
 
-        # Command officer & standard bearer
-        put(f"hd_{fac}_officer", recolor_crimson_to_faction(sliced["command"]["officer"], fac), "officer")
-        put(f"hd_{fac}_banner", recolor_crimson_to_faction(sliced["command"]["banner"], fac), "banner")
-
-    # War Elephants (carthage, egypt, seleucid)
-    for fac in ("carthage", "egypt", "seleucid"):
+    def put_rival_skirmishers(fac: str, aux_hue: float) -> None:
         for pose in ("march", "fight"):
-            put(f"hd_{fac}_elefantes_guerra_{pose}", recolor_carthage_elephant(sliced["carthage_elefantes"][pose], fac), "elefantes_guerra")
+            if has_med_skirm:
+                leve_im = recolor_blue_to_faction(sliced["med_skirmisher"][pose], fac)
+                aux_im = recolor_blue_to_faction(
+                    sliced["med_skirmisher"][pose],
+                    fac,
+                    hue_override=aux_hue,
+                    sat_scale_override=0.58 if fac == "gaul" else None,
+                )
+            elif fac == "gaul":
+                leve_im = tint_gaul_variant(sliced["gaul_infantry"][pose], hue_target=16.0, blend=0.62, sat_scale=1.10, val_scale=0.92)
+                aux_im = tint_gaul_variant(sliced["gaul_infantry"][pose], hue_target=190.0, blend=0.58, sat_scale=0.82, val_scale=0.88)
+            elif fac == "egypt":
+                leve_im = recolor_blue_to_faction(sliced["egypt_infantry"][pose], "egypt", hue_override=176.0, sat_scale_override=0.88, val_scale_override=0.94)
+                aux_im = recolor_blue_to_faction(sliced["egypt_infantry"][pose], "egypt", hue_override=198.0, sat_scale_override=0.92, val_scale_override=0.92)
+            else:
+                # carthage, macedon, seleucid -> cultural thorakitai fallback with subtle lightness/hue shift
+                leve_h = 196.0 if fac == "carthage" else (268.0 if fac == "macedon" else 28.0)
+                leve_im = recolor_blue_to_faction(sliced["carthage_libyan_infantry"][pose], fac, hue_override=leve_h, sat_scale_override=0.82, val_scale_override=0.94)
+                aux_im = recolor_blue_to_faction(sliced["carthage_libyan_infantry"][pose], fac, hue_override=aux_hue, sat_scale_override=0.90, val_scale_override=0.90)
+            put(f"hd_{fac}_infantaria_leve_{pose}", leve_im, "infantaria_leve")
+            put(f"hd_{fac}_auxiliares_{pose}", aux_im, "auxiliares")
 
-    # Exclusive rival elites (native HD + 2 cavalry HD derivations)
+    # --- CARTHAGE (21 frames) ---
     for pose in ("march", "fight"):
+        put(f"hd_carthage_elefantes_guerra_{pose}", sliced["carthage_elefantes"][pose], "elefantes_guerra")
         put(f"hd_carthage_batalhao_sagrado_{pose}", sliced["batalhao_sagrado"][pose], "batalhao_sagrado")
+        put(f"hd_carthage_infantaria_pesada_{pose}", sliced["carthage_libyan_infantry"][pose], "infantaria_pesada")
+        put(f"hd_carthage_lanceiros_{pose}", recolor_sacred_to_punic_spearmen(sliced["batalhao_sagrado"][pose]), "lanceiros")
+        put(f"hd_carthage_cavalaria_{pose}", sliced["carthage_numidian_cavalry"][pose], "cavalaria")
+        put(f"hd_carthage_maquinas_cerco_{pose}", recolor_crimson_to_faction(sliced["maquinas_cerco"][pose], "carthage"), "maquinas_cerco")
+    put("hd_carthage_infantaria_pesada_testudo", sliced["carthage_libyan_infantry"]["fight"], "infantaria_pesada", testudo=True)
+    put_rival_archers("carthage")
+    put_rival_skirmishers("carthage", aux_hue=196.0)
+    put("hd_carthage_officer", sliced["rival_officers_west"]["carthage"], "officer")
+    put("hd_carthage_banner", sliced["rival_banners_west"]["carthage"], "banner")
+
+    # --- GAUL (19 frames) ---
+    for pose in ("march", "fight"):
         put(f"hd_gaul_guerreiros_jurados_{pose}", sliced["guerreiros_jurados"][pose], "guerreiros_jurados")
+        put(f"hd_gaul_infantaria_pesada_{pose}", sliced["gaul_infantry"][pose], "infantaria_pesada")
+        put(f"hd_gaul_lanceiros_{pose}", tint_gaul_variant(sliced["gaul_infantry"][pose], hue_target=108.0, blend=0.45, sat_scale=0.82, val_scale=0.85), "lanceiros")
+        put(f"hd_gaul_cavalaria_{pose}", sliced["gaul_cavalry"][pose], "cavalaria")
+        put(f"hd_gaul_maquinas_cerco_{pose}", recolor_crimson_to_faction(sliced["maquinas_cerco"][pose], "gaul"), "maquinas_cerco")
+    put("hd_gaul_infantaria_pesada_testudo", sliced["gaul_infantry"]["fight"], "infantaria_pesada", testudo=True)
+    put_rival_archers("gaul")
+    put_rival_skirmishers("gaul", aux_hue=88.0)
+    put("hd_gaul_officer", sliced["rival_officers_west"]["gaul"], "officer")
+    put("hd_gaul_banner", sliced["rival_banners_west"]["gaul"], "banner")
+
+    # --- MACEDON (19 frames) ---
+    for pose in ("march", "fight"):
+        put(f"hd_macedon_companheiros_reais_{pose}", sliced["macedon_companheiros"][pose], "companheiros_reais")
+        put(f"hd_macedon_lanceiros_{pose}", sliced["macedon_falange"][pose], "phalangite")
+        put(f"hd_macedon_infantaria_pesada_{pose}", recolor_blue_to_faction(sliced["carthage_libyan_infantry"][pose], "macedon"), "infantaria_pesada")
+        put(f"hd_macedon_cavalaria_{pose}", derive_hellenistic_cavalry(sliced["macedon_companheiros"][pose], "macedon"), "cavalaria")
+        put(f"hd_macedon_maquinas_cerco_{pose}", recolor_crimson_to_faction(sliced["maquinas_cerco"][pose], "macedon"), "maquinas_cerco")
+    put("hd_macedon_infantaria_pesada_testudo", recolor_blue_to_faction(sliced["carthage_libyan_infantry"]["fight"], "macedon"), "infantaria_pesada", testudo=True)
+    put_rival_archers("macedon")
+    put_rival_skirmishers("macedon", aux_hue=262.0)
+    put("hd_macedon_officer", sliced["rival_officers_west"]["macedon"], "officer")
+    put("hd_macedon_banner", sliced["rival_banners_west"]["macedon"], "banner")
+
+    # --- EGYPT (21 frames) ---
+    for pose in ("march", "fight"):
         put(f"hd_egypt_carros_guerra_{pose}", sliced["carros_guerra"][pose], "carros_guerra")
-        put(f"hd_macedon_companheiros_reais_{pose}", derive_companion_cavalry(sliced["cavalaria"][pose]), "companheiros_reais")
-        put(f"hd_seleucid_catafractarios_{pose}", derive_cataphract(sliced["cavalaria"][pose]), "catafractarios")
+        put(f"hd_egypt_elefantes_guerra_{pose}", recolor_carthage_elephant(sliced["carthage_elefantes"][pose], "egypt"), "elefantes_guerra")
+        put(f"hd_egypt_infantaria_pesada_{pose}", sliced["egypt_infantry"][pose], "infantaria_pesada")
+        put(f"hd_egypt_lanceiros_{pose}", recolor_purple_to_faction(sliced["macedon_falange"][pose], "egypt"), "phalangite")
+        put(f"hd_egypt_cavalaria_{pose}", recolor_blue_to_faction(sliced["carthage_numidian_cavalry"][pose], "egypt"), "cavalaria")
+        put(f"hd_egypt_maquinas_cerco_{pose}", recolor_crimson_to_faction(sliced["maquinas_cerco"][pose], "egypt"), "maquinas_cerco")
+    put("hd_egypt_infantaria_pesada_testudo", sliced["egypt_infantry"]["fight"], "infantaria_pesada", testudo=True)
+    put_rival_archers("egypt")
+    put_rival_skirmishers("egypt", aux_hue=178.0)
+    put("hd_egypt_officer", sliced["rival_officers_east"]["egypt"], "officer")
+    put("hd_egypt_banner", sliced["rival_banners_east"]["egypt"], "banner")
+
+    # --- SELEUCID (21 frames) ---
+    for pose in ("march", "fight"):
+        put(f"hd_seleucid_catafractarios_{pose}", sliced["seleucid_catafractarios"][pose], "catafractarios")
+        put(f"hd_seleucid_elefantes_guerra_{pose}", recolor_carthage_elephant(sliced["carthage_elefantes"][pose], "seleucid"), "elefantes_guerra")
+        put(f"hd_seleucid_lanceiros_{pose}", recolor_purple_to_faction(sliced["macedon_falange"][pose], "seleucid", silver_shield=True), "phalangite")
+        put(f"hd_seleucid_infantaria_pesada_{pose}", recolor_blue_to_faction(sliced["carthage_libyan_infantry"][pose], "seleucid"), "infantaria_pesada")
+        put(f"hd_seleucid_cavalaria_{pose}", derive_hellenistic_cavalry(sliced["macedon_companheiros"][pose], "seleucid"), "cavalaria")
+        put(f"hd_seleucid_maquinas_cerco_{pose}", recolor_crimson_to_faction(sliced["maquinas_cerco"][pose], "seleucid"), "maquinas_cerco")
+    put("hd_seleucid_infantaria_pesada_testudo", recolor_blue_to_faction(sliced["carthage_libyan_infantry"]["fight"], "seleucid"), "infantaria_pesada", testudo=True)
+    put_rival_archers("seleucid")
+    put_rival_skirmishers("seleucid", aux_hue=32.0)
+    put("hd_seleucid_officer", sliced["rival_officers_east"]["seleucid"], "officer")
+    put("hd_seleucid_banner", sliced["rival_banners_east"]["seleucid"], "banner")
 
     print(f"Packing {len(frames)} HD frames into 2048px WebP atlas...")
     atlas, manifest, final_h = shelf_pack(frames, atlas_w=2048, pad=2)

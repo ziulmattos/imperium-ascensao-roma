@@ -45,8 +45,11 @@ export function getHdUnitRenderScale(unitType: UnitTypeId, factionId?: FactionId
   ) {
     return 0.38;
   }
-  if (unitType === 'lanceiros' && (factionId === 'macedon' || factionId === 'seleucid')) {
-    return 0.35;
+  if (
+    unitType === 'lanceiros' &&
+    (factionId === 'macedon' || factionId === 'seleucid' || factionId === 'egypt')
+  ) {
+    return 0.36;
   }
   return 0.32;
 }
