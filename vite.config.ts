@@ -2,15 +2,47 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  base: './',
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src'),
+function readGitInfo(): { revision: string; dirty: boolean } {
+  try {
+    const revision = execSync('git rev-parse --short HEAD', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    let dirty = false;
+    try {
+      const status = execSync('git status --porcelain', {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      dirty = status.length > 0;
+    } catch {
+      dirty = false;
+    }
+    return { revision: revision || 'desconhecida', dirty };
+  } catch {
+    return { revision: 'desconhecida', dirty: false };
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const git = readGitInfo();
+  return {
+    plugins: [react(), tailwindcss()],
+    base: './',
+    define: {
+      __IMPERIUM_GIT_REVISION__: JSON.stringify(git.revision),
+      __IMPERIUM_GIT_DIRTY__: JSON.stringify(git.dirty),
+      __IMPERIUM_BUILD_MODE__: JSON.stringify(mode),
+      __IMPERIUM_APP_VERSION__: JSON.stringify('0.10.0'),
+      __IMPERIUM_LAB_VERSION__: JSON.stringify('0.9.6'),
     },
-  },
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, 'src'),
+      },
+    },
   server: {
     port: 5173,
     strictPort: true,
@@ -36,4 +68,5 @@ export default defineConfig({
       },
     },
   },
+  };
 });

@@ -726,9 +726,20 @@ export function finishBattle(battle: BattleState, forcedWinner?: 'player' | 'ene
   return result;
 }
 
+export interface BattleSimOptions {
+  disableAI?: boolean;
+  disableCombat?: boolean;
+}
+
 /** Avança a simulação tática em tempo real por `rawDt` segundos. */
-export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
+export function stepBattleSimulation(
+  battle: BattleState,
+  rawDt: number,
+  simOptions?: BattleSimOptions,
+): void {
   if (battle.phase !== 'active' || battle.paused) return;
+  const disableAI = Boolean(simOptions?.disableAI);
+  const disableCombat = Boolean(simOptions?.disableCombat);
   const dt = clamp(rawDt, 0.001, 0.05) * battle.speedMultiplier;
   battle.elapsedTime += dt;
 
@@ -739,10 +750,12 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
   tickBattleAbilities(battle, dt);
 
   // Atualizar IA periodicamente
-  battle.aiDecisionTimer -= dt;
-  if (battle.aiDecisionTimer <= 0) {
-    battle.aiDecisionTimer = 0.85;
-    updateBattleAI(battle);
+  if (!disableAI) {
+    battle.aiDecisionTimer -= dt;
+    if (battle.aiDecisionTimer <= 0) {
+      battle.aiDecisionTimer = 0.85;
+      updateBattleAI(battle);
+    }
   }
 
   // Limpar engajamento antes de recalcular
@@ -834,10 +847,11 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
     }
 
     const canAcquireAutoTarget =
-      unit.order === 'attack' ||
-      unit.order === 'defend' ||
-      unit.order === 'charge' ||
-      (unit.order === 'flank' && unit.waypoints.length === 0);
+      !disableCombat &&
+      (unit.order === 'attack' ||
+        unit.order === 'defend' ||
+        unit.order === 'charge' ||
+        (unit.order === 'flank' && unit.waypoints.length === 0));
 
     if (!target && canAcquireAutoTarget) {
       const enemies = aliveUnits.filter((u) => u.side !== unit.side && !u.isRouting);
@@ -879,7 +893,7 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
     }
 
     // Combate à distância (arqueiros, auxiliares, máquinas de cerco)
-    if (unit.range > 0 && target && Math.hypot(target.x - unit.x, target.y - unit.y) <= unit.range) {
+    if (!disableCombat && unit.range > 0 && target && Math.hypot(target.x - unit.x, target.y - unit.y) <= unit.range) {
       unit.facing = Math.atan2(target.y - unit.y, target.x - unit.x);
       if (unit.attackCooldown <= 0) {
         unit.attackCooldown = unit.typeId === 'maquinas_cerco' ? 2.8 : 1.75;
@@ -923,7 +937,7 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
     }
 
     // Combate corpo a corpo se próximo do inimigo
-    if (target && unit.range === 0) {
+    if (!disableCombat && target && unit.range === 0) {
       const d = Math.hypot(target.x - unit.x, target.y - unit.y);
       if (d <= 60) {
         unit.isEngaged = true;
@@ -1076,6 +1090,10 @@ export function stepBattleSimulation(battle: BattleState, rawDt: number): void {
         b.y = clamp(b.y + ny * push, 46, battle.fieldHeight - 46);
       }
     }
+  }
+
+  if (disableCombat) {
+    return;
   }
 
   // Atualizar projéteis

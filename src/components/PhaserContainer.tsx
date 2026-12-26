@@ -3,9 +3,10 @@ import Phaser from 'phaser';
 import { BootScene } from '@/scenes/BootScene';
 import { StrategicMapScene } from '@/scenes/StrategicMapScene';
 import { BattleScene } from '@/scenes/BattleScene';
+import { perfLabBridge } from '@/performance/perfLabBridge';
 
 interface PhaserContainerProps {
-  mode: 'campaign' | 'battle';
+  mode: 'campaign' | 'battle' | 'perf_lab';
   battleSeq?: number;
 }
 
@@ -17,7 +18,8 @@ export function PhaserContainer({ mode, battleSeq = 0 }: PhaserContainerProps) {
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
 
-    const initialTarget = mode === 'battle' ? 'BattleScene' : 'StrategicMapScene';
+    const initialTarget =
+      mode === 'battle' || mode === 'perf_lab' ? 'BattleScene' : 'StrategicMapScene';
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: containerRef.current,
@@ -39,8 +41,10 @@ export function PhaserContainer({ mode, battleSeq = 0 }: PhaserContainerProps) {
     game.registry.set('desiredScene', initialTarget);
     lastBattleSeqRef.current = battleSeq;
     gameRef.current = game;
+    perfLabBridge.registerGame(game);
 
     return () => {
+      perfLabBridge.unregisterGame(game);
       game.destroy(true);
       gameRef.current = null;
     };
@@ -51,8 +55,8 @@ export function PhaserContainer({ mode, battleSeq = 0 }: PhaserContainerProps) {
     const game = gameRef.current;
     if (!game) return;
 
-    const target = mode === 'battle' ? 'BattleScene' : 'StrategicMapScene';
-    const other = mode === 'battle' ? 'StrategicMapScene' : 'BattleScene';
+    const target = mode === 'battle' || mode === 'perf_lab' ? 'BattleScene' : 'StrategicMapScene';
+    const other = target === 'BattleScene' ? 'StrategicMapScene' : 'BattleScene';
 
     game.registry.set('desiredScene', target);
 

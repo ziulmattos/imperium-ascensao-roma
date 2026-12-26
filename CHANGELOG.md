@@ -1,5 +1,16 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
+## [Não lançado]
+### Laboratório de Performance (tarefa 0.9.6)
+- **Módulo modular e isolado (`src/performance/`)**: `types.ts`, `stats.ts`, `scenarios.ts`, `environment.ts`, `collector.ts`, `exportImport.ts`, `perfLabBridge.ts`, `perfLabStore.ts` e `perfLabRunner.ts`, mantendo campanha, saves, preferências e recordes históricos intactos e desligando a coleta fora do laboratório.
+- **Três modos sobre a `BattleScene` e o motor real de produção**:
+  - *Canas de referência*: `canas_216` via `createHistoricalBattleState` (16 formações, 2.050 combatentes, 412 miniaturas de tropa, dificuldade Legado, 1×, semente `21602`).
+  - *Carga gráfica*: 500, 1.000, 2.000, 5.000 ou 10.000 miniaturas distribuídas sem perda de resto em 16 formações (8 por lado), marcha cíclica roteirizada, sem IA e sem baixas.
+  - *Carga tática*: 12, 24, 48 ou 96 formações com exatamente 960 miniaturas iniciais (480 por lado), IA e combate reais em 1× (limite de 12 unidades da campanha contornado somente no laboratório).
+- **Protocolo reproduzível e métricas rigorosas**: aquecimento descartável de 5 s, recriação de estado sem reload de assets, estabilização de 2 quadros, coleta real via `performance.now()` em `POST_RENDER` (30 s padrão ou 10 s rápido; `?perfTestFast=1` exclusivo para E2E), atualização de UI limitada a 4×/s, percentis `ceil(p × N)`, `1% low`, cortes de `16,67 ms` / `33,33 ms` / `50 ms`, separação explícita de CPU de simulação vs. CPU de preparação gráfica (`renderBattleFrame`), detecção de renderização por software/headless, verificação de buffer real (`RESIZE` vs. `FIT` nos presets `1920×1080`, `2560×1440` e `3440×1440`) e parada de escalada caso o FPS caia abaixo de 10 por 3 s.
+- **Interface romana, comparação e exportação**: acesso pelo menu principal (`Laboratório de Performance`), painel retrátil com abas *Configuração*, *Teste ao vivo* (`FrameTimeChart` com linhas de referência) e *Resultados*, controles *Iniciar*, *Executar série*, *Cancelar (Esc)*, *Repetir*, *Comparar*, *Exportar JSON/CSV* e *Importar JSON* com validação estrita de esquema (`schemaVersion: 1`).
+- **Integração mínima sem otimizações globais**: `BattleSimOptions` opcional em `stepBattleSimulation`, interceptação antes de `bumpBattleSnapshot` em `BattleScene.ts`, metadados Git/build em `vite.config.ts`, documentação em `docs/LABORATORIO_DE_PERFORMANCE.md` (incluindo guia de reprodução no Windows em Full HD e Ultrawide `3440×1440`) e suítes `src/tests/performanceLab.test.ts` e `e2e/performanceLab.spec.ts`.
+
 ## [0.10.0] — 2026-12-26 — Diversificação Completa dos Cenários de Batalha (9 Cenários Regionais, Rios Contínuos e Marcos Históricos)
 ### 9 Mapas Topográficos Regionais Pintados (`scripts/build-battle-terrains.py`, `public/assets/images/terrains/*.webp`)
 - **8/8 batalhas históricas agora possuem cenários visualmente únicos** (mais o nono tema `northern_forest` para Gália, Britânia e Germânia na campanha), sintetizados em `1600×900` WebP (`85–160 KB` cada, `1,2 MB` total) sem espelhamento simétrico, com relevo sombreado direcional NW→SE:
