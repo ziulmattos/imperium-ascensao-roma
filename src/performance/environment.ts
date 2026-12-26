@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getAppVersion, getLabVersion } from '@/core/appVersion';
 import type {
   PerfDimensions,
   PerfEnvironmentInfo,
@@ -199,8 +200,8 @@ export function inspectEnvironment(
     timestampIso: new Date().toISOString(),
     gitRevision: readGlobalString(() => __IMPERIUM_GIT_REVISION__, null),
     gitDirty: readGlobalBool(() => __IMPERIUM_GIT_DIRTY__),
-    appVersion: readGlobalString(() => __IMPERIUM_APP_VERSION__, '0.10.0') ?? '0.10.0',
-    labVersion: readGlobalString(() => __IMPERIUM_LAB_VERSION__, '0.9.6') ?? '0.9.6',
+    appVersion: getAppVersion(),
+    labVersion: getLabVersion(),
     buildMode: readGlobalString(() => __IMPERIUM_BUILD_MODE__, 'test') ?? 'test',
     userAgent: ua,
     browserLabel: parseBrowserLabel(ua),

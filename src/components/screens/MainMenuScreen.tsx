@@ -6,6 +6,7 @@ import {
   SaveIcon,
   SettingsIcon,
 } from '@/components/icons/RomanIcons';
+import { getAppVersion } from '@/core/appVersion';
 import { getHistoricalCompletionSummary } from '@/historical/historicalBattleEngine';
 import { ptBR } from '@/localization/pt-BR';
 import { useGameStore } from '@/store/gameStore';
@@ -137,7 +138,9 @@ export function MainMenuScreen() {
         </div>
 
         <div className="mt-5 pt-3 border-t border-bronze-700/60 flex items-center justify-between text-xs text-marble-300 relative z-10">
-          <span>{ptBR.app.version}</span>
+          <span data-testid="app-version-label">
+            {ptBR.app.version} • v{getAppVersion()}
+          </span>
           <span>Full HD • Ultrawide 21:9 • 4K UHD</span>
         </div>
       </div>

@@ -1,8 +1,8 @@
-# Laboratório de Performance de Batalhas — IMPERIUM (tarefa 0.9.6)
+# Laboratório de Performance de Batalhas — IMPERIUM (`v0.11.0` • tarefa histórica `0.9.6`)
 
 Documento técnico do módulo de medição e linha de base de desempenho de batalhas do **IMPERIUM — A Ascensão de Roma**.
 
-> Referência de base analisada: commit `c8d6274` (versão `0.10.0`, nove cenários regionais). O rótulo `0.9.6` identifica a tarefa no roteiro original e está registrado em `## [Não lançado]` no `CHANGELOG.md`, sem downgrade de versão.
+> Versão da aplicação: **`0.11.0`** (fonte única em `package.json`, exibida no menu principal e registrada nos relatórios exportados). O rótulo **`0.9.6`** identifica historicamente a tarefa do laboratório no roteiro (`labVersion`), enquanto o formato dos relatórios mantém **`schemaVersion: 1`** para preservar a leitura de arquivos anteriores (incluindo relatórios da `0.10.0`).
 
 ---
 
@@ -158,8 +158,8 @@ Após implementar otimizações em versões futuras:
 2. Na aba **Resultados**, clique em **Importar JSON** e selecione o arquivo `baseline-1920x1080.json` ou `baseline-3440x1440.json`.
 3. Clique em **Comparar**, selecione a execução antiga como **Execução A (Referência)** e a nova como **Execução B (Comparada)** e observe os deltas de FPS médio, `1% low`, `p95`, CPU de simulação e CPU de preparação gráfica (além de eventuais alertas de diferença de ambiente).
 
-### Nota sobre o modo rápido de testes automatizados
-O parâmetro de URL `?perfTestFast=1` existe exclusivamente para acelerar a suíte Playwright E2E e **não** deve ser usado para medições reais de linha de base.
+### Nota sobre o modo rápido e testes automatizados (Playwright)
+O parâmetro de URL `?perfTestFast=1` existe exclusivamente para acelerar a suíte Playwright E2E e **não** deve ser usado para medições reais de linha de base. A suíte `e2e/performanceLab.spec.ts` executa 3 casos independentes orientados por sinais observáveis reais (`data-boot-done`, `data-active-scene`, `data-phase`, `data-running`, `data-lab-ready`, `data-runs-count`, `data-last-run-id`): (1) bloqueio de controles em execução normal de 30 s (sem `perfTestFast`) e cancelamento imediato por `Esc`; (2) conclusão rápida, repetição por ID distinto, comparação, exportação JSON/CSV, reimportação e rejeição de arquivo incompatível; (3) integridade de saves, preferências e progresso histórico no IndexedDB, retorno ao menu sem canvas residual e abertura de Canas.
 
 ---
 

@@ -1,7 +1,7 @@
 # CHANGELOG — IMPERIUM: A Ascensão de Roma
 
-## [Não lançado]
-### Laboratório de Performance (tarefa 0.9.6)
+## [0.11.0] — 2026-12-26 — Laboratório de Performance, Consolidação Rigorosa e Estabilização E2E
+### Laboratório de Performance (tarefa histórica 0.9.6)
 - **Módulo modular e isolado (`src/performance/`)**: `types.ts`, `stats.ts`, `scenarios.ts`, `environment.ts`, `collector.ts`, `exportImport.ts`, `perfLabBridge.ts`, `perfLabStore.ts` e `perfLabRunner.ts`, mantendo campanha, saves, preferências e recordes históricos intactos e desligando a coleta fora do laboratório.
 - **Três modos sobre a `BattleScene` e o motor real de produção**:
   - *Canas de referência*: `canas_216` via `createHistoricalBattleState` (16 formações, 2.050 combatentes, 412 miniaturas de tropa, dificuldade Legado, 1×, semente `21602`).
@@ -16,6 +16,11 @@
   - `classifyGraphicsSeries` avalia apenas a série selecionada (padrão: a mais recente, mesmo incompleta), exige 3 repetições válidas distintas por carga sem preencher lacunas com avulsas, duplicadas, importadas, de outra série ou aceleradas (`perfTestFast`), bloqueia aprovação em caso de `resolutionMismatch` (mantendo buffer real vs. CSS reduzido) e separa a carga interrompida das cargas anteriores concluídas em `low_fps_abort`.
   - `exportImport.ts` adiciona colunas de série/resolução/elegibilidade no CSV, `runEligibility` no JSON e normalização retrocompatível com `metadataWarnings` sem descartar `rawFrameIntervalsMs`.
   - 3 testes de regressão e 10 testes complementares adicionados em `src/tests/performanceLab.test.ts`.
+- **Estabilização E2E do Playwright e fonte única de versão (`v0.11.0`)**:
+  - Sinais observáveis reais no DOM derivados do ciclo do Phaser e do laboratório (`data-boot-done`, `data-active-scene`, `data-phase`, `data-running`, `data-lab-ready`, `data-runs-count`, `data-imported-count`, `data-last-run-id`, `data-run-id`) e cancelamento imediato de esperas (`interruptListeners` em `perfLabRunner.ts`, preservando `interruptReason === 'cancelled'` entre etapas).
+  - `e2e/performanceLab.spec.ts` dividido em 3 casos independentes sem `waitForTimeout`: (1) bloqueio de controles em coleta real de 30 s (sem `perfTestFast`) e cancelamento por `Esc`; (2) execução rápida, repetição verificada por ID distinto, comparação, exportação JSON/CSV, reimportação e rejeição de arquivo incompatível; (3) integridade de saves, preferências e progresso histórico no IndexedDB, retorno ao menu sem canvas residual e abertura de Canas.
+  - Versão centralizada em `package.json` (`0.11.0`), sincronizada em `package-lock.json`, injetada via `vite.config.ts`/`vitest.config.ts` e lida por `src/core/appVersion.ts` (exibida como `Edição Imperial • 264 a.C. • v0.11.0` no menu e registrada no JSON/CSV exportado, mantendo `labVersion: 0.9.6` e `schemaVersion: 1` separados).
+  - Medição real de capacidade (ex.: 10.000 miniaturas em Full HD/Ultrawide) permanece pendente de execução no computador do jogador em build de produção com GPU dedicada, sem `perfTestFast`.
 
 ## [0.10.0] — 2026-12-26 — Diversificação Completa dos Cenários de Batalha (9 Cenários Regionais, Rios Contínuos e Marcos Históricos)
 ### 9 Mapas Topográficos Regionais Pintados (`scripts/build-battle-terrains.py`, `public/assets/images/terrains/*.webp`)

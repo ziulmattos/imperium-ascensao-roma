@@ -422,7 +422,12 @@ export function PerfResultsPanel() {
                   const badge = runBadge(r);
                   const title = badge.elig.reasons.length > 0 ? badge.elig.reasons.join(' | ') : 'Elegível para medianas e vereditos';
                   return (
-                    <tr key={r.id} className="hover:bg-warroom-800/45 align-top">
+                    <tr
+                      key={r.id}
+                      data-run-id={r.id}
+                      data-run-source={r.source}
+                      className="hover:bg-warroom-800/45 align-top"
+                    >
                       <td className="py-1.5 pr-1.5 text-ivory-100">
                         <div className="font-semibold leading-tight">
                           {r.source === 'imported' ? '[Ref.] ' : ''}

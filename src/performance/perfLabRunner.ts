@@ -103,10 +103,24 @@ class PerfLabRunner {
   private interruptReason: PerfIncompleteReason | null = null;
   private interruptResolver: (() => void) | null = null;
   private sceneCreatedResolver: (() => void) | null = null;
+  private interruptListeners: Array<() => void> = [];
   private pendingTimers: number[] = [];
   private activeCleanupFns: Array<() => void> = [];
   private keydownHandler: ((ev: KeyboardEvent) => void) | null = null;
   private lastConfigSignatureForPreview = '';
+
+  private notifyInterrupt(): void {
+    const resolver = this.interruptResolver;
+    this.interruptResolver = null;
+    resolver?.();
+    const sceneRes = this.sceneCreatedResolver;
+    this.sceneCreatedResolver = null;
+    sceneRes?.();
+    const listeners = this.interruptListeners.splice(0, this.interruptListeners.length);
+    for (const fn of listeners) {
+      fn();
+    }
+  }
 
   public enterLab(): void {
     if (this.active) return;
@@ -261,12 +275,7 @@ class PerfLabRunner {
   public cancel(): void {
     if (!this.running) return;
     this.interruptReason = 'cancelled';
-    const resolver = this.interruptResolver;
-    this.interruptResolver = null;
-    resolver?.();
-    const sceneRes = this.sceneCreatedResolver;
-    this.sceneCreatedResolver = null;
-    sceneRes?.();
+    this.notifyInterrupt();
   }
 
   private async executeBatch(
@@ -302,6 +311,14 @@ class PerfLabRunner {
     try {
       for (let stepIdx = 0; stepIdx < queue.length; stepIdx++) {
         if (!this.active) break;
+        if (this.interruptReason === 'cancelled') {
+          seriesAbortedReason = isSeries ? 'cancelled' : null;
+          seriesAbortedMessage = isSeries
+            ? 'Série cancelada manualmente antes do término de todas as cargas.'
+            : null;
+          break;
+        }
+        this.interruptReason = null;
 
         const cfg = queue[stepIdx];
         const repetition = isSeries ? (stepIdx % 3) + 1 : stepIdx + 1;
@@ -402,7 +419,6 @@ class PerfLabRunner {
   ): Promise<PerfRunResult> {
     const label = buildRunLabel(config, repetition, totalRepetitions);
     const { warmupMs, measureMs } = getTimingDurationsMs(config);
-    this.interruptReason = null;
 
     const failEarly = (reason: PerfIncompleteReason, message?: string): PerfRunResult => {
       const env = inspectEnvironment(perfLabBridge.game, config.resolutionPreset);
@@ -468,12 +484,7 @@ class PerfLabRunner {
       const triggerInterrupt = (reason: PerfIncompleteReason) => {
         if (this.interruptReason) return;
         this.interruptReason = reason;
-        const resolver = this.interruptResolver;
-        this.interruptResolver = null;
-        resolver?.();
-        const sceneRes = this.sceneCreatedResolver;
-        this.sceneCreatedResolver = null;
-        sceneRes?.();
+        this.notifyInterrupt();
       };
 
       const onVisibilityChange = () => {
@@ -772,19 +783,29 @@ class PerfLabRunner {
 
   private waitForGameAndBoot(timeoutMs: number): Promise<boolean> {
     return new Promise((resolve) => {
+      let settled = false;
       const start = performance.now();
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        this.interruptListeners = this.interruptListeners.filter((fn) => fn !== onInterrupt);
+        resolve(ok);
+      };
+      const onInterrupt = () => finish(false);
+      this.interruptListeners.push(onInterrupt);
       const poll = () => {
+        if (settled) return;
         if (!this.active || this.interruptReason) {
-          resolve(false);
+          finish(false);
           return;
         }
         const game = perfLabBridge.game;
         if (game && game.isBooted && game.registry.get('bootDone')) {
-          resolve(true);
+          finish(true);
           return;
         }
         if (performance.now() - start >= timeoutMs) {
-          resolve(false);
+          finish(false);
           return;
         }
         this.scheduleTimer(poll, 60);
@@ -795,19 +816,28 @@ class PerfLabRunner {
 
   private waitFrames(game: Phaser.Game, frames: number): Promise<void> {
     return new Promise((resolve) => {
+      if (this.interruptReason || !this.active) {
+        resolve();
+        return;
+      }
+      let settled = false;
       let left = Math.max(1, frames);
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        game.events.off(Phaser.Core.Events.POST_RENDER, handler);
+        this.interruptListeners = this.interruptListeners.filter((fn) => fn !== finish);
+        resolve();
+      };
       const handler = () => {
         left -= 1;
         if (left <= 0 || this.interruptReason || !this.active) {
-          game.events.off(Phaser.Core.Events.POST_RENDER, handler);
-          resolve();
+          finish();
         }
       };
+      this.interruptListeners.push(finish);
       game.events.on(Phaser.Core.Events.POST_RENDER, handler);
-      this.scheduleTimer(() => {
-        game.events.off(Phaser.Core.Events.POST_RENDER, handler);
-        resolve();
-      }, 1500);
+      this.scheduleTimer(finish, 1500);
     });
   }
 

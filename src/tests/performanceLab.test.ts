@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import pkg from '../../package.json';
+import { getAppVersion, getLabVersion } from '@/core/appVersion';
 import { stepBattleSimulation } from '@/battle/battleEngine';
 import {
   buildExportPayload,
@@ -1081,6 +1083,43 @@ describe('Laboratorio de Performance — regressoes da revisao tecnica', () => {
       const cmp = compareRuns(imp, mismatchRun);
       expect(cmp.warnings.some((w) => w.includes('metadados insuficientes'))).toBe(true);
       expect(cmp.warnings.some((w) => w.includes('3440×1440') && w.includes('1920×1080'))).toBe(true);
+    }
+  });
+
+  it('sincroniza appVersion com package.json (0.11.0), separa labVersion/schemaVersion e preserva leitura de relatorios 0.10.0', () => {
+    expect(pkg.version).toBe('0.11.0');
+    expect(getAppVersion()).toBe(pkg.version);
+    expect(getLabVersion()).toBe('0.9.6');
+
+    const run = makeSyntheticRun({
+      id: 'ver_1',
+      load: 1000,
+      rep: 1,
+      avgFps: 60,
+      p95Ms: 16.5,
+      envPatch: { appVersion: getAppVersion(), labVersion: getLabVersion() },
+    });
+    const payload = buildExportPayload({
+      runs: [run],
+      criteria: DEFAULT_PERF_GOAL_CRITERIA,
+      seriesClassification: classifyGraphicsSeries([run], DEFAULT_PERF_GOAL_CRITERIA),
+    });
+    expect(payload.appVersion).toBe('0.11.0');
+    expect(payload.labVersion).toBe('0.9.6');
+    expect(payload.schemaVersion).toBe(1);
+
+    // Relatorio anterior gerado na v0.10.0 continua valido para importacao
+    const oldPayload = {
+      ...payload,
+      appVersion: '0.10.0',
+      runs: [{ ...run, environment: { ...run.environment, appVersion: '0.10.0' } }],
+    };
+    const parsedOld = parseAndValidateReportJson(JSON.stringify(oldPayload));
+    expect(parsedOld.ok).toBe(true);
+    if (parsedOld.ok) {
+      expect(parsedOld.payload.appVersion).toBe('0.10.0');
+      expect(parsedOld.payload.runs[0].source).toBe('imported');
+      expect(parsedOld.payload.runs[0].rawFrameIntervalsMs).toEqual(run.rawFrameIntervalsMs);
     }
   });
 });

@@ -153,7 +153,16 @@ export function PerformanceLabScreen() {
     isRunning && liveTelemetry?.resolutionInfo ? liveTelemetry.resolutionInfo : environmentPreview;
 
   return (
-    <div data-testid="perf-lab-screen" className="pointer-events-none fixed inset-0 z-20 flex flex-col">
+    <div
+      data-testid="perf-lab-screen"
+      data-phase={phase}
+      data-running={String(isRunning)}
+      data-lab-ready={String(Boolean(environmentPreview))}
+      data-runs-count={String(runs.length)}
+      data-imported-count={String(importedRuns.length)}
+      data-last-run-id={lastRun?.id ?? ''}
+      className="pointer-events-none fixed inset-0 z-20 flex flex-col"
+    >
       {/* Barra superior compacta de comando */}
       <header
         data-testid="perf-top-bar"

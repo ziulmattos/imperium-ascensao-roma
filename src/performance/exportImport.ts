@@ -1,3 +1,4 @@
+import { getAppVersion, getLabVersion } from '@/core/appVersion';
 import { evaluateRunEligibility, formatDims, parsePresetDims } from './stats';
 import {
   PERF_EXPORT_FORMAT,
@@ -191,8 +192,8 @@ export function buildExportPayload(params: {
     format: PERF_EXPORT_FORMAT,
     schemaVersion: PERF_EXPORT_SCHEMA_VERSION,
     exportedAtIso: new Date().toISOString(),
-    labVersion: params.labVersion ?? '0.9.6',
-    appVersion: params.appVersion ?? '0.10.0',
+    labVersion: params.labVersion ?? getLabVersion(),
+    appVersion: params.appVersion ?? getAppVersion(),
     criteria: params.criteria,
     seriesClassification: params.seriesClassification,
     runEligibility: params.runs.map((r) => ({

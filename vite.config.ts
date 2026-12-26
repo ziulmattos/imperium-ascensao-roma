@@ -2,7 +2,20 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import fs from 'node:fs';
 import { execSync } from 'node:child_process';
+
+function readPackageVersion(): string {
+  try {
+    const raw = fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { version?: string };
+    return typeof parsed.version === 'string' && parsed.version.length > 0
+      ? parsed.version
+      : '0.11.0';
+  } catch {
+    return '0.11.0';
+  }
+}
 
 function readGitInfo(): { revision: string; dirty: boolean } {
   try {
@@ -28,6 +41,7 @@ function readGitInfo(): { revision: string; dirty: boolean } {
 
 export default defineConfig(({ mode }) => {
   const git = readGitInfo();
+  const appVersion = readPackageVersion();
   return {
     plugins: [react(), tailwindcss()],
     base: './',
@@ -35,7 +49,7 @@ export default defineConfig(({ mode }) => {
       __IMPERIUM_GIT_REVISION__: JSON.stringify(git.revision),
       __IMPERIUM_GIT_DIRTY__: JSON.stringify(git.dirty),
       __IMPERIUM_BUILD_MODE__: JSON.stringify(mode),
-      __IMPERIUM_APP_VERSION__: JSON.stringify('0.10.0'),
+      __IMPERIUM_APP_VERSION__: JSON.stringify(appVersion),
       __IMPERIUM_LAB_VERSION__: JSON.stringify('0.9.6'),
     },
     resolve: {
